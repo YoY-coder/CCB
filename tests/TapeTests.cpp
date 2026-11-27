@@ -253,6 +253,35 @@ void testDriveAddsHarmonics()
            + juce::String (juce::Decibels::gainToDecibels (h3 / h1), 1) + " dB sous le fondamental");
 }
 
+void testRandomizer()
+{
+    std::printf ("\nRandomisation (Amount)\n");
+    juce::Random rng (42);
+    bool zeroKeeps = true, fullInRange = true, smallIsSmall = true, discreteOk = true;
+    for (int i = 0; i < 2000; ++i)
+    {
+        const float cur = rng.nextFloat() * 100.0f;
+        zeroKeeps   &= juce::exactlyEqual (ccb::Randomizer::pick (cur, 10.0f, 80.0f, 0.0f, false, rng), cur);
+        const float full = ccb::Randomizer::pick (cur, 10.0f, 80.0f, 1.0f, false, rng);
+        fullInRange &= full >= 10.0f && full <= 80.0f;
+        smallIsSmall &= std::abs (ccb::Randomizer::pick (cur, 10.0f, 80.0f, 0.1f, false, rng) - cur) <= 0.1f * 100.0f;
+        const float d = ccb::Randomizer::pick (1.0f, 0.0f, 2.0f, 1.0f, true, rng);
+        discreteOk &= juce::exactlyEqual (d, 0.0f) || juce::exactlyEqual (d, 1.0f) || juce::exactlyEqual (d, 2.0f);
+    }
+    check (zeroKeeps, "Amount 0 % : rien ne bouge");
+    check (fullInRange, "Amount 100 % : tirage toujours dans la plage musicale");
+    check (smallIsSmall, "Amount 10 % : petite variation autour du reglage");
+    check (discreteOk, "Choix (vitesse) : toujours une valeur valide");
+
+    ccb::Randomizer r;
+    ccb::TapeProcessor::addRandomRanges (r);
+    bool safe = true;
+    for (const auto& range : r.getRanges())
+        safe &= range.paramID != Tape::IDs::output && range.paramID != Tape::IDs::bypass
+             && range.paramID != Tape::IDs::oversampling && range.paramID != Tape::IDs::autoGain;
+    check (safe, "Output, Bypass, Oversampling et Auto Gain ne sont jamais tires au sort");
+}
+
 //==============================================================================
 // Rendus d'ecoute : un synthe "trop propre" (accords en dents de scie + basse)
 juce::AudioBuffer<float> makeCleanSynth (double fs, double seconds)
@@ -353,6 +382,7 @@ int main (int argc, char** argv)
     testDc();
     testBlockSizeIndependence();
     testDriveAddsHarmonics();
+    testRandomizer();
     testExtremes();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",

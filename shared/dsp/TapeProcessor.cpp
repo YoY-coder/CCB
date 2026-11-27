@@ -40,6 +40,19 @@ void TapeProcessor::addParameters (APVTS::ParameterLayout& layout)
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::bypass, 1 }, "Bypass", false));
 }
 
+void TapeProcessor::addRandomRanges (Randomizer& r)
+{
+    r.add (IDs::drive,       10.0f, 80.0f);
+    r.add (IDs::speed,        0.0f,  2.0f);
+    r.add (IDs::tone,       -50.0f, 50.0f);
+    r.add (IDs::wow,          0.0f, 60.0f);
+    r.add (IDs::flutter,      0.0f, 50.0f);
+    r.add (IDs::wowRate,      0.3f,  1.5f);
+    r.add (IDs::stereoDrift,  0.0f, 70.0f);
+    r.add (IDs::hiss,         0.0f, 35.0f);
+    r.add (IDs::mix,         60.0f, 100.0f);
+}
+
 void TapeProcessor::attach (APVTS& state)
 {
     params.drive        = state.getRawParameterValue (IDs::drive);

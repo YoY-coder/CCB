@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "util/Randomizer.h"
 #include <array>
 #include <atomic>
 #include <memory>
@@ -118,6 +119,10 @@ public:
     //==========================================================================
     /** Ajoute les parametres de la brique au layout de l'hote. */
     static void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout);
+
+    /** Plages "musicales" pour le bouton RND. Output, bypass, oversampling
+        et auto gain ne sont jamais tires au sort. */
+    static void addRandomRanges (Randomizer& r);
 
     /** Recupere les pointeurs vers les valeurs des parametres de l'hote.
         A appeler une fois, apres la creation de l'AudioProcessorValueTreeState. */

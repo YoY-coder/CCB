@@ -30,7 +30,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libxcursor-dev libxinerama-dev \
+          sudo apt-get install -y xvfb libasound2-dev libxcursor-dev libxinerama-dev \
             libxrandr-dev libxcomposite-dev libxext-dev libfreetype-dev \
             libfontconfig1-dev pkg-config
 
@@ -68,11 +68,18 @@ jobs:
           mkdir -p rendus && cd rendus
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
 
+      - name: Interface (ouverture, reouverture, taille, captures)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p captures && cd captures
+          xvfb-run -a ../build/tests/CCBTapeSnapshot_artefacts/Release/CCBTapeSnapshot .
+          cp *.png ../rendus/
+
       - name: Mettre les rendus a disposition
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: CCB-Tape-rendus-WAV
+          name: CCB-Tape-rendus-et-captures
           path: rendus/
 
       - name: Mettre le VST3 a disposition

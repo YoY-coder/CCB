@@ -4,7 +4,7 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 
 | Plugin | Etat |
 |---|---|
-| CCB Tape | en cours (etape 1 : squelette) |
+| CCB Tape | son + interface (etape 3), version 0.1.0 |
 | Distorsion, Filtre, Compression, Reverb, Noise, Delay, Bitcrush | a venir |
 | CCB Rack | a venir (assemble toutes les briques) |
 
@@ -20,3 +20,8 @@ tests/                tests DSP
 ```
 
 JUCE 8 (8.0.15) est telecharge automatiquement par CMake. Format : VST3 (Windows et macOS, binaire universel sur Mac).
+
+## Licences des elements tiers
+
+- JUCE 8.0.15 (AGPLv3 / licence commerciale JUCE), telecharge a la compilation.
+- Polices Chakra Petch et Share Tech Mono : SIL Open Font License 1.1 (`shared/ui/fonts/*-OFL.txt`).

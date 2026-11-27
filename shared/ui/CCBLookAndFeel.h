@@ -5,12 +5,63 @@
 namespace ccb
 {
 
+/** Palette CCB : nuit, ecran fatigue, deux neons utilises avec parcimonie.
+    Aucune couleur ne s'ecrit en dur ailleurs que dans ce fichier. */
+namespace colours
+{
+    inline const juce::Colour background { 0xff090a0e };
+    inline const juce::Colour panel      { 0xff11131a };
+    inline const juce::Colour panelEdge  { 0xff232836 };
+    inline const juce::Colour line       { 0xff2b3040 };
+    inline const juce::Colour text       { 0xffd4dae3 };
+    inline const juce::Colour dim        { 0xff6c7486 };
+    inline const juce::Colour cyan       { 0xff3ff3e8 };
+    inline const juce::Colour magenta    { 0xffff3fa4 };
+}
+
+/** Mesures de reference (grille de 4 px). L'interface est dessinee a une
+    taille de base puis mise a l'echelle d'un bloc. */
+namespace metrics
+{
+    constexpr float stroke = 3.0f;
+    constexpr float corner = 4.0f;
+}
+
 /** Direction artistique commune a tous les plugins CCB.
-    Etape 1 : emplacement reserve. La DA arrive a l'etape 3. */
+    Potards, boutons, curseurs, info-bulles, panneaux et fond texture. */
 class CCBLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
     CCBLookAndFeel();
+
+    /** Police des titres et libelles (Chakra Petch, SIL OFL). */
+    static juce::Font titleFont (float height);
+    /** Police des valeurs et textes (Share Tech Mono, SIL OFL). */
+    static juce::Font monoFont (float height);
+
+    // --- Briques de dessin reutilisables ---------------------------------
+    /** Fond sombre, grain, lignes de balayage et vignettage. */
+    static void drawBackground (juce::Graphics& g, juce::Rectangle<float> area);
+    /** Cadre de section avec son titre. */
+    static void drawPanel (juce::Graphics& g, juce::Rectangle<float> area, const juce::String& title,
+                           juce::Colour accent);
+    /** Trait avec halo neon (plusieurs passes transparentes). */
+    static void strokeGlow (juce::Graphics& g, const juce::Path& p, juce::Colour c, float width, float glow);
+
+    // --- LookAndFeel ---------------------------------------------------------
+    void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos,
+                           float startAngle, float endAngle, juce::Slider&) override;
+    void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float min, float max,
+                           juce::Slider::SliderStyle, juce::Slider&) override;
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool over, bool down) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool over, bool down) override;
+    void drawTooltip (juce::Graphics&, const juce::String& text, int w, int h) override;
+    juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos,
+                                           juce::Rectangle<int> parentArea) override;
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+
+private:
+    static juce::Image& grain();
 };
 
 } // namespace ccb

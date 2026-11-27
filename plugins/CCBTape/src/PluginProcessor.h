@@ -37,6 +37,13 @@ public:
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
     const ccb::TapeProcessor& getTape() const noexcept { return tape; }
 
+    /** Reglage "Amount" du bouton RND (propre au plugin, pas a la brique DSP). */
+    static constexpr const char* rndAmountID = "ccb_rndAmount";
+
+    /** Taille de la fenetre, gardee dans l'etat du projet. */
+    static constexpr int baseWidth = 1000, baseHeight = 600;
+    std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
+
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
     static constexpr int stateVersion = 1;
 

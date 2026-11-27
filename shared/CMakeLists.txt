@@ -11,6 +11,7 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/TapeProcessor.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
+    ccb_util
     juce::juce_dsp
     juce::juce_audio_processors)
 
@@ -24,8 +25,19 @@ target_link_libraries(ccb_util INTERFACE juce::juce_audio_processors)
 add_library(ccb_ui INTERFACE)
 add_library(ccb::ui ALIAS ccb_ui)
 target_sources(ccb_ui INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBLookAndFeel.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBLookAndFeel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBComponents.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBTapeReels.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
     juce::juce_gui_basics
     juce::juce_audio_processors)
+
+# Polices libres (SIL OFL) embarquees : meme rendu sur Windows et Mac.
+juce_add_binary_data(ccb_ui_data
+    NAMESPACE ccb_binary
+    SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/fonts/ChakraPetch-SemiBold.ttf
+        ${CMAKE_CURRENT_SOURCE_DIR}/ui/fonts/ShareTechMono-Regular.ttf)
+set_target_properties(ccb_ui_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(ccb_ui INTERFACE ccb_ui_data)
