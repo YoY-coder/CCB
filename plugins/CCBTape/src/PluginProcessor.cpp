@@ -8,6 +8,21 @@ CCBTapeProcessor::CCBTapeProcessor()
       state (*this, nullptr, "CCBTape", createLayout())
 {
     tape.attach (state);
+    startTimerHz (10);
+}
+
+CCBTapeProcessor::~CCBTapeProcessor()
+{
+    stopTimer();
+}
+
+void CCBTapeProcessor::timerCallback()
+{
+    // La latence change quand on change de suréchantillonnage : on la
+    // signale a l'hote depuis le fil principal, jamais depuis le fil audio.
+    const int l = tape.getLatencySamples();
+    if (l != getLatencySamples())
+        setLatencySamples (l);
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout CCBTapeProcessor::createLayout()

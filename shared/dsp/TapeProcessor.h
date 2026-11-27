@@ -2,19 +2,71 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <atomic>
+#include <memory>
+#include <vector>
 
 namespace ccb
 {
 
+namespace detail
+{
+    /** Biquad en forme directe transposee II, coefficients RBJ.
+        Ne fait aucune allocation : utilisable dans le fil audio. */
+    struct Biquad
+    {
+        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+        float s1[2] {}, s2[2] {};
+
+        void reset() noexcept { s1[0] = s1[1] = s2[0] = s2[1] = 0.0f; }
+
+        inline float process (float x, int ch) noexcept
+        {
+            const float y = b0 * x + s1[ch];
+            s1[ch] = b1 * x - a1 * y + s2[ch];
+            s2[ch] = b2 * x - a2 * y;
+            return y;
+        }
+
+        void setIdentity() noexcept { b0 = 1.0f; b1 = b2 = a1 = a2 = 0.0f; }
+        void setLowPass   (double fs, double f, double q) noexcept;
+        void setHighPass  (double fs, double f, double q) noexcept;
+        void setPeak      (double fs, double f, double q, double gainDb) noexcept;
+        void setHighShelf (double fs, double f, double gainDb) noexcept;
+
+    private:
+        void set (double b0, double b1, double b2, double a0, double a1, double a2) noexcept;
+    };
+
+    /** Generateur pseudo-aleatoire seme : meme graine = meme bruit.
+        Le rendu est donc identique a l'ecoute et a l'export. */
+    struct Noise
+    {
+        uint32_t state = 0x9E3779B9u;
+        void seed (uint32_t s) noexcept { state = s != 0 ? s : 0x9E3779B9u; }
+        inline float next() noexcept // [-1, 1]
+        {
+            state ^= state << 13; state ^= state >> 17; state ^= state << 5;
+            return (float) (state * (1.0 / 2147483648.0)) - 1.0f;
+        }
+    };
+}
+
 /** Brique DSP "bande magnetique" de la suite CCB.
 
-    Aucune dependance a l'interface graphique : elle peut etre utilisee
-    telle quelle dans CCB Tape, dans les tests, et plus tard dans CCB Rack.
+    Aucune dependance a l'interface graphique : elle s'utilise telle quelle
+    dans CCB Tape, dans les tests, et plus tard dans CCB Rack.
 
     Contrat commun a toutes les briques CCB :
       - addParameters()  : declare ses parametres (IDs prefixes "tape_")
       - attach()         : se branche sur l'AudioProcessorValueTreeState de l'hote
       - prepare()/reset()/process()/getLatencySamples()
+
+    Chaine : Drive -> pre-emphase -> [suréchantillonnage -> saturation
+    asymetrique avec hysteresis] -> de-emphase -> compensation de gain ->
+    anti-DC 10 Hz -> head bump -> perte d'aigus -> wow & flutter -> souffle ->
+    tone (tilt) -> mix (dry retarde de la latence) -> output.
 */
 class TapeProcessor
 {
@@ -60,6 +112,9 @@ public:
         bool  bypass       = false;
     };
 
+    TapeProcessor();
+    ~TapeProcessor();
+
     //==========================================================================
     /** Ajoute les parametres de la brique au layout de l'hote. */
     static void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout);
@@ -76,12 +131,24 @@ public:
     void reset();
     void process (juce::AudioBuffer<float>& buffer) noexcept;
 
-    /** Latence fixe de la brique, identique quel que soit l'oversampling
-        choisi : l'hote n'a pas a se recaler quand on change de mode. */
-    int getLatencySamples() const noexcept { return latencySamples; }
+    /** Latence actuelle : 0 en 1x, celle des filtres de suréchantillonnage en 2x/4x.
+        Lisible depuis n'importe quel fil. */
+    int getLatencySamples() const noexcept { return latency.load (std::memory_order_relaxed); }
+
+    /** Etat utile a un affichage (bobines...). Lisible depuis n'importe quel fil. */
+    float getWowDisplay() const noexcept { return wowDisplay.load (std::memory_order_relaxed); }
 
 private:
+    using Smoother = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
+
     Settings readSettings() const noexcept;
+    void processChunk (float* const* ch, int numCh, int n) noexcept;
+    void applyOversampling (Oversampling os) noexcept;
+    void applySpeed (Speed sp) noexcept;
+    void setTargets (const Settings& s, bool immediate) noexcept;
+    void updateDriveCache (float drive) noexcept;
+    void clearStates() noexcept;
+    int latencyFor (Oversampling os) const noexcept;
 
     struct Attached
     {
@@ -106,7 +173,46 @@ private:
 
     double sampleRate = 44100.0;
     int maxBlockSize = 512;
-    int latencySamples = 0;
+    std::atomic<int> latency { 0 };
+    std::atomic<float> wowDisplay { 0.0f };
+
+    Oversampling activeOS = Oversampling::x2;
+    Speed activeSpeed = Speed::ips15;
+    float speedWowScale = 1.0f;
+
+    // Parametres lisses
+    Smoother driveSm, toneSm, wowSm, flutterSm, wowRateSm, driftSm,
+             hissSm, mixSm, outputSm, bypassSm, autoGainSm;
+
+    // Saturation : valeurs derivees du drive, recalculees seulement quand il bouge
+    float cachedDrive = -1.0f;
+    float cG = 1.0f, cB = 0.0f, cTb = 0.0f, cH = 0.0f, cCompAG = 1.0f, cCompRaw = 1.0f;
+    float hyst[2] {};
+
+    // Filtres
+    detail::Biquad preEmph, deEmph, dcBlock, headBump, headDip, hfLoss, hissHP, hissLP;
+    float tiltLp[2] {};
+    float tiltCoef = 0.0f;
+
+    // Suréchantillonnage
+    std::unique_ptr<juce::dsp::Oversampling<float>> os2, os4;
+
+    // Wow & flutter
+    std::vector<float> wfBuf[2];
+    int wfMask = 0, wfWrite = 0;
+    double wowPhase = 0.0, flPhase1 = 0.0, flPhase2 = 0.0;
+    float driftTarget[2] {}, driftA[2] {}, driftB[2] {};
+    int driftCounter = 0, driftPeriod = 1;
+    float driftCoef = 0.0f;
+    detail::Noise driftNoise, hissNoise[2];
+
+    // Dry retarde de la latence (mix et bypass en phase)
+    std::vector<float> dryRing[2];
+    int dryMask = 0, dryWrite = 0, dryDelay = 0;
+
+    // Tampons de travail, alloues dans prepare()
+    juce::AudioBuffer<float> dryOut;
+    std::vector<float> bArr, tbArr, hArr, compArr;
 };
 
 } // namespace ccb

@@ -3,11 +3,12 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/TapeProcessor.h"
 
-class CCBTapeProcessor : public juce::AudioProcessor
+class CCBTapeProcessor : public juce::AudioProcessor,
+                         private juce::Timer
 {
 public:
     CCBTapeProcessor();
-    ~CCBTapeProcessor() override = default;
+    ~CCBTapeProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -34,11 +35,13 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
+    const ccb::TapeProcessor& getTape() const noexcept { return tape; }
 
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
     static constexpr int stateVersion = 1;
 
 private:
+    void timerCallback() override;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     juce::AudioProcessorValueTreeState state;
