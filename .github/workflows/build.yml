@@ -48,6 +48,10 @@ jobs:
         if: runner.os == 'macOS'
         run: lipo -info "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3/Contents/MacOS/CCB Tape"
 
+      - name: Signature locale (Mac, sans compte developpeur)
+        if: runner.os == 'macOS'
+        run: codesign --force --deep --sign - "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3"
+
       - name: pluginval (validation d'hote, niveau 10)
         if: runner.os != 'Linux'
         shell: bash
