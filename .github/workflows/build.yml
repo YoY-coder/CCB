@@ -1,0 +1,55 @@
+name: Compilation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-2022
+            generator: -G "Visual Studio 17 2022" -A x64
+          - name: macOS
+            os: macos-latest
+            generator: -G Xcode
+          - name: Linux
+            os: ubuntu-24.04
+            generator: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependances Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxcursor-dev libxinerama-dev \
+            libxrandr-dev libxcomposite-dev libxext-dev libfreetype-dev
+
+      - name: Configuration
+        shell: bash
+        run: cmake -S . -B build ${{ matrix.generator }} -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Tests DSP
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Verifier le binaire universel (Mac)
+        if: runner.os == 'macOS'
+        run: lipo -info "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3/Contents/MacOS/CCB Tape"
+
+      - name: Mettre le VST3 a disposition
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCB-Tape-VST3-${{ matrix.name }}
+          path: build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/
