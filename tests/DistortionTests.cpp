@@ -376,6 +376,7 @@ void testRandomizer()
     juce::Random rng (7);
     auto* drive = host.state.getRawParameterValue (Dist::IDs::drive);
     auto* out = host.state.getRawParameterValue (Dist::IDs::output);
+    const float outStart = out->load();   // defaut 0 dB (a l'arrondi flottant pres selon la machine)
     float maxBelow = 0.0f, maxFull = 0.0f;
     std::set<int> modes;
     for (int i = 0; i < 400; ++i)
@@ -392,7 +393,7 @@ void testRandomizer()
     check (maxBelow <= 70.0f + 0.01f, "Amount 90 % : drive max tire " + juce::String (maxBelow, 1) + " % (jamais a fond)");
     check (maxFull > 90.0f, "Amount 100 % : drive peut monter jusqu'a " + juce::String (maxFull, 1) + " %");
     check (modes.size() == 5, "le mode est bien tire au sort (" + juce::String ((int) modes.size()) + " modes vus)");
-    check (juce::exactlyEqual (out->load(), 0.0f), "Output n'a pas bouge");
+    check (juce::exactlyEqual (out->load(), outStart) && std::abs (outStart) < 1.0e-3f, "Output n'a pas bouge");
 }
 
 void reportCpu()

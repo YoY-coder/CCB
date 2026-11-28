@@ -442,25 +442,27 @@ void testRandomizer()
     auto* rate = host.state.getRawParameterValue (Crush::IDs::rate);
     auto* out = host.state.getRawParameterValue (Crush::IDs::output);
     auto* gate = host.state.getRawParameterValue (Crush::IDs::gate);
+    // Valeurs de depart (0 dB / 0 %, a l'arrondi flottant pres selon la machine)
+    const float outStart = out->load(), gateStart = gate->load();
     bool musical = true, untouched = true;
     float minBitsWide = 99.0f, minRateWide = 1.0e9f;
     for (int i = 0; i < 300; ++i)
     {
         r.randomize (host.state, 0.6f, rng);
         musical &= *bits >= 5.99f && *bits <= 14.01f && *rate >= 3999.0f && *rate <= 22001.0f;
-        untouched &= juce::exactlyEqual (out->load(), 0.0f) && juce::exactlyEqual (gate->load(), 0.0f);
+        untouched &= juce::exactlyEqual (out->load(), outStart) && juce::exactlyEqual (gate->load(), gateStart);
     }
     for (int i = 0; i < 300; ++i)
     {
         r.randomize (host.state, 1.0f, rng);
         minBitsWide = juce::jmin (minBitsWide, bits->load());
         minRateWide = juce::jmin (minRateWide, rate->load());
-        untouched &= juce::exactlyEqual (out->load(), 0.0f) && juce::exactlyEqual (gate->load(), 0.0f);
+        untouched &= juce::exactlyEqual (out->load(), outStart) && juce::exactlyEqual (gate->load(), gateStart);
     }
     check (musical, "Amount 60 % : Bits entre 6 et 14, Rate entre 4 et 22 kHz");
     check (minBitsWide < 3.0f && minBitsWide >= 1.99f && minRateWide < 800.0f && minRateWide >= 499.0f,
            "Amount 100 % : jusqu'a 2 bits et 500 Hz (min " + juce::String (minBitsWide, 1) + " bit, " + juce::String (minRateWide, 0) + " Hz)");
-    check (untouched, "Output et Gate restent intacts");
+    check (untouched && std::abs (outStart) < 1.0e-3f && std::abs (gateStart) < 1.0e-3f, "Output et Gate restent intacts");
 
     // Les parametres affichent et relisent leurs valeurs (saisie au clavier)
     auto* rp = host.state.getParameter (Crush::IDs::rate);
