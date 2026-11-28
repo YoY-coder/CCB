@@ -49,6 +49,8 @@ function(ccb_add_snapshot name processorClass filePrefix)
             juce::juce_audio_utils
         PUBLIC
             juce::juce_recommended_config_flags)
+    # Rechargement d'un etat sauvegarde avant la refonte de l'interface
+    add_test(NAME Etat_${name} COMMAND ${target} --etat ${CMAKE_SOURCE_DIR}/tests/etats)
 endfunction()
 
 ccb_add_snapshot(Tape CCBTapeProcessor ccb_tape
@@ -152,3 +154,8 @@ target_link_libraries(CCBFilterSnapshot
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags)
+
+# Rechargement d'etat pour les outils de capture ecrits a la main
+foreach(name Comp Noise Crush Filter)
+    add_test(NAME Etat_${name} COMMAND CCB${name}Snapshot --etat ${CMAKE_SOURCE_DIR}/tests/etats)
+endforeach()

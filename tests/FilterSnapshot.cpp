@@ -1,6 +1,7 @@
 // Ouvre CCB Filter sans DAW, en fait des captures PNG et verifie que
 // l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement.
 //   CCBTapeSnapshot <dossier>
+#include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
@@ -15,6 +16,9 @@ static bool save (juce::Component& c, const juce::File& f, float scale)
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "--etat")
+        return ccbtest::stateFixtureMain<CCBFilterProcessor> (argc, argv);
+
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();

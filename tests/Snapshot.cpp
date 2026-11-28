@@ -3,6 +3,7 @@
 //   CCB<Nom>Snapshot <dossier>
 // Le plugin est choisi a la compilation (tests/CMakeLists.txt) :
 //   CCB_SNAP_PROCESSOR = classe du processeur, CCB_SNAP_PREFIX = debut des noms de fichiers.
+#include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
@@ -17,6 +18,9 @@ static bool save (juce::Component& c, const juce::File& f, float scale)
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "--etat")
+        return ccbtest::stateFixtureMain<CCB_SNAP_PROCESSOR> (argc, argv);
+
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();

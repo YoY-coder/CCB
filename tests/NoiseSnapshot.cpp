@@ -1,6 +1,7 @@
 // Ouvre CCB Noise sans DAW, en fait des captures PNG et verifie que
 // l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement.
 //   CCBNoiseSnapshot <dossier>
+#include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
@@ -21,6 +22,9 @@ static void pump (int ms)
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "--etat")
+        return ccbtest::stateFixtureMain<CCBNoiseProcessor> (argc, argv);
+
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();

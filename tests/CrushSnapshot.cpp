@@ -2,6 +2,7 @@
 // captures PNG a plusieurs reglages, et verifie que l'interface s'ouvre, se rouvre
 // et retrouve sa taille et l'etat du tiroir apres rechargement.
 //   CCBCrushSnapshot <dossier>
+#include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <chrono>
@@ -37,6 +38,9 @@ static void feed (CCBCrushProcessor& p, int blocks)
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "--etat")
+        return ccbtest::stateFixtureMain<CCBCrushProcessor> (argc, argv);
+
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();

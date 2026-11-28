@@ -1,6 +1,7 @@
 // Ouvre CCB Comp sans DAW, en fait des captures PNG (un modele par capture) et
 // verifie que l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement.
 //   CCBCompSnapshot <dossier>
+#include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
@@ -35,6 +36,9 @@ static void feed (CCBCompProcessor& p, CCBCompEditor& ed, int blocks)
 
 int main (int argc, char** argv)
 {
+    if (argc > 1 && juce::String (argv[1]) == "--etat")
+        return ccbtest::stateFixtureMain<CCBCompProcessor> (argc, argv);
+
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();
