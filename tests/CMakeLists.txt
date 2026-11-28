@@ -100,3 +100,37 @@ target_link_libraries(CCBCompSnapshot
     PUBLIC
         juce::juce_recommended_config_flags)
 
+
+# Test de rechargement d'etat (un executable par plugin, enregistre dans ctest).
+function(ccb_add_state_test name processorClass filePrefix)
+    set(target CCB${name}StateTest)
+    juce_add_console_app(${target} PRODUCT_NAME "CCB ${name} State Test")
+    target_sources(${target} PRIVATE StateTest.cpp ${ARGN})
+    target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCB${name}/src)
+    target_compile_definitions(${target} PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JucePlugin_Name="CCB ${name}"
+        JucePlugin_VersionString="${PROJECT_VERSION}"
+        CCB_STATE_PROCESSOR=${processorClass}
+        CCB_STATE_PREFIX="${filePrefix}"
+        CCB_STATES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/states")
+    target_link_libraries(${target}
+        PRIVATE ccb::dsp ccb::ui ccb::util juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags)
+    add_test(NAME ${target} COMMAND ${target})
+endfunction()
+
+ccb_add_state_test(Tape CCBTapeProcessor ccb_tape
+    ${CMAKE_SOURCE_DIR}/plugins/CCBTape/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBTape/src/PluginEditor.cpp)
+ccb_add_state_test(Distortion CCBDistortionProcessor ccb_distortion
+    ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/PluginEditor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/TransferCurveDisplay.cpp)
+ccb_add_state_test(Comp CCBCompProcessor ccb_comp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBComp/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBComp/src/PluginEditor.cpp)
+ccb_add_state_test(Noise CCBNoiseProcessor ccb_noise
+    ${CMAKE_SOURCE_DIR}/plugins/CCBNoise/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBNoise/src/PluginEditor.cpp)

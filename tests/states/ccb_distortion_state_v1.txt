@@ -1,0 +1,14 @@
+dist_drive=75.500000000
+dist_mode=1.000000000
+dist_character=99.099998474
+dist_bias=21.800003052
+dist_tight=30.400001526
+dist_downsample=84.500000000
+dist_tone=92.600006104
+dist_lowpass=2101.000000000
+dist_autoGain=0.000000000
+dist_oversampling=1.000000000
+dist_mix=93.500000000
+dist_output=-4.100000381
+dist_bypass=1.000000000
+ccb_rndAmount=78.900001526

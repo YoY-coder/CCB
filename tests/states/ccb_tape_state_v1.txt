@@ -1,0 +1,14 @@
+tape_drive=75.500000000
+tape_speed=1.000000000
+tape_tone=98.199996948
+tape_wow=60.900001526
+tape_flutter=22.700000763
+tape_wowRate=1.740000010
+tape_stereoDrift=46.299999237
+tape_hiss=8.100000381
+tape_autoGain=0.000000000
+tape_oversampling=1.000000000
+tape_mix=93.500000000
+tape_output=-4.100000381
+tape_bypass=1.000000000
+ccb_rndAmount=78.900001526
