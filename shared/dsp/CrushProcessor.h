@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <vector>
 
 namespace ccb
 {
@@ -240,7 +241,9 @@ private:
 
     // Oscilloscope : FIFO sans verrou (un ecrivain : fil audio, un lecteur : interface)
     juce::AbstractFifo scopeFifo { scopeCapacity };
-    std::array<float, scopeCapacity> scopeIn {}, scopeOut {};
+    // Alloues une fois dans le constructeur (sur le tas : l'objet reste petit,
+    // meme cree sur la pile, ce qui compte sous Windows ou la pile fait 1 Mo).
+    std::vector<float> scopeIn, scopeOut;
 
     std::atomic<float> effBits { 12.0f }, effRate { 22000.0f }, hostRate { 0.0f };
 };

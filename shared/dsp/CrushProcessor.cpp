@@ -142,6 +142,7 @@ float CrushProcessor::Drift::advance (float dt, float period) noexcept
 
 //==============================================================================
 CrushProcessor::CrushProcessor()
+    : scopeIn ((size_t) scopeCapacity, 0.0f), scopeOut ((size_t) scopeCapacity, 0.0f)
 {
     current = manual;
 }
