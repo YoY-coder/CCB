@@ -51,7 +51,7 @@ jobs:
           lipo -info "build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3/Contents/MacOS/CCB Distortion"
           lipo -info "build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/AU/CCB Distortion.component/Contents/MacOS/CCB Distortion"
 
-      - name: Signature locale (Mac, sans compte developpeur)
+      - name: Verifier le binaire universel et signer (Mac, sans compte developpeur)
         if: runner.os == 'macOS'
         run: |
           for b in build/plugins/*/*_artefacts/Release/VST3/*.vst3 build/plugins/*/*_artefacts/Release/AU/*.component; do
@@ -88,6 +88,7 @@ jobs:
         run: |
           mkdir -p rendus && cd rendus
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
+          ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
 
       - name: Interface (ouverture, reouverture, taille, captures)
         if: runner.os == 'Linux'

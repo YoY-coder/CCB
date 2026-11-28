@@ -179,6 +179,12 @@ Ableton Live lit le VST3 **ou** l'AU : installe le VST3 (recommandé, mêmes pro
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB*.vst3 ~/Library/Audio/Plug-Ins/Components/CCB*.component
 ```
 
+```bash
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"CCB Tape.component" ~/Library/Audio/Plug-Ins/Components/"CCB Noise.component"
+```
+
+(Si tu n'as installé qu'un des deux formats, le Terminal affiche « No such file » pour l'autre : ce n'est pas grave.)
+
 Sans cette commande, Ableton dira que le plugin « n'a pas pu être chargé ».
 
 ---

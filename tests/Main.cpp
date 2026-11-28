@@ -2,12 +2,16 @@
 //
 //   CCBTests                 lance tous les tests (code de retour 0 = tout passe)
 //   CCBTests --render <dir>  ecrit des rendus WAV sec / traite pour l'ecoute
+//   CCBTests --bench         mesure le cout CPU de CCB Noise
 
 #include "TestCommon.h"
 
 int main (int argc, char** argv)
 {
     using namespace ccbtest;
+
+    if (argc >= 2 && juce::String (argv[1]) == "--bench")
+        return benchNoise();
 
     if (argc >= 3 && juce::String (argv[1]) == "--render")
     {
@@ -19,6 +23,7 @@ int main (int argc, char** argv)
         renderTape (dir, dry, fs);
         renderDistortion (dir, dry, fs);
         renderComp (dir, dry, fs);
+        renderNoise (dir);
         return 0;
     }
 
@@ -27,6 +32,8 @@ int main (int argc, char** argv)
     runDistortionTests();
     std::printf ("\n");
     failures += runCompTests();
+    std::printf ("\n");
+    failures += runNoiseTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

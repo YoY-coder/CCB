@@ -44,6 +44,21 @@ Les mesures utiles a un affichage passent par des atomiques (ex. `CompProcessor:
 
 Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionnant leurs latences.
 
+Briques qui ont besoin de l'etat de lecture de l'hote (CCB Noise) : `setTransport (Transport)`.
+Dans un plugin seul, le processeur le lit lui-meme a chaque bloc avec `transportFrom (getPlayHead())` ;
+dans le Rack, le processeur parent le lira une fois et le transmettra a chaque brique.
+Les mesures destinees a l'interface (enveloppes, niveaux) sont exposees par des atomiques.
+
+## CCB Noise en bref
+
+![CCB Noise](docs/ccb_noise.png)
+
+Deux slots de bruit proceduraux (A et B), sans aucun echantillon enregistre : Vinyl, Tape Hiss, Cassette,
+Hum (50/60 Hz), Radio, Digital, White, Pink, Brown. Chaque slot : Level, Texture, Age, HP, LP, Width, Env Follow, On.
+Un suiveur d'enveloppe (Detect Sum/Max, HPF, Attack, Release, Sensitivity, Threshold) module le bruit :
+Env Amount +100 % = le bruit respire avec le synthe, -100 % = il remplit les silences, avec Floor et Env > Tone.
+Le bruit s'eteint en fondu quand le transport est a l'arret (option). Aucune latence, moins de 1 % d'un coeur.
+
 ## Verifications automatiques
 
 A chaque envoi sur GitHub (Actions > Compilation) : compilation Windows, macOS (universel) et Linux,
