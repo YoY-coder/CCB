@@ -24,6 +24,15 @@ namespace colours
     inline const juce::Colour amberDeep  { 0xffff7a1f };
 }
 
+/** Note qu'un composant pilote un parametre (sert aux tests : on verifie que
+    TOUS les parametres restent accessibles depuis l'interface). */
+inline void registerParam (juce::Component& c, const juce::String& paramID)
+{
+    auto list = c.getProperties()["ccbParams"].toString();
+    if (! list.isEmpty()) list << ",";
+    c.getProperties().set ("ccbParams", list + paramID);
+}
+
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une
     taille de base puis mise a l'echelle d'un bloc. */
 namespace metrics

@@ -1,17 +1,17 @@
 # Installer les plugins CCB et les utiliser dans Ableton Live
 
-Ce guide vaut pour tous les plugins de la suite : **CCB Tape** et **CCB Noise** (les suivants s'ajouteront de la même façon).
+Ce guide vaut pour tous les plugins de la suite : **CCB Tape**, **CCB Distortion**, **CCB Comp** et **CCB Noise**.
 
 Il y a deux chemins :
 
-- **Chemin A, le plus simple** : télécharger le plugin déjà compilé par GitHub. Rien à installer à part le plugin.
+- **Chemin A, le plus simple** : télécharger les plugins déjà compilés par GitHub. Rien à installer à part les plugins.
 - **Chemin B** : compiler toi-même sur ton ordinateur (Visual Studio 2022 sur Windows, Xcode sur Mac). Utile pour modifier le code.
 
 Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
 
 ---
 
-## Chemin A : télécharger le plugin compilé
+## Chemin A : télécharger les plugins compilés
 
 1. Va sur https://github.com/YoY-coder/CCB/actions (connecte-toi à GitHub).
 2. Clique sur la ligne la plus haute qui a une **coche verte** (la dernière compilation réussie).
@@ -20,10 +20,10 @@ Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
    - `CCB-plugins-Windows` si tu es sur Windows ;
    - `CCB-plugins-macOS` si tu es sur Mac (fonctionne sur Mac Intel et Apple Silicon).
 5. Un fichier `.zip` se télécharge. Double-clique dessus pour le décompresser. Dedans :
-   - un dossier `VST3` qui contient **`CCB Tape.vst3`** et **`CCB Noise.vst3`** ;
-   - sur Mac, en plus, un dossier `AU` qui contient **`CCB Tape.component`** et **`CCB Noise.component`**.
+   - un dossier `VST3` qui contient **`CCB Tape.vst3`**, **`CCB Distortion.vst3`**, **`CCB Comp.vst3`** et **`CCB Noise.vst3`** ;
+   - sur Mac, en plus, un dossier `AU` avec les mêmes plugins en **`.component`**.
 
-Passe ensuite à « Installer le plugin ».
+Passe ensuite à « Installer les plugins ».
 
 ---
 
@@ -37,7 +37,7 @@ Passe ensuite à « Installer le plugin ».
    Pendant l'installation, coche la case **« Développement Desktop en C++ »**. C'est elle qui apporte le compilateur et CMake. Laisse le reste par défaut.
 2. **Git pour Windows** : https://git-scm.com/download/win (installation par défaut, « Next » partout).
 
-**Compiler :**
+**Compiler la première fois :**
 
 1. Ouvre le menu Démarrer, tape **« Developer PowerShell for VS 2022 »** et lance-le.
 2. Copie-colle ces commandes, une par une (Entrée après chacune) :
@@ -64,31 +64,27 @@ La première fois, cette étape télécharge JUCE : compte 2 à 5 minutes.
 cmake --build build --config Release
 ```
 
-La compilation prend 5 à 10 minutes la première fois. Elle construit tous les plugins d'un coup.
+La compilation prend 10 à 20 minutes la première fois. Elle construit tous les plugins d'un coup.
 
-3. Vérifie que tout fonctionne (facultatif mais conseillé) :
+3. Vérifie que tout fonctionne (conseillé) :
 
 ```bash
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-La dernière ligne doit dire `100% tests passed`.
+La dernière ligne doit dire `100% tests passed`. Ces tests vérifient le son de chaque plugin, et que les réglages
+des projets déjà enregistrés se rechargent à l'identique.
 
-4. Les plugins sont ici :
-   - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
-   - `Documents\CCB\build\plugins\CCBNoise\CCBNoise_artefacts\Release\VST3\CCB Noise.vst3`
+4. Les plugins sont ici (dans `Documents\CCB\`) :
+
+| Plugin | Fichier VST3 |
+|---|---|
+| CCB Tape | `build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3` |
+| CCB Distortion | `build\plugins\CCBDistortion\CCBDistortion_artefacts\Release\VST3\CCB Distortion.vst3` |
+| CCB Comp | `build\plugins\CCBComp\CCBComp_artefacts\Release\VST3\CCB Comp.vst3` |
+| CCB Noise | `build\plugins\CCBNoise\CCBNoise_artefacts\Release\VST3\CCB Noise.vst3` |
 
 *Variante avec l'interface de Visual Studio* : après la commande `cmake -S . -B build ...`, double-clique sur `build\CCB.sln`. En haut, choisis **Release**, puis menu **Générer > Générer la solution**.
-
-**Mettre à jour plus tard** (quand le code a changé sur GitHub), dans le dossier `CCB` :
-
-```bash
-git pull
-```
-
-```bash
-cmake --build build --config Release
-```
 
 ### macOS (Xcode)
 
@@ -109,7 +105,7 @@ sudo "/Applications/CMake.app/Contents/bin/cmake-gui" --install
 
 (Il demande ton mot de passe de session Mac : c'est normal, il ajoute la commande `cmake`.)
 
-**Compiler**, dans le Terminal :
+**Compiler la première fois**, dans le Terminal (une commande à la fois) :
 
 ```bash
 cd ~/Documents
@@ -131,38 +127,53 @@ cmake -S . -B build -G Xcode
 cmake --build build --config Release
 ```
 
-Vérifie que tout fonctionne (facultatif mais conseillé) :
+Vérifie que tout fonctionne (conseillé) :
 
 ```bash
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Les plugins sont ici (binaire universel Intel + Apple Silicon), en deux formats :
+Les plugins sont ici (binaires universels Intel + Apple Silicon), en deux formats, dans `~/Documents/CCB/` :
 
 | Plugin | VST3 | AU (Audio Unit) |
 |---|---|---|
-| CCB Tape | `build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3` | `build/plugins/CCBTape/CCBTape_artefacts/Release/AU/CCB Tape.component` |
-| CCB Noise | `build/plugins/CCBNoise/CCBNoise_artefacts/Release/VST3/CCB Noise.vst3` | `build/plugins/CCBNoise/CCBNoise_artefacts/Release/AU/CCB Noise.component` |
+| CCB Tape | `build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3` | `.../Release/AU/CCB Tape.component` |
+| CCB Distortion | `build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3` | `.../Release/AU/CCB Distortion.component` |
+| CCB Comp | `build/plugins/CCBComp/CCBComp_artefacts/Release/VST3/CCB Comp.vst3` | `.../Release/AU/CCB Comp.component` |
+| CCB Noise | `build/plugins/CCBNoise/CCBNoise_artefacts/Release/VST3/CCB Noise.vst3` | `.../Release/AU/CCB Noise.component` |
 
-(Ces chemins partent du dossier `~/Documents/CCB`.)
+Ableton accepte les deux formats sur Mac. Installer l'un des deux suffit ; si tu installes les deux, Ableton affichera chaque plugin deux fois (une fois dans « VST3 », une fois dans « Audio Units »).
 
-Ableton accepte les deux formats sur Mac. Installer l'un des deux suffit ; si tu installes les deux, Ableton affichera le plugin deux fois (une fois dans « VST3 », une fois dans « Audio Units »).
+*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible voulue (**CCBNoise_VST3**, **CCBComp_AU**...), puis menu **Product > Build For > Running**.
 
-*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBNoise_VST3** (ou **CCBNoise_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
+### Recompiler après une mise à jour (Windows et Mac)
 
-**Mettre à jour plus tard** :
+Quand le code a changé sur GitHub (par exemple après une refonte de l'interface), dans le dossier `CCB` :
+
+1. **Ferme Ableton** (sinon Windows refuse de remplacer les plugins).
+2. Récupère le nouveau code :
 
 ```bash
 git pull
 ```
 
+3. Recompile (bien plus rapide que la première fois) :
+
 ```bash
 cmake --build build --config Release
 ```
 
+4. Vérifie :
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+5. **Recopie les plugins** dans les dossiers d'installation (voir ci-dessous), en remplaçant les anciens.
+
 ---
 
-## Installer le plugin
+## Installer les plugins
 
 Ferme Ableton Live avant de copier.
 
@@ -170,7 +181,7 @@ Ferme Ableton Live avant de copier.
 
 1. Ouvre l'Explorateur et va dans `C:\Program Files\Common Files\VST3`
    (colle ce chemin dans la barre d'adresse de l'Explorateur).
-2. Copie-y les dossiers **`CCB Tape.vst3`** et **`CCB Noise.vst3`** entiers. Windows demande une autorisation d'administrateur : accepte.
+2. Copie-y les dossiers `.vst3` entiers (**CCB Tape**, **CCB Distortion**, **CCB Comp**, **CCB Noise**). Windows demande une autorisation d'administrateur : accepte. S'il demande s'il faut remplacer : **oui**.
 
 ### macOS
 
@@ -178,27 +189,25 @@ Ferme Ableton Live avant de copier.
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).
-2. Copie-y **`CCB Tape.vst3`** et **`CCB Noise.vst3`**.
+2. Copie-y les quatre `.vst3`.
 
 **Format AU (Audio Unit)**, si tu préfères ce format (ou en plus) :
 
 1. Menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/Components`
    (crée le dossier `Components` s'il n'existe pas).
-2. Copie-y **`CCB Tape.component`** et **`CCB Noise.component`**.
+2. Copie-y les quatre `.component`.
 
-**Seulement si tu les as téléchargés depuis GitHub (chemin A)** : macOS bloque les fichiers téléchargés qui ne viennent pas d'un développeur payant. Ouvre le Terminal et colle ces commandes (une par une) :
+**Seulement si tu les as téléchargés depuis GitHub (chemin A)** : macOS bloque les fichiers téléchargés qui ne viennent pas d'un développeur payant. Ouvre le Terminal et colle ces deux commandes (une par une) :
 
 ```bash
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"CCB Tape.vst3" ~/Library/Audio/Plug-Ins/VST3/"CCB Noise.vst3"
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB*.vst3
 ```
 
 ```bash
-xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"CCB Tape.component" ~/Library/Audio/Plug-Ins/Components/"CCB Noise.component"
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/CCB*.component
 ```
 
 (Si tu n'as installé qu'un des deux formats, le Terminal affiche « No such file » pour l'autre : ce n'est pas grave.)
-
-Sans cette commande, Ableton dira que le plugin « n'a pas pu être chargé ».
 
 ---
 
@@ -212,71 +221,99 @@ Sans cette commande, Ableton dira que le plugin « n'a pas pu être chargé ».
 4. Active **« Utiliser les dossiers système des plug-ins VST3 »** (Use VST3 Plug-in System Folders).
    Sur Mac, si tu as installé le format AU, active aussi **« Utiliser les Audio Units »** (Use Audio Units).
 5. Clique sur **Rescanner** (Rescan) et attends la fin du scan.
-6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB** (dans « VST3 » ou « Audio Units »). **CCB Tape** et **CCB Noise** sont dedans.
-7. Glisse le plugin sur une piste de synthé (ou double-clique dessus avec la piste sélectionnée).
+6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB** (dans « VST3 » ou « Audio Units »). Les quatre plugins sont dedans.
+7. Glisse un plugin sur une piste de synthé (ou double-clique dessus avec la piste sélectionnée).
 8. Clique sur la petite clé à molette dans la barre de l'appareil pour ouvrir la fenêtre du plugin.
 
 Si un plugin n'apparaît pas :
-- vérifie que le dossier copié s'appelle bien `CCB Noise.vst3` (ou `CCB Tape.vst3`, ou `.component` pour l'AU) et qu'il est directement dans le dossier `VST3` / `Components` (pas dans un sous-dossier issu du zip) ;
-- sur Mac, relance la commande `xattr` ci-dessus, puis **Rescanner** ;
+- vérifie que le dossier copié s'appelle bien `CCB Noise.vst3` (ou `.component` pour l'AU) et qu'il est directement dans le dossier `VST3` / `Components` (pas dans un sous-dossier issu du zip) ;
+- sur Mac, relance les commandes `xattr` ci-dessus, puis **Rescanner** ;
 - en dernier recours, maintiens **Alt** (Windows) ou **Option** (Mac) en cliquant sur **Rescanner** : Ableton refait un scan complet.
+
+---
+
+## La nouvelle interface : comment s'en servir (tous les plugins)
+
+Les quatre plugins ont exactement la même organisation :
+
+```
+ CCB // NOM    [icônes de mode]                                  [ ⋯ ]
+ ┌────────────────────────────────────────────────────────── [RND] ┐
+ │                    GRAND ÉCRAN (on règle dedans)                 │
+ └──────────────────────────────────────────────────────────────────┘
+      ( )      ( )      ( )      ( )      ( )      ( )    ← 6 potards max
+```
+
+- **L'écran se règle à la souris** : glisse dedans (le bas de l'écran affiche ce que tu règles et la valeur).
+- **Shift + glisser** : réglage fin (8 fois plus précis). Marche sur l'écran ET sur les potards.
+- **Double-clic** : retour à la valeur par défaut (potard, valeur, ou zone de l'écran).
+- **Les grandes valeurs néon** (ex. « DRIVE 35 % ») : **clique dessus et tape** une valeur au clavier, puis Entrée (Échap pour annuler).
+- **Les petites icônes en haut** remplacent les menus : un clic pour changer de mode.
+- **« ⋯ » en haut à droite** ouvre le **tiroir** avec tous les autres réglages, et toujours **Output**, **Bypass**, **RND + Amount**. Clique à côté (ou sur ×) pour le refermer.
+- **RND** est aussi en petit dans le coin de l'écran.
+- La fenêtre s'agrandit par le coin en bas à droite ; la taille et tous les réglages sont enregistrés avec le projet.
+
+Tes anciens projets se rechargent avec exactement les mêmes réglages : seule l'apparence a changé, le son est identique.
+
+---
+
+## Vérifier dans Ableton après la refonte (5 minutes)
+
+Pour chaque plugin, sur une piste avec un synthé qui joue :
+
+1. **Ancien projet** : ouvre un projet où tu avais déjà utilisé le plugin. Le son doit être exactement le même qu'avant, et les potards aux mêmes valeurs (le tiroir « ⋯ » contient ceux qui ne sont plus en façade).
+2. **Taille** : agrandis puis rétrécis la fenêtre par le coin : tout grandit ensemble, rien ne se chevauche.
+3. **Écran** : glisse dans l'écran, regarde la valeur changer en bas ; refais-le avec **Shift** enfoncé (plus lent).
+4. **Valeur néon** : clique sur une grande valeur, tape un nombre, Entrée.
+5. **Tiroir** : « ⋯ », change **Output**, ferme.
+6. **Automation** : dans Ableton, clique sur « Configurer » (Configure) en haut du plugin, bouge un réglage : il apparaît dans la liste des paramètres automatisables, comme avant.
 
 ---
 
 ## Premier essai de CCB Tape : quoi écouter
 
 1. Mets un synthé bien propre (une nappe en dents de scie, par exemple) et ajoute CCB Tape.
-2. **Drive** de 0 à 80 % : le son s'épaissit et s'arrondit, le volume reste à peu près le même grâce à **Auto Gain**.
-3. **Speed** : 7.5 = sombre, grave gonflé ; 15 = neutre ; 30 = ouvert.
-4. **Wow** à 40 %, **Rate** entre 0.4 et 0.8 Hz : la hauteur ondule lentement, de façon irrégulière.
-5. **Drift** : l'image stéréo devient plus large et plus floue.
-6. **Hiss** : souffle de bande, à doser très bas.
-7. **RND** avec **Amount** à 30 % : petites variations autour du réglage. À 100 % : tirage complet.
+2. **Dans l'écran** (les bobines) : glisse **vers la droite** = plus de **Drive** (la bande et la tête rougeoient), **vers le haut** = plus de **Wow** (la forme d'onde imprimée sur la bande ondule).
+3. **Icônes 7.5 / 15 / 30** en haut : vitesse de bande. 7.5 = sombre, grave gonflé ; 15 = neutre ; 30 = ouvert. Les bobines tournent plus ou moins vite.
+4. Potards : **Tone**, **Flutter** (tremblement rapide), **Hiss** (souffle, très bas), **Mix**.
+5. Tiroir « ⋯ » : **Wow Rate**, **Drift** (élargit et floute), **Auto Gain** (garde le volume quand on monte le Drive), **Oversampling** (1x = aucun délai ; 2x/4x = ~1 ms compensé par Ableton, change-le à l'arrêt).
+6. **RND** avec **Amount** à 30 % : petites variations ; à 100 % : tirage complet.
 
-Bon à savoir :
-- **Oversampling** 1x = aucun délai. 2x / 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le à l'arrêt : un petit clic est possible au moment du changement.
-- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
+## Premier essai de CCB Distortion : quoi écouter
 
----
+1. Mets un synthé bien propre (nappe ou basse) et ajoute CCB Distortion. Lance une boucle.
+2. **Dans l'écran** (la courbe) : glisse **vers la droite** = **Drive**, **vers le haut** = **Character** (courbe plus franche). Avec **Alt** enfoncé, glisse horizontalement = **Bias** : la courbe se décentre (chaleur, harmoniques paires). Les deux points blancs suivent ton signal sur la courbe ; en fond, l'oscilloscope montre la sortie.
+3. **Icônes** : **Soft** (rond), **Tube** (chaud), **Diode** (pédale d'overdrive), **Fuzz** (gros grain), **Fold** (métallique). Aucun clic au changement.
+4. Potards : **Tight** vers 150 Hz sur une basse (le bas reste net), **Tone**, **Mix** à 50 % (mélange propre).
+5. Tiroir « ⋯ » : **Bias**, **Downsample** (grain numérique), **Lowpass**, **Auto Gain** (le son gagne du grain sans devenir plus fort), **Oversampling** (4x par défaut).
+6. Écoute à volume modéré : Fuzz et Fold poussés, Auto Gain coupé, peuvent être agressifs.
+
+## Premier essai de CCB Comp : quoi écouter
+
+Prends une nappe de synthé ou une boucle avec du grave et des attaques.
+
+1. **À gauche de l'écran, le vu-mètre** : par défaut la réduction de gain (**GR**) ; **IN** / **OUT** affichent les niveaux d'entrée / sortie.
+2. **À droite, la courbe entrée → sortie** :
+   - attrape le **point rose** (le seuil) et glisse-le **à gauche** : **Threshold** baisse, la compression commence plus tôt ;
+   - glisse **vers le haut ou le bas à droite du point** : **Ratio** (la partie au-dessus du seuil s'aplatit) ;
+   - le **point blanc** montre ton niveau actuel sur la courbe ; en fond rose, la réduction de gain des dernières secondes.
+   Vise 3 à 6 dB de réduction. Les valeurs THRESHOLD et RATIO en haut sont cliquables pour les taper.
+3. **Icônes Opto / VCA / FET** : VCA = précis (la « colle » de bus) ; Opto = lent et doux ; FET = rapide et nerveux, ratio cranté 4 / 8 / 12 / 20 (le glisser saute de cran en cran). En FET apparaît l'icône **All Btn** (« tous les boutons ») : avec **Mix** vers 40–60 %, compression parallèle agressive.
+4. Potards : **Attack**, **Release** (les temps affichés dépendent du modèle), **Color** (saturation du modèle), **Makeup**, **Mix**.
+5. Tiroir « ⋯ » : **Knee**, **Detect**, **SC HPF** (vers 100 Hz si la basse fait tout pomper), **Link**, **Auto Rel**, **Auto Makeup**. Knee, Detect et Auto Rel sont grisés hors VCA (ils gardent leur valeur).
+6. Latence fixe d'environ 1 ms, compensée automatiquement par Ableton. Changer de modèle pendant la lecture ne fait pas de clic.
 
 ## Premier essai de CCB Noise : quoi écouter
 
 CCB Noise ajoute une couche de bruit « vivant » (vinyle, bande, secteur, radio…) qui respire avec ton synthé.
 
-**Préparer**
-
-1. Mets un synthé bien propre qui joue des notes courtes avec des silences entre elles (un arpège ou des accords piqués).
-2. Ajoute **CCB Noise** sur la piste et ouvre sa fenêtre. Par défaut : slot A en **Vinyl** à -30 dB, slot B coupé.
-3. **Lance la lecture dans Ableton** (barre d'espace). Important : avec le réglage par défaut **STOP W/ TRANSPORT** allumé, le bruit est coupé tant qu'Ableton est à l'arrêt. C'est voulu : pas de crépitement permanent quand tu ne joues pas. L'écran l'indique en rose (« transport à l'arrêt »).
-
-**Écouter**
-
-1. **NOISE ONLY** (allumé) : tu n'entends que le bruit, pour bien le régler. Rééteins-le ensuite.
-2. Slot A, **Level** : de -45 dB (grain à peine perceptible) à -20 dB (texture bien présente).
-3. **Texture** : plus de crackles. **Age** : disque plus usé (plus sombre, plus de pops).
-4. Change le **Type** avec les flèches (ou clique sur le nom pour la liste) : Tape Hiss, Cassette, Hum, Radio, Digital, White, Pink, Brown. Le changement se fait sans clic.
-
-**Faire respirer le bruit avec le synthé** (section Follower)
-
-Regarde l'écran du haut : la courbe cyan est le volume de ton synthé, la courbe verte celle du bruit, la ligne rose pointillée le seuil (**Threshold**).
-
-1. **Env Amount à +100 %** : le bruit n'existe que quand le synthé joue, il « respire » avec lui. Dans les silences, il disparaît.
-2. **Env Amount à -100 %** : l'inverse. Le bruit remplit les silences (comme un vieux disque entre deux morceaux) et s'efface quand le synthé joue.
-3. **Env Amount à 0 %** : bruit constant.
-4. **Floor** : remonte-le (par exemple -20 dB) pour que le bruit ne disparaisse jamais complètement.
-5. Si le bruit ne réagit pas assez, descends la ligne rose du seuil avec la souris (ou monte **Sensitivity**). S'il réagit trop, monte-la.
-6. **Release** : temps que met le bruit à retomber (ou à revenir) après une note. 300 ms = naturel, 1 à 3 s = très lent.
-7. **Env > Tone** à +60 % : le bruit s'éclaircit quand le synthé joue et s'assombrit dans les silences.
-
-**Superposer deux bruits**
-
-Allume le slot B (bouton **ON**), choisis **Hum** à -40 dB et éteins son **ENV FOLLOW** : le ronflement reste constant pendant que le vinyle du slot A suit le synthé.
-
-**Bon à savoir**
-
-- **Mix** : quantité de bruit ajoutée. Le son d'origine garde toujours son niveau. **Dry** permet de baisser le son d'origine.
-- **Hum 50 Hz / 60 Hz** : 50 Hz pour un secteur européen, 60 Hz pour un son « américain » ou japonais.
-- **RND** avec **Amount** à 30 % : petites variations autour du réglage. Au-delà de 70 %, les niveaux peuvent devenir plus extrêmes. Output, Dry, Bypass, Noise Only et Stop w/ Transport ne bougent jamais.
-- Survole un potard pour voir sa valeur, double-clique pour revenir à la valeur par défaut. Le coin en bas à droite agrandit la fenêtre ; la taille et tous les réglages sont enregistrés avec le projet.
-- Aucun délai ajouté, et très peu de calcul (moins de 1 % d'un cœur de processeur).
-
+1. Mets un synthé bien propre qui joue des notes courtes avec des silences, ajoute **CCB Noise**, et **lance la lecture** : avec **Stop w/ Transport** (dans le tiroir, allumé par défaut), le bruit est coupé tant qu'Ableton est à l'arrêt. L'écran l'indique en rose.
+2. **En haut de l'écran**, l'oscilloscope : en cyan le volume de ton synthé, en vert celui du bruit, la ligne rose pointillée = le seuil (**Threshold**) : glisse-la à la souris.
+3. **En bas de l'écran, les deux cartes de slot (A et B)** :
+   - **glisse verticalement sur une carte** = niveau du bruit (de « grain à peine perceptible » à « texture bien présente ») ; la valeur LEVEL est aussi cliquable ;
+   - **les petites icônes** sur la carte = type de bruit (Vinyl, Tape, Cassette, Hum, Radio, Digital, White, Pink, Brown) ; un clic sur la **grande icône animée** passe au type suivant ;
+   - **clic droit** sur la carte = allume / éteint le slot (le slot B est éteint au départ) ;
+   - **un simple clic** sur la carte ouvre ses **réglages détaillés** : Texture, Age, HP, LP, Width, Env Follow.
+4. Potards : **Env Amount** (mis en valeur) : **+100 %** le bruit n'existe que quand le synthé joue ; **-100 %** il remplit les silences ; **0 %** bruit constant. **Attack**, **Release** (temps de retombée du bruit), **Floor** (pour qu'il ne disparaisse jamais complètement), **Mix**.
+5. Tiroir « ⋯ » : **Detect** (Sum / Max), **Hum 50 / 60 Hz**, **Det. HPF**, **Sensitivity**, **Env > Tone** (le bruit s'éclaircit quand le synthé joue), **Dry**, **Noise Only** (écouter le bruit seul), **Stop w/ Transport**.
+6. Essai : slot A en Vinyl, Env Amount à -100 % : le crépitement remplit les silences, comme un vieux disque entre deux notes. Puis allume le slot B en **Hum** à -40 dB, coupe son **Env Follow** dans ses réglages détaillés : le ronflement reste constant.

@@ -8,6 +8,33 @@
 namespace ccb
 {
 
+/** Curseur JUCE avec reglage fin : Shift + glisser = 8x plus precis.
+    Le passage en mode fin (et le retour) se fait sans saut de valeur. */
+class CCBFineSlider : public juce::Slider
+{
+public:
+    static constexpr float fineFactor = 0.125f;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        lastReal = virtualPos = e.position;
+        juce::Slider::mouseDown (e);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        const auto d = e.position - lastReal;
+        lastReal = e.position;
+        virtualPos += d * (e.mods.isShiftDown() ? fineFactor : 1.0f);
+        juce::Slider::mouseDrag (e.withNewPosition (virtualPos));
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override { juce::Slider::mouseUp (e.withNewPosition (virtualPos)); }
+
+private:
+    juce::Point<float> lastReal, virtualPos;
+};
+
 /** Potard CCB relie a un parametre.
     Libelle sous le potard ; au survol ou pendant le reglage, la valeur
     s'affiche a sa place, en neon. Double-clic = valeur par defaut.
@@ -28,10 +55,14 @@ public:
     /** Grise : le potard reste visible (sa valeur est conservee) mais s'eteint. */
     void enablementChanged() override { setAlpha (isEnabled() ? 1.0f : 0.32f); repaint(); }
 
-    juce::Slider slider;
+    CCBFineSlider slider;
+
+    /** Mise en valeur (potard principal) : libelle dans la couleur d'accent. */
+    void setHighlighted (bool h) { highlighted = h; repaint(); }
 
 private:
     juce::String valueText() const;
+    bool highlighted = false;
 
     juce::RangedAudioParameter* param = nullptr;
     juce::String label;

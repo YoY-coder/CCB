@@ -9,6 +9,7 @@ CCBKnob::CCBKnob (juce::AudioProcessorValueTreeState& state, const juce::String&
                   juce::Colour accentColour, bool bipolar, Style s)
     : param (state.getParameter (paramID)), label (labelText), accent (accentColour), style (s)
 {
+    registerParam (*this, paramID);
     jassert (param != nullptr);
 
     slider.setSliderStyle (style == Style::rotary ? juce::Slider::RotaryHorizontalVerticalDrag
@@ -54,7 +55,7 @@ void CCBKnob::paint (juce::Graphics& g)
     }
     else
     {
-        g.setColour (colours::dim);
+        g.setColour (highlighted ? accent : colours::dim);
         g.setFont (CCBLookAndFeel::titleFont (12.5f));
         g.drawText (CCBLookAndFeel::upper (label), text, style == Style::rotary ? juce::Justification::centred
                                                                       : juce::Justification::centredLeft);
@@ -82,6 +83,7 @@ CCBToggle::CCBToggle (juce::AudioProcessorValueTreeState& state, const juce::Str
                       const juce::String& buttonText, const juce::String& tooltip, juce::Colour accent)
     : juce::TextButton (buttonText)
 {
+    registerParam (*this, paramID);
     setClickingTogglesState (true);
     setColour (juce::TextButton::buttonOnColourId, accent);
     setTooltip (tooltip);
@@ -94,6 +96,7 @@ CCBChoice::CCBChoice (juce::AudioProcessorValueTreeState& state, const juce::Str
                       const juce::String& tooltip, juce::Colour accent)
     : label (labelText)
 {
+    registerParam (*this, paramID);
     auto* p = state.getParameter (paramID);
     jassert (p != nullptr);
 
@@ -139,6 +142,7 @@ CCBSelector::CCBSelector (juce::AudioProcessorValueTreeState& state, const juce:
                           const juce::String& labelText, const juce::String& tooltip, juce::Colour accentColour)
     : label (labelText), accent (accentColour)
 {
+    registerParam (*this, paramID);
     auto* p = state.getParameter (paramID);
     jassert (p != nullptr);
     if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (p))

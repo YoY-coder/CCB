@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist/VST3 dist/AU
-          for t in CCBTape CCBNoise; do
+          for t in CCBTape CCBDistortion CCBComp CCBNoise; do
             cp -R build/plugins/$t/${t}_artefacts/Release/VST3/*.vst3 dist/VST3/
             if [ "$RUNNER_OS" = "macOS" ]; then
               cp -R build/plugins/$t/${t}_artefacts/Release/AU/*.component dist/AU/
@@ -60,7 +60,7 @@ jobs:
       - name: Verifier le binaire universel et signer (Mac, sans compte developpeur)
         if: runner.os == 'macOS'
         run: |
-          for p in "CCB Tape" "CCB Noise"; do
+          for p in "CCB Tape" "CCB Distortion" "CCB Comp" "CCB Noise"; do
             lipo -info "dist/VST3/$p.vst3/Contents/MacOS/$p"
             lipo -info "dist/AU/$p.component/Contents/MacOS/$p"
             codesign --force --deep --sign - "dist/VST3/$p.vst3"
@@ -78,7 +78,7 @@ jobs:
             curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
             unzip -oq pv.zip && PV=./pluginval.app/Contents/MacOS/pluginval
           fi
-          for p in "CCB Tape" "CCB Noise"; do
+          for p in "CCB Tape" "CCB Distortion" "CCB Comp" "CCB Noise"; do
             echo "=== $p ==="
             "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 "dist/VST3/$p.vst3"
           done
@@ -90,8 +90,9 @@ jobs:
           cp -R dist/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -a | grep -i ccb || true
-          auval -strict -v aufx CTap Ccbx
-          auval -strict -v aufx CNoi Ccbx
+          for code in CTap CDst CCmp CNoi; do
+            auval -strict -v aufx $code Ccbx
+          done
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
@@ -100,12 +101,13 @@ jobs:
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
           ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
 
-      - name: Interface (ouverture, reouverture, taille, captures)
+      - name: Interface (tailles min/max, chevauchements, parametres accessibles, captures)
         if: runner.os == 'Linux'
         run: |
           mkdir -p captures && cd captures
-          xvfb-run -a ../build/tests/CCBTapeSnapshot_artefacts/Release/CCBTapeSnapshot .
-          xvfb-run -a ../build/tests/CCBNoiseSnapshot_artefacts/Release/CCBNoiseSnapshot .
+          for t in Tape Distortion Comp Noise; do
+            xvfb-run -a ../build/tests/CCB${t}Snapshot_artefacts/Release/CCB${t}Snapshot .
+          done
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition

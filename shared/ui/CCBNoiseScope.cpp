@@ -12,6 +12,7 @@ CCBNoiseScope::CCBNoiseScope (Source s, juce::AudioProcessorValueTreeState& stat
     noiseHistory.assign ((size_t) historySize, minDb - 10.0f);
 
     thresholdParam = state.getParameter (thresholdID);
+    registerParam (*this, thresholdID);
     jassert (thresholdParam != nullptr);
     thresholdAttachment = std::make_unique<juce::ParameterAttachment> (*thresholdParam, [this] (float v)
     {
@@ -191,14 +192,23 @@ void CCBNoiseScope::mouseDown (const juce::MouseEvent& e)
         return;
     dragging = true;
     thresholdAttachment->beginGesture();
-    mouseDrag (e);
+    // Clic ailleurs que sur la ligne : la ligne saute a la souris. Ensuite on la
+    // deplace en relatif, ce qui permet le reglage fin avec Shift.
+    if (! nearThreshold (e.position.y))
+        thresholdAttachment->setValueAsPartOfGesture (std::round (juce::jlimit (minDb, maxDb, yToDb (e.position.y)) * 2.0f) * 0.5f);
+    dragStartDb = thresholdDb;
+    dragAccum = 0.0f;
+    lastY = e.position.y;
 }
 
 void CCBNoiseScope::mouseDrag (const juce::MouseEvent& e)
 {
     if (! dragging) return;
-    const float db = juce::jlimit (minDb, maxDb, yToDb (e.position.y));
-    thresholdAttachment->setValueAsPartOfGesture (std::round (db * 2.0f) * 0.5f);
+    dragAccum += (e.position.y - lastY) * (e.mods.isShiftDown() ? 0.125f : 1.0f);
+    lastY = e.position.y;
+    const float dbPerPixel = (maxDb - minDb) / plotArea().getHeight();
+    const float db = juce::jlimit (minDb, maxDb, dragStartDb - dragAccum * dbPerPixel);
+    thresholdAttachment->setValueAsPartOfGesture (e.mods.isShiftDown() ? db : std::round (db * 2.0f) * 0.5f);
 }
 
 void CCBNoiseScope::mouseUp (const juce::MouseEvent&)

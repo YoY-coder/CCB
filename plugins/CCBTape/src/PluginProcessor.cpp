@@ -45,6 +45,7 @@ bool CCBTapeProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void CCBTapeProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     tape.prepare (sampleRate, samplesPerBlock);
+    scopeTap.prepare (sampleRate);
     setLatencySamples (tape.getLatencySamples());
 }
 
@@ -52,6 +53,7 @@ void CCBTapeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
     tape.process (buffer);
+    scopeTap.push (buffer);   // affichage seulement
 }
 
 juce::AudioProcessorEditor* CCBTapeProcessor::createEditor()

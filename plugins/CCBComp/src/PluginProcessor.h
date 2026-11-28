@@ -41,7 +41,7 @@ public:
     static constexpr const char* meterSourceID = "ccb_meterSource";   // GR / IN / OUT
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1100, baseHeight = 700;
+    static constexpr int baseWidth = 1000, baseHeight = 660;   // = ccb::CCBModuleLayout
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
 
     static constexpr int stateVersion = 1;

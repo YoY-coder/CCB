@@ -45,7 +45,7 @@ public:
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1120, baseHeight = 720;
+    static constexpr int baseWidth = 1000, baseHeight = 660;   // = ccb::CCBModuleLayout
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
 
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
