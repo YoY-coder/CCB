@@ -56,7 +56,7 @@ void CCBKnob::paint (juce::Graphics& g)
     {
         g.setColour (colours::dim);
         g.setFont (CCBLookAndFeel::titleFont (12.5f));
-        g.drawText (label.toUpperCase(), text, style == Style::rotary ? juce::Justification::centred
+        g.drawText (CCBLookAndFeel::upper (label), text, style == Style::rotary ? juce::Justification::centred
                                                                       : juce::Justification::centredLeft);
     }
 }
@@ -122,7 +122,7 @@ void CCBChoice::paint (juce::Graphics& g)
 {
     g.setColour (colours::dim);
     g.setFont (CCBLookAndFeel::titleFont (12.5f));
-    g.drawText (label.toUpperCase(), getLocalBounds().removeFromTop (18), juce::Justification::centredLeft);
+    g.drawText (CCBLookAndFeel::upper (label), getLocalBounds().removeFromTop (18), juce::Justification::centredLeft);
 }
 
 void CCBChoice::resized()

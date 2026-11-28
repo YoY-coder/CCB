@@ -12,6 +12,10 @@
 
 using Tape = ccb::TapeProcessor;
 
+// Tests et rendus de CCB Comp (CompTests.cpp)
+int runCompTests();
+int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+
 namespace
 {
 int failures = 0;
@@ -365,7 +369,7 @@ int render (const juce::File& dir)
         writeWav (dir.getChildFile (p.file), aligned, fs);
         std::printf ("  %s (latence %d)\n", p.file, lat);
     }
-    return 0;
+    return renderComp (dir, dry, fs);
 }
 } // namespace
 
@@ -384,6 +388,8 @@ int main (int argc, char** argv)
     testDriveAddsHarmonics();
     testRandomizer();
     testExtremes();
+
+    failures += runCompTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

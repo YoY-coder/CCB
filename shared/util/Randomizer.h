@@ -30,11 +30,14 @@ public:
     {
         juce::String paramID;
         float min = 0.0f, max = 1.0f;
+        float minAmount = 0.0f;   // en dessous de cet Amount, le parametre n'est pas touche
     };
 
-    void add (const juce::String& paramID, float min, float max)
+    /** minAmount (0..1) : le parametre n'est tire au sort que si Amount >= minAmount
+        (ex. un mode extreme reserve aux grands tirages). */
+    void add (const juce::String& paramID, float min, float max, float minAmount = 0.0f)
     {
-        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max) });
+        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max), minAmount });
     }
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
@@ -60,7 +63,7 @@ public:
         for (const auto& r : ranges)
         {
             auto* p = state.getParameter (r.paramID);
-            if (p == nullptr)
+            if (p == nullptr || amount < r.minAmount)
                 continue;
 
             const auto& range = p->getNormalisableRange();
