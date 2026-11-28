@@ -35,13 +35,19 @@ add_library(ccb::ui ALIAS ccb_ui)
 target_sources(ccb_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBLookAndFeel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBComponents.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBTapeReels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBValueReadout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBModeIcons.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBDrawer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBKnobRow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBModuleLayout.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBVuMeter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseScope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
+    ccb_util
     juce::juce_gui_basics
     juce::juce_audio_processors)
 
@@ -54,10 +60,25 @@ juce_add_binary_data(ccb_ui_data
 set_target_properties(ccb_ui_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(ccb_ui INTERFACE ccb_ui_data)
 
-# --- Affichage de CCB Filter (courbe + analyseur) ---------------------------
-# Separe de ccb_ui : il depend du DSP du filtre.
-add_library(ccb_ui_filter INTERFACE)
-add_library(ccb::ui_filter ALIAS ccb_ui_filter)
-target_sources(ccb_ui_filter INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBFilterDisplay.cpp)
-target_link_libraries(ccb_ui_filter INTERFACE ccb_ui ccb_dsp juce::juce_dsp)
+# --- Panneaux de module : l'interface complete de chaque plugin ------------
+# Un panneau (TapePanel, FilterPanel...) ne connait que l'APVTS et sa brique DSP :
+# le plugin l'affiche dans CCBModuleEditor, et CCB Rack pourra l'afficher tel quel.
+function(ccb_add_panel name)
+    string(TOLOWER ${name} lower)
+    add_library(ccb_panel_${lower} INTERFACE)
+    add_library(ccb::panel_${lower} ALIAS ccb_panel_${lower})
+    set(sources ${CMAKE_CURRENT_SOURCE_DIR}/ui/panels/${name}Panel.cpp)
+    foreach(extra ${ARGN})
+        list(APPEND sources ${CMAKE_CURRENT_SOURCE_DIR}/ui/panels/${extra}.cpp)
+    endforeach()
+    target_sources(ccb_panel_${lower} INTERFACE ${sources})
+    target_link_libraries(ccb_panel_${lower} INTERFACE ccb_ui ccb_dsp ccb_util juce::juce_dsp)
+endfunction()
+
+ccb_add_panel(Tape       TapeScreen)
+ccb_add_panel(Distortion DistortionScreen)
+ccb_add_panel(Comp       CompScreen)
+ccb_add_panel(Noise      NoiseScreen)
+ccb_add_panel(Delay      EchoDisplay)
+ccb_add_panel(Crush)
+ccb_add_panel(Filter     FilterScreen)

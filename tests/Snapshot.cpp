@@ -1,19 +1,62 @@
-// Ouvre un plugin CCB sans DAW, en fait des captures PNG et verifie que
-// l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement.
-//   CCB<Nom>Snapshot <dossier>
-// Le plugin est choisi a la compilation (tests/CMakeLists.txt) :
-//   CCB_SNAP_PROCESSOR = classe du processeur, CCB_SNAP_PREFIX = debut des noms de fichiers.
+// Ouvre un plugin CCB sans DAW et verifie son interface (gabarit commun) :
+//   - aucun chevauchement entre les elements de facade, tiroir qui tient en hauteur ;
+//   - captures PNG : taille de base, tiroir ouvert, chaque mode, taille minimale et maximale ;
+//   - l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement ;
+//   - un etat corrompu ne fait pas planter.
+//
+//   CCB<Nom>Snapshot <dossier>              captures et verifications
+//   CCB<Nom>Snapshot --etat <dossier>       rechargement d'un etat d'avant la refonte (StateFixture.h)
+//
+// Le plugin est choisi a la compilation (tests/CMakeLists.txt) : CCB_SNAP_PROCESSOR,
+// CCB_SNAP_EDITOR, CCB_SNAP_PREFIX (debut des noms de fichiers), CCB_SNAP_MODE (parametre
+// des icones de mode, capture pour chaque valeur).
 #include "StateFixture.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
 
-static bool save (juce::Component& c, const juce::File& f, float scale)
+namespace
+{
+int failures = 0;
+
+void check (bool ok, const juce::String& what)
+{
+    std::printf ("[%s] %s\n", ok ? "OK " : "ECHEC", what.toRawUTF8());
+    if (! ok) ++failures;
+}
+
+bool save (juce::Component& c, const juce::File& f, float scale)
 {
     auto img = c.createComponentSnapshot (c.getLocalBounds(), true, scale);
     f.deleteFile();
     juce::FileOutputStream out (f);
     return juce::PNGImageFormat().writeImageToStream (img, out);
+}
+
+/** Un synthe simple qui joue (accords en dents de scie + basse qui pulse) : les ecrans vivent. */
+struct Player
+{
+    double phase[4] {}, t = 0.0;
+    const double freqs[4] = { 110.0, 220.0, 277.18, 329.63 };
+
+    void fill (juce::AudioBuffer<float>& b, double fs)
+    {
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            const double env = 0.35 + 0.65 * std::exp (-std::fmod (t, 0.5) * 6.0);
+            double v = 0.0;
+            for (int k = 0; k < 4; ++k)
+            {
+                phase[k] = std::fmod (phase[k] + freqs[k] / fs, 1.0);
+                v += (2.0 * phase[k] - 1.0) * (k == 0 ? 0.5 : 0.18);
+            }
+            const float s = (float) (0.45 * env * v);
+            for (int c = 0; c < b.getNumChannels(); ++c)
+                b.setSample (c, i, s);
+            t += 1.0 / fs;
+        }
+    }
+};
 }
 
 int main (int argc, char** argv)
@@ -24,67 +67,69 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "captures");
     dir.createDirectory();
-    int failures = 0;
+    const juce::String prefix (CCB_SNAP_PREFIX);
+    constexpr int W = ccb::uiBaseWidth, H = ccb::uiBaseHeight;
 
     auto proc = std::make_unique<CCB_SNAP_PROCESSOR>();
-    proc->prepareToPlay (48000.0, 512);
+    const double fs = 48000.0;
+    proc->setRateAndBufferSizeDetails (fs, 512);
+    proc->prepareToPlay (fs, 512);
     juce::AudioBuffer<float> buf (2, 512);
     juce::MidiBuffer midi;
-    for (int i = 0; i < 40; ++i) { buf.clear(); proc->processBlock (buf, midi); }
+    Player player;
+    auto feed = [&] (int blocks) { for (int i = 0; i < blocks; ++i) { player.fill (buf, fs); proc->processBlock (buf, midi); } };
+    feed (40);
 
     {
-        std::unique_ptr<juce::AudioProcessorEditor> ed (proc->createEditor());
-        save (*ed, dir.getChildFile (CCB_SNAP_PREFIX "_1000x600.png"), 2.0f);
-        ed->setSize (1400, 840);
-        save (*ed, dir.getChildFile (CCB_SNAP_PREFIX "_1400x840.png"), 1.0f);
-        std::printf ("taille apres agrandissement : %d x %d\n", ed->getWidth(), ed->getHeight());
-    }
+        auto ed = std::make_unique<CCB_SNAP_EDITOR> (*proc);
+        auto& panel = ed->getPanel();
+        auto animate = [&] (int frames) { for (int i = 0; i < frames; ++i) { feed (3); ed->step (1.0f / 30.0f); } };
 
-#if CCB_SNAP_DELAY
-    // CCB Delay : un signal qui joue, puis une capture par mode, et le tiroir ouvert.
-    {
-        auto& st = proc->getState();
-        auto set = [&st] (const char* id, float v) { auto* p = st.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
-        auto feed = [&] (CCBDelayEditor& ed, int blocks)
+        check (ed->getWidth() == W && ed->getHeight() == H,
+               "taille par defaut " + juce::String (ed->getWidth()) + " x " + juce::String (ed->getHeight()));
+        check (! panel.isDrawerOpen(), "tiroir ferme par defaut");
+
+        const auto problems = panel.findLayoutProblems();
+        for (const auto& p : problems)
+            std::printf ("    - %s\n", p.toRawUTF8());
+        check (problems.isEmpty(), "mise en page sans chevauchement (" + juce::String (problems.size()) + " probleme(s))");
+
+        animate (30);
+        save (*ed, dir.getChildFile (prefix + "_1000x600.png"), 2.0f);
+
+        panel.setDrawerOpenImmediately (true);
+        animate (2);
+        save (*ed, dir.getChildFile (prefix + "_tiroir.png"), 1.0f);
+        panel.setDrawerOpenImmediately (false);
+
+        // Chaque mode (icones de l'en-tete)
+        if (auto* mp = proc->getState().getParameter (CCB_SNAP_MODE))
         {
-            static int t = 0;
-            for (int b = 0; b < blocks; ++b)
+            const int n = juce::jmin (5, mp->getNumSteps());
+            for (int m = 0; m < n; ++m)
             {
-                for (int i = 0; i < 512; ++i, ++t)
-                {
-                    const float env = std::exp (-(float) (t % 24000) / 5000.0f);
-                    const float v = 0.5f * env * std::sin (0.0571f * (float) t);
-                    buf.setSample (0, i, v);
-                    buf.setSample (1, i, v * 0.8f);
-                }
-                proc->processBlock (buf, midi);
-                ed.advanceDisplay (512.0f / 48000.0f);
+                mp->setValueNotifyingHost (mp->convertTo0to1 ((float) m));
+                animate (12);
+                save (*ed, dir.getChildFile (prefix + "_mode" + juce::String (m) + ".png"), 1.0f);
             }
-        };
-        std::unique_ptr<juce::AudioProcessorEditor> base (proc->createEditor());
-        auto& ed = *dynamic_cast<CCBDelayEditor*> (base.get());
-        ed.setSize (1000, 600);
-        feed (ed, 30);
-        save (ed, dir.getChildFile ("ccb_delay_stereo.png"), 2.0f);
-        set ("dly_mode", 1.0f); set ("dly_tone", -45.0f); set ("dly_feedback", 62.0f);
-        feed (ed, 30);
-        save (ed, dir.getChildFile ("ccb_delay_pingpong.png"), 2.0f);
-        set ("dly_mode", 2.0f); set ("dly_tone", 55.0f); set ("dly_offset", 22.0f); set ("dly_age", 80.0f); set ("dly_msFocus", 20.0f);
-        feed (ed, 30);
-        save (ed, dir.getChildFile ("ccb_delay_midside.png"), 2.0f);
-        set ("dly_mode", 0.0f); set ("dly_sync", 0.0f); set ("dly_time", 420.0f); set ("dly_tone", 0.0f); set ("dly_age", 25.0f);
-        ed.setDrawerOpenImmediately (true);
-        feed (ed, 10);
-        save (ed, dir.getChildFile ("ccb_delay_tiroir.png"), 2.0f);
-        ed.setDrawerOpenImmediately (false);
-        for (auto* id : { "dly_mode", "dly_sync", "dly_time", "dly_tone", "dly_age", "dly_feedback", "dly_offset", "dly_msFocus" })
-        {
-            auto* p = st.getParameter (id);
-            p->setValueNotifyingHost (p->getDefaultValue());
+            mp->setValueNotifyingHost (mp->getDefaultValue());
         }
-        ed.setSize (1400, 840);
+
+        // Tailles extremes : tout est mis a l'echelle d'un bloc, ratio garde
+        ed->setSize (W * 6 / 10, H * 6 / 10);
+        check (ed->getWidth() == W * 6 / 10 && ed->getHeight() == H * 6 / 10,
+               "taille minimale " + juce::String (ed->getWidth()) + " x " + juce::String (ed->getHeight()));
+        animate (2);
+        save (*ed, dir.getChildFile (prefix + "_min.png"), 1.0f);
+        ed->setSize (W * 25 / 10, H * 25 / 10);
+        check (ed->getWidth() == W * 25 / 10 && ed->getHeight() == H * 25 / 10,
+               "taille maximale " + juce::String (ed->getWidth()) + " x " + juce::String (ed->getHeight()));
+        animate (2);
+        save (*ed, dir.getChildFile (prefix + "_max.png"), 0.5f);
+        check (panel.findLayoutProblems().isEmpty(), "mise en page identique a la taille maximale");
+
+        ed->setSize (1400, 840);
     }
-#endif
 
     // Sauvegarde, nouvelle instance, rechargement : la taille doit revenir
     juce::MemoryBlock state;
@@ -93,18 +138,16 @@ int main (int argc, char** argv)
     proc2->setStateInformation (state.getData(), (int) state.getSize());
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc2->createEditor());
-        const bool ok = ed->getWidth() == 1400 && ed->getHeight() == 840;
-        std::printf ("[%s] taille retrouvee apres rechargement : %d x %d\n", ok ? "OK " : "ECHEC", ed->getWidth(), ed->getHeight());
-        failures += ok ? 0 : 1;
+        check (ed->getWidth() == 1400 && ed->getHeight() == 840,
+               "taille retrouvee apres rechargement : " + juce::String (ed->getWidth()) + " x " + juce::String (ed->getHeight()));
     }
-    // Rouvrir plusieurs fois
     for (int i = 0; i < 5; ++i) { std::unique_ptr<juce::AudioProcessorEditor> ed (proc2->createEditor()); }
-    std::printf ("[OK ] interface ouverte et refermee 5 fois\n");
+    check (true, "interface ouverte et refermee 5 fois");
 
-    // Etat corrompu : ne doit pas planter
     const char junk[] = "pas un etat valide";
     proc2->setStateInformation (junk, (int) sizeof (junk));
-    std::printf ("[OK ] etat corrompu ignore sans plantage\n");
+    check (true, "etat corrompu ignore sans plantage");
 
-    return failures;
+    std::printf ("%s : %d echec(s)\n", JucePlugin_Name, failures);
+    return failures == 0 ? 0 : 1;
 }

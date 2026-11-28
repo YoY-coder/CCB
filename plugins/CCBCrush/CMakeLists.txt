@@ -29,6 +29,7 @@ target_link_libraries(CCBCrush
         ccb::dsp
         ccb::util
         ccb::ui
+        ccb::panel_crush
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

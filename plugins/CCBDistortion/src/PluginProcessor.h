@@ -1,6 +1,8 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "util/WindowSize.h"
+#include "util/ScopeTap.h"
 #include "dsp/DistortionProcessor.h"
 
 class CCBDistortionProcessor : public juce::AudioProcessor,
@@ -41,8 +43,15 @@ public:
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1000, baseHeight = 600;
+    static constexpr int baseWidth = ccb::uiBaseWidth, baseHeight = ccb::uiBaseHeight;
+    /** Largeur de base d'avant la refonte : convertit la taille des anciens projets. */
+    static constexpr int legacyBaseWidth = 1000;
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
+    /** Tiroir "..." ouvert (garde avec le projet, ferme par defaut). */
+    std::atomic<bool> drawerOpen { false };
+
+    /** Copie de la sortie pour l'ecran (forme d'onde) : sans verrou, sans effet sur le son. */
+    ccb::ScopeTap outputTap;
 
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
     static constexpr int stateVersion = 1;

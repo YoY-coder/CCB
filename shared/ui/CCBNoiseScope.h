@@ -47,6 +47,9 @@ public:
 
     static constexpr float minDb = -72.0f, maxDb = 0.0f;
 
+    /** Fait avancer l'ecran tout de suite (captures, sans boucle de messages). */
+    void pollNow() { timerCallback(); }
+
 private:
     void timerCallback() override;
     juce::Rectangle<float> plotArea() const;

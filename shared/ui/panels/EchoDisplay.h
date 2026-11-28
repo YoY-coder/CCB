@@ -1,7 +1,9 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "PluginProcessor.h"
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "dsp/DelayProcessor.h"
+#include <functional>
 #include <vector>
 
 /** Grand ecran de CCB Delay : la ligne de temps des repetitions.
@@ -21,7 +23,9 @@ class EchoDisplay : public juce::Component,
                     private juce::Timer
 {
 public:
-    EchoDisplay (CCBDelayProcessor&, juce::Colour accent);
+    /** hasHostTempo : vrai quand le DAW donne son tempo (sinon "(defaut)" s'affiche). */
+    EchoDisplay (juce::AudioProcessorValueTreeState&, const ccb::DelayProcessor&, std::function<bool()> hasHostTempo,
+                 juce::Colour accent);
     ~EchoDisplay() override;
 
     void paint (juce::Graphics&) override;
@@ -58,7 +62,9 @@ private:
     void endGesture();
     void reAnchor (const juce::MouseEvent&);
 
-    CCBDelayProcessor& proc;
+    juce::AudioProcessorValueTreeState& state;
+    const ccb::DelayProcessor& delay;
+    std::function<bool()> hasHostTempo;
     juce::Colour accent;
 
     juce::RangedAudioParameter *pTime, *pSync, *pDiv, *pFeedback, *pOffset;

@@ -56,8 +56,8 @@ void CCBNoiseProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto copy = state.copyState();
     copy.setProperty ("version_etat", stateVersion, nullptr);
-    copy.setProperty ("uiWidth",  uiWidth.load(),  nullptr);
-    copy.setProperty ("uiHeight", uiHeight.load(), nullptr);
+    ccb::storeWindowSize (copy, uiWidth.load(), uiHeight.load());
+    copy.setProperty ("drawerOpen", drawerOpen.load(), nullptr);
     if (auto xml = copy.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -70,10 +70,8 @@ void CCBNoiseProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto tree = juce::ValueTree::fromXml (*xml);
             // version_etat 1 : format actuel. Les futurs formats seront convertis ici.
-            const int w = tree.getProperty ("uiWidth", baseWidth);
-            const int h = tree.getProperty ("uiHeight", baseHeight);
-            uiWidth  = juce::jlimit (baseWidth / 2, baseWidth * 3, w);
-            uiHeight = juce::jlimit (baseHeight / 2, baseHeight * 3, h);
+            ccb::restoreWindowSize (tree, legacyBaseWidth, uiWidth, uiHeight);
+            drawerOpen = (bool) tree.getProperty ("drawerOpen", false);
             state.replaceState (tree);
         }
 }

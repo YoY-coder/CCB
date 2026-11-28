@@ -99,56 +99,9 @@ private:
 };
 
 //==============================================================================
-/** Trois petites icones pour le mode de quantification (Linear / mu-law / Sampler). */
-class CCBCrushModeSelector : public juce::Component
-{
-public:
-    CCBCrushModeSelector (juce::AudioProcessorValueTreeState& state, const juce::String& modeID);
-
-    void paint (juce::Graphics&) override;
-
-private:
-    struct Cell : public juce::Component, public juce::SettableTooltipClient
-    {
-        void mouseDown (const juce::MouseEvent& e) override { if (onClick) onClick (e); }
-        void mouseEnter (const juce::MouseEvent&) override { if (auto* p = getParentComponent()) p->repaint(); }
-        void mouseExit (const juce::MouseEvent&) override  { if (auto* p = getParentComponent()) p->repaint(); }
-        std::function<void (const juce::MouseEvent&)> onClick;
-    };
-
-    void resized() override;
-    static void drawIcon (juce::Graphics&, int index, juce::Rectangle<float> r, juce::Colour c);
-
-    std::unique_ptr<juce::ParameterAttachment> attachment;
-    std::array<Cell, 3> cells;
-    int index = 0;
-};
-
-//==============================================================================
-/** Valeur en grand texte neon (ex. "8.4 BIT"). Un clic permet de la taper au clavier. */
-class CCBNeonValue : public juce::Component, public juce::SettableTooltipClient
-{
-public:
-    CCBNeonValue (juce::AudioProcessorValueTreeState& state, const juce::String& paramID,
-                  std::function<juce::String (float)> format);
-
-    void paint (juce::Graphics&) override;
-    void resized() override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-    void mouseExit (const juce::MouseEvent&) override  { repaint(); }
-
-    float fontHeight = 40.0f;
-    juce::Justification justification = juce::Justification::centred;
-
-private:
-    void closeEditor (bool apply);
-
-    juce::RangedAudioParameter* param = nullptr;
-    std::unique_ptr<juce::ParameterAttachment> attachment;
-    std::function<juce::String (float)> format;
-    float value = 0.0f;
-    std::unique_ptr<juce::TextEditor> editor;
-};
+/** Dessine l'icone d'un mode de quantification de CCB Crush
+    (0 Linear : escalier, 1 mu-law : paliers logarithmiques, 2 Sampler : cartouche "12").
+    Utilisee par les icones de mode communes (CCBModeIcons). */
+void drawCrushModeIcon (juce::Graphics&, int index, juce::Rectangle<float> r, juce::Colour c);
 
 } // namespace ccb

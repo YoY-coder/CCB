@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "util/WindowSize.h"
 #include "dsp/CrushProcessor.h"
 
 /** CCB Crush : bitcrusher graphique et vivant.
@@ -42,7 +43,9 @@ public:
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre et etat du tiroir, gardes dans l'etat du projet. */
-    static constexpr int baseWidth = 1040, baseHeight = 760;
+    static constexpr int baseWidth = ccb::uiBaseWidth, baseHeight = ccb::uiBaseHeight;
+    /** Largeur de base d'avant la refonte : convertit la taille des anciens projets. */
+    static constexpr int legacyBaseWidth = 1040;
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
     std::atomic<bool> drawerOpen { false };
 

@@ -16,8 +16,7 @@ juce_add_plugin(CCBDelay
 
 target_sources(CCBDelay PRIVATE
     src/PluginProcessor.cpp
-    src/PluginEditor.cpp
-    src/EchoDisplay.cpp)
+    src/PluginEditor.cpp)
 
 target_compile_definitions(CCBDelay PUBLIC
     JUCE_WEB_BROWSER=0
@@ -30,6 +29,7 @@ target_link_libraries(CCBDelay
         ccb::dsp
         ccb::util
         ccb::ui
+        ccb::panel_delay
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

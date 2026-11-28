@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "util/WindowSize.h"
 #include "dsp/DelayProcessor.h"
 
 /** CCB Delay : delay a bande / analogique vintage, graphique et simple.
@@ -46,7 +47,9 @@ public:
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre et etat du tiroir, gardes dans l'etat du projet. */
-    static constexpr int baseWidth = 1000, baseHeight = 600;
+    static constexpr int baseWidth = ccb::uiBaseWidth, baseHeight = ccb::uiBaseHeight;
+    /** Largeur de base d'avant la refonte : convertit la taille des anciens projets. */
+    static constexpr int legacyBaseWidth = 1000;
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
     std::atomic<bool> drawerOpen { false };
 

@@ -28,6 +28,7 @@ target_link_libraries(CCBTape
         ccb::dsp
         ccb::util
         ccb::ui
+        ccb::panel_tape
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

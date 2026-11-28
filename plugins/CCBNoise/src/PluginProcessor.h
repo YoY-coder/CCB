@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "util/WindowSize.h"
 #include "dsp/NoiseProcessor.h"
 
 /** CCB Noise : couche de bruit organique qui respire avec le son.
@@ -45,8 +46,12 @@ public:
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1120, baseHeight = 720;
+    static constexpr int baseWidth = ccb::uiBaseWidth, baseHeight = ccb::uiBaseHeight;
+    /** Largeur de base d'avant la refonte : convertit la taille des anciens projets. */
+    static constexpr int legacyBaseWidth = 1120;
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
+    /** Tiroir "..." ouvert (garde avec le projet, ferme par defaut). */
+    std::atomic<bool> drawerOpen { false };
 
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
     static constexpr int stateVersion = 1;

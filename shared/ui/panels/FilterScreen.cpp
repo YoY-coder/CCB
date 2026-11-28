@@ -1,4 +1,4 @@
-#include "CCBFilterDisplay.h"
+#include "FilterScreen.h"
 #include "dsp/FilterProcessor.h"
 
 namespace ccb
@@ -10,8 +10,8 @@ namespace
     constexpr float resDbSpan = 36.0f;   // hauteur du noeud : -3 dB (res 0) a +33 dB (res 100 %)
 }
 
-CCBFilterDisplay::CCBFilterDisplay (juce::AudioProcessorValueTreeState& s, Source src)
-    : state (s), source (std::move (src))
+FilterScreen::FilterScreen (juce::AudioProcessorValueTreeState& s, Source src)
+    : CCBScreen (colours::violet, 30), state (s), source (std::move (src))
 {
     auto get = [this] (const char* id) { auto* p = state.getParameter (id); jassert (p != nullptr); return p; };
     nodes[0] = { "HP", get (IDs::hpOn), get (IDs::hpFreq), get (IDs::hpRes), get (IDs::hpSlope), true };
@@ -28,46 +28,80 @@ CCBFilterDisplay::CCBFilterDisplay (juce::AudioProcessorValueTreeState& s, Sourc
 
     setTooltip (juce::String::fromUTF8 ("Nœuds HP / LP : glisser = fréquence (gauche-droite) et résonance (haut-bas), "
                                         "molette = pente, double-clic = défaut, clic droit = marche / arrêt."));
-    startTimerHz (30);
+
+    // Frequences en texte neon pres de chaque noeud : cliquer pour taper, glisser pour regler
+    const char* freqIDs[2] = { IDs::hpFreq, IDs::lpFreq };
+    for (int i = 0; i < 2; ++i)
+    {
+        auto& v = freqValue[(size_t) i];
+        v = std::make_unique<CCBValueReadout> (state, freqIDs[i], std::function<juce::String (float)>(),
+                                               i == 0 ? colours::violet : colours::magenta);
+        v->fontHeight = 22.0f;
+        v->setTooltip (juce::String::fromUTF8 (i == 0 ? "Fréquence du coupe-bas : cliquer pour la taper (ex. 120, 2k), glisser pour la régler."
+                                                      : "Fréquence du coupe-haut : cliquer pour la taper (ex. 8k), glisser pour la régler."));
+        addAndMakeVisible (*v);
+    }
 }
 
-CCBFilterDisplay::~CCBFilterDisplay() { stopTimer(); }
+FilterScreen::~FilterScreen() = default;
 
-void CCBFilterDisplay::resized()
+void FilterScreen::resized()
 {
     plot = getLocalBounds().toFloat().reduced (2.0f).withTrimmedLeft (34.0f).withTrimmedBottom (18.0f);
+    placeReadouts();
+}
+
+void FilterScreen::placeReadouts()
+{
+    // Sous chaque noeud (le cartouche detaille s'affiche au-dessus) ; si les deux
+    // valeurs se touchent, celle du LP descend d'un cran.
+    juce::Rectangle<int> r[2];
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto p = nodePosition (nodes[(size_t) i]);
+        auto b = juce::Rectangle<float> (120.0f, 26.0f).withCentre ({ p.x, p.y + 30.0f });
+        b = b.constrainedWithin (plot.reduced (2.0f));
+        r[i] = b.toNearestInt();
+    }
+    if (r[0].intersects (r[1]))
+        r[1] = r[1].withY (juce::jmin ((int) plot.getBottom() - 28, r[0].getBottom() + 2));
+    for (int i = 0; i < 2; ++i)
+    {
+        freqValue[(size_t) i]->setBounds (r[i]);
+        freqValue[(size_t) i]->setAlpha (value (nodes[(size_t) i].on) > 0.5f ? 1.0f : 0.35f);
+    }
 }
 
 //==============================================================================
-float CCBFilterDisplay::freqToX (double f) const noexcept
+float FilterScreen::freqToX (double f) const noexcept
 {
     const double t = std::log (juce::jlimit (1.0, 100000.0, f) / minHz) / std::log ((double) maxHz / minHz);
     return plot.getX() + (float) t * plot.getWidth();
 }
 
-double CCBFilterDisplay::xToFreq (float x) const noexcept
+double FilterScreen::xToFreq (float x) const noexcept
 {
     const double t = (x - plot.getX()) / juce::jmax (1.0f, plot.getWidth());
     return minHz * std::pow ((double) maxHz / minHz, t);
 }
 
-float CCBFilterDisplay::dbToY (double db) const noexcept
+float FilterScreen::dbToY (double db) const noexcept
 {
     const double t = (dbTop - db) / (dbTop - dbBottom);
     return plot.getY() + (float) t * plot.getHeight();
 }
 
-double CCBFilterDisplay::yToDb (float y) const noexcept
+double FilterScreen::yToDb (float y) const noexcept
 {
     return dbTop - (y - plot.getY()) / juce::jmax (1.0f, plot.getHeight()) * (dbTop - dbBottom);
 }
 
-juce::Point<float> CCBFilterDisplay::nodePosition (const Node& n) const
+juce::Point<float> FilterScreen::nodePosition (const Node& n) const
 {
     return { freqToX (value (n.freq)), dbToY (-3.0 + resDbSpan * value (n.res) * 0.01) };
 }
 
-int CCBFilterDisplay::hitNode (juce::Point<float> p) const
+int FilterScreen::hitNode (juce::Point<float> p) const
 {
     int best = -1;
     float bestD = 20.0f;
@@ -79,12 +113,12 @@ int CCBFilterDisplay::hitNode (juce::Point<float> p) const
     return best;
 }
 
-void CCBFilterDisplay::setValue (juce::RangedAudioParameter* p, float v)
+void FilterScreen::setValue (juce::RangedAudioParameter* p, float v)
 {
     p->setValueNotifyingHost (p->convertTo0to1 (v));
 }
 
-double CCBFilterDisplay::curveDb (double f, float driftHp, float driftLp, double rate) const
+double FilterScreen::curveDb (double f, float driftHp, float driftLp, double rate) const
 {
     double mag = 1.0;
     const double rc = value (resComp) * 0.01;
@@ -99,7 +133,7 @@ double CCBFilterDisplay::curveDb (double f, float driftHp, float driftLp, double
 }
 
 //==============================================================================
-void CCBFilterDisplay::timerCallback()
+void FilterScreen::advance (float)
 {
     const bool analyze = analyzerOn == nullptr || value (analyzerOn) > 0.5f;
     if (analyze && source.readAnalyzer)
@@ -137,11 +171,12 @@ void CCBFilterDisplay::timerCallback()
         std::fill (spectrumDb.begin(), spectrumDb.end(), -120.0f);
         analyzerHasData = false;
     }
+    placeReadouts();
     repaint();
 }
 
 //==============================================================================
-void CCBFilterDisplay::drawGrid (juce::Graphics& g)
+void FilterScreen::drawGrid (juce::Graphics& g)
 {
     using namespace colours;
     g.setFont (CCBLookAndFeel::monoFont (12.0f));
@@ -167,7 +202,7 @@ void CCBFilterDisplay::drawGrid (juce::Graphics& g)
     }
 }
 
-void CCBFilterDisplay::drawAnalyzer (juce::Graphics& g)
+void FilterScreen::drawAnalyzer (juce::Graphics& g)
 {
     if (! analyzerHasData || source.hostRate == nullptr)
         return;
@@ -203,7 +238,7 @@ void CCBFilterDisplay::drawAnalyzer (juce::Graphics& g)
     g.strokePath (p, juce::PathStrokeType (1.0f));
 }
 
-void CCBFilterDisplay::drawNodeInfo (juce::Graphics& g, const Node& n)
+void FilterScreen::drawNodeInfo (juce::Graphics& g, const Node& n)
 {
     using namespace colours;
     const auto pos = nodePosition (n);
@@ -228,7 +263,7 @@ void CCBFilterDisplay::drawNodeInfo (juce::Graphics& g, const Node& n)
     g.drawText (line2, box.withTrimmedTop (19.0f).reduced (8.0f, 0.0f), juce::Justification::centredLeft);
 }
 
-void CCBFilterDisplay::paint (juce::Graphics& g)
+void FilterScreen::paint (juce::Graphics& g)
 {
     using namespace colours;
     const auto area = getLocalBounds().toFloat();
@@ -326,20 +361,20 @@ void CCBFilterDisplay::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-void CCBFilterDisplay::mouseMove (const juce::MouseEvent& e)
+void FilterScreen::mouseMove (const juce::MouseEvent& e)
 {
     const int h = hitNode (e.position);
     if (h != hover) { hover = h; repaint(); }
     setMouseCursor (h >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
-void CCBFilterDisplay::mouseExit (const juce::MouseEvent&)
+void FilterScreen::mouseExit (const juce::MouseEvent&)
 {
     hover = -1;
     repaint();
 }
 
-void CCBFilterDisplay::mouseDown (const juce::MouseEvent& e)
+void FilterScreen::mouseDown (const juce::MouseEvent& e)
 {
     const int h = hitNode (e.position);
     if (h < 0)
@@ -363,7 +398,7 @@ void CCBFilterDisplay::mouseDown (const juce::MouseEvent& e)
     n.res->beginChangeGesture();
 }
 
-void CCBFilterDisplay::mouseDrag (const juce::MouseEvent& e)
+void FilterScreen::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging < 0)
         return;
@@ -378,7 +413,7 @@ void CCBFilterDisplay::mouseDrag (const juce::MouseEvent& e)
     repaint();
 }
 
-void CCBFilterDisplay::mouseUp (const juce::MouseEvent&)
+void FilterScreen::mouseUp (const juce::MouseEvent&)
 {
     if (dragging < 0)
         return;
@@ -389,7 +424,7 @@ void CCBFilterDisplay::mouseUp (const juce::MouseEvent&)
     repaint();
 }
 
-void CCBFilterDisplay::mouseDoubleClick (const juce::MouseEvent& e)
+void FilterScreen::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int h = hitNode (e.position);
     if (h < 0)
@@ -404,7 +439,7 @@ void CCBFilterDisplay::mouseDoubleClick (const juce::MouseEvent& e)
     repaint();
 }
 
-void CCBFilterDisplay::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+void FilterScreen::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     int h = hitNode (e.position);
     if (h < 0)

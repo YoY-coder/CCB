@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "util/WindowSize.h"
 #include "dsp/CompProcessor.h"
 
 class CCBCompProcessor : public juce::AudioProcessor
@@ -41,8 +42,12 @@ public:
     static constexpr const char* meterSourceID = "ccb_meterSource";   // GR / IN / OUT
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1100, baseHeight = 700;
+    static constexpr int baseWidth = ccb::uiBaseWidth, baseHeight = ccb::uiBaseHeight;
+    /** Largeur de base d'avant la refonte : convertit la taille des anciens projets. */
+    static constexpr int legacyBaseWidth = 1100;
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
+    /** Tiroir "..." ouvert (garde avec le projet, ferme par defaut). */
+    std::atomic<bool> drawerOpen { false };
 
     static constexpr int stateVersion = 1;
 

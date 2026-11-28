@@ -30,10 +30,11 @@ namespace
 }
 
 //==============================================================================
-EchoDisplay::EchoDisplay (CCBDelayProcessor& p, juce::Colour a)
-    : proc (p), accent (a)
+EchoDisplay::EchoDisplay (juce::AudioProcessorValueTreeState& s, const ccb::DelayProcessor& d,
+                          std::function<bool()> hostTempo, juce::Colour a)
+    : state (s), delay (d), hasHostTempo (std::move (hostTempo)), accent (a)
 {
-    auto& st = proc.getState();
+    auto& st = state;
     pTime     = st.getParameter (IDs::time);
     pSync     = st.getParameter (IDs::sync);
     pDiv      = st.getParameter (IDs::division);
@@ -75,10 +76,10 @@ float EchoDisplay::targetSpan() const
 void EchoDisplay::advance (float seconds)
 {
     clock += seconds;
-    settings = Dly::settingsFrom (proc.getState());
-    bpm = proc.getDelay().getTempo();
-    inLevel  = juce::jmax (proc.getDelay().getInputLevel(), inLevel * 0.85f);
-    echoLevel = juce::jmax (proc.getDelay().getEchoLevel(), echoLevel * 0.85f);
+    settings = Dly::settingsFrom (state);
+    bpm = delay.getTempo();
+    inLevel  = juce::jmax (delay.getInputLevel(), inLevel * 0.85f);
+    echoLevel = juce::jmax (delay.getEchoLevel(), echoLevel * 0.85f);
 
     if (dragging == Target::none)
         spanGoal = targetSpan();
@@ -392,7 +393,7 @@ void EchoDisplay::paint (juce::Graphics& g)
         g.setFont (L::monoFont (12.0f));
         g.setColour (col::dim);
         juce::String tempo = juce::String (bpm, 1) + " BPM";
-        if (! proc.hasHostTempo()) tempo << fr (" (défaut)");
+        if (! (hasHostTempo && hasHostTempo())) tempo << fr (" (défaut)");
         const float tms = (float) Dly::baseTimeMs (settings, bpm);
         if (settings.sync) tempo << "  =  " << msText (tms);
         g.drawText (tempo, juce::Rectangle<float> (r.getRight() + 12.0f, r.getY(), 260.0f, r.getHeight()), juce::Justification::centredLeft);
@@ -449,7 +450,7 @@ void EchoDisplay::reAnchor (const juce::MouseEvent& e)
 
 void EchoDisplay::mouseDown (const juce::MouseEvent& e)
 {
-    settings = Dly::settingsFrom (proc.getState());
+    settings = Dly::settingsFrom (state);
     auto t = hitTest (e.position);
 
     if (t == Target::timeLabel)
@@ -523,7 +524,7 @@ void EchoDisplay::mouseDrag (const juce::MouseEvent& e)
             for (float s : spans)
                 if (s >= juce::jmax (ms * (x > plot.getRight() - 30.0f ? 2.2f : 4.5f), spans[0])) { spanGoal = s; break; }
             span = spanGoal;
-            settings = Dly::settingsFrom (proc.getState());
+            settings = Dly::settingsFrom (state);
             reAnchor (e);
         }
     }

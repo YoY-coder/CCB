@@ -4,7 +4,8 @@
 #include <juce_dsp/juce_dsp.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
-#include "CCBLookAndFeel.h"
+#include "ui/CCBScreen.h"
+#include "ui/CCBValueReadout.h"
 
 namespace ccb
 {
@@ -19,7 +20,7 @@ namespace ccb
 
     Ne connait le DSP que par des fonctions (lectures atomiques / FIFO sans
     verrou cote processeur) : aucun verrou avec le fil audio. */
-class CCBFilterDisplay : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+class FilterScreen : public CCBScreen
 {
 public:
     struct Source
@@ -31,14 +32,15 @@ public:
         juce::String analyzerParamID;
     };
 
-    CCBFilterDisplay (juce::AudioProcessorValueTreeState& state, Source source);
-    ~CCBFilterDisplay() override;
+    FilterScreen (juce::AudioProcessorValueTreeState& state, Source source);
+    ~FilterScreen() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
 
     /** Lit l'analyseur tout de suite (captures et tests, sans boucle de messages). */
-    void pollNow() { timerCallback(); }
+    void pollNow() { advance (0.0f); }
+    void advance (float seconds) override;
 
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -63,7 +65,7 @@ private:
         bool highPass;
     };
 
-    void timerCallback() override;
+    void placeReadouts();
     float freqToX (double f) const noexcept;
     double xToFreq (float x) const noexcept;
     float dbToY (double db) const noexcept;
@@ -83,6 +85,7 @@ private:
     juce::RangedAudioParameter* resComp = nullptr;
     juce::RangedAudioParameter* spread = nullptr;
     std::array<Node, 2> nodes;
+    std::array<std::unique_ptr<CCBValueReadout>, 2> freqValue;
     juce::Rectangle<float> plot;
 
     int hover = -1, dragging = -1, wheelNode = -1;
@@ -98,7 +101,7 @@ private:
     int ringPos = 0;
     bool analyzerHasData = false;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBFilterDisplay)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FilterScreen)
 };
 
 } // namespace ccb

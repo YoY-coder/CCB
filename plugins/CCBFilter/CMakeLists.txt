@@ -29,7 +29,7 @@ target_link_libraries(CCBFilter
         ccb::dsp
         ccb::util
         ccb::ui
-        ccb::ui_filter
+        ccb::panel_filter
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

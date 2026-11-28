@@ -8,6 +8,22 @@
 namespace ccb
 {
 
+/** Curseur JUCE avec reglage fin : Maj + glisser = 5 fois plus precis
+    (le changement se fait en cours de geste, sans saut). */
+class CCBFineSlider : public juce::Slider
+{
+public:
+    static constexpr int normalSensitivity = 220, fineSensitivity = 1100;
+    void mouseDown (const juce::MouseEvent& e) override { applyFine (e); juce::Slider::mouseDown (e); }
+    void mouseDrag (const juce::MouseEvent& e) override { applyFine (e); juce::Slider::mouseDrag (e); }
+
+private:
+    void applyFine (const juce::MouseEvent& e)
+    {
+        setMouseDragSensitivity (e.mods.isShiftDown() ? fineSensitivity : normalSensitivity);
+    }
+};
+
 /** Potard CCB relie a un parametre.
     Libelle sous le potard ; au survol ou pendant le reglage, la valeur
     s'affiche a sa place, en neon. Double-clic = valeur par defaut.
@@ -28,7 +44,7 @@ public:
     /** Grise : le potard reste visible (sa valeur est conservee) mais s'eteint. */
     void enablementChanged() override { setAlpha (isEnabled() ? 1.0f : 0.32f); repaint(); }
 
-    juce::Slider slider;
+    CCBFineSlider slider;
 
 private:
     juce::String valueText() const;

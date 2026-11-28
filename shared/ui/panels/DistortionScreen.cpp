@@ -1,34 +1,46 @@
-#include "TransferCurveDisplay.h"
-#include "ui/CCBLookAndFeel.h"
+#include "DistortionScreen.h"
 
-using Dist = ccb::DistortionProcessor;
-namespace col = ccb::colours;
+namespace ccb
+{
 
-namespace { constexpr int curvePoints = 160; }
+using Dist = DistortionProcessor;
+namespace col = colours;
 
-TransferCurveDisplay::TransferCurveDisplay (juce::AudioProcessorValueTreeState& state, Dist& d, juce::Colour acc)
-    : dsp (d),
+namespace
+{
+    constexpr int curvePoints = 200;
+    constexpr int historySize = 8192, scopeSamples = 1600;
+    juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
+}
+
+DistortionScreen::DistortionScreen (juce::AudioProcessorValueTreeState& state, Dist& d,
+                                    std::function<int (float*, int)> read, juce::Colour acc)
+    : CCBScreen (acc, 30), dsp (d), readOutput (std::move (read)),
       pDrive (state.getRawParameterValue (Dist::IDs::drive)),
       pMode  (state.getRawParameterValue (Dist::IDs::mode)),
       pChar  (state.getRawParameterValue (Dist::IDs::character)),
       pBias  (state.getRawParameterValue (Dist::IDs::bias)),
-      accent (acc)
+      history ((size_t) historySize, 0.0f), pull (4096, 0.0f)
 {
+    setDragAxes ({ state.getParameter (Dist::IDs::drive), 520.0f, "Drive" },
+                 { state.getParameter (Dist::IDs::character), 300.0f, "Character" },
+                 { state.getParameter (Dist::IDs::bias), 300.0f, "Bias" });
     setOpaque (false);
-    startTimerHz (30);
 }
 
-juce::Point<float> TransferCurveDisplay::toScreen (float x, float y) const
+juce::Point<float> DistortionScreen::toScreen (float x, float y) const
 {
     // domaine affiche : entree -1..1, sortie -1.15..1.15
     constexpr float yr = 1.15f;
-    return { screen.getX() + (x + 1.0f) * 0.5f * screen.getWidth(),
-             screen.getCentreY() - juce::jlimit (-yr, yr, y) / yr * screen.getHeight() * 0.5f };
+    return { plot.getX() + (x + 1.0f) * 0.5f * plot.getWidth(),
+             plot.getCentreY() - juce::jlimit (-yr, yr, y) / yr * plot.getHeight() * 0.5f };
 }
 
-void TransferCurveDisplay::rebuild()
+void DistortionScreen::rebuild()
 {
-    screen = getLocalBounds().toFloat().reduced (10.0f, 12.0f);
+    // Courbe carree au centre de l'ecran (l'oscilloscope occupe toute la largeur)
+    auto r = getLocalBounds().toFloat().reduced (12.0f, 26.0f);
+    plot = r.withSizeKeepingCentre (juce::jmin (r.getWidth(), r.getHeight() * 1.6f), r.getHeight());
 
     lastDrive = pDrive->load(); lastMode = pMode->load(); lastChar = pChar->load(); lastBias = pBias->load();
     const auto mode = static_cast<Dist::Mode> (juce::jlimit (0, Dist::numModes - 1, (int) lastMode));
@@ -57,7 +69,7 @@ void TransferCurveDisplay::rebuild()
     if (ghost.isEmpty()) ghost = curve;
 }
 
-void TransferCurveDisplay::timerCallback()
+void DistortionScreen::advance (float)
 {
     const bool changed = ! juce::exactlyEqual (lastDrive, pDrive->load()) || ! juce::exactlyEqual (lastMode, pMode->load())
                       || ! juce::exactlyEqual (lastChar, pChar->load()) || ! juce::exactlyEqual (lastBias, pBias->load());
@@ -68,10 +80,21 @@ void TransferCurveDisplay::timerCallback()
 
     level = juce::jmax (juce::jmin (1.0f, dsp.takeInputLevel()), level * 0.86f);
     flicker = 0.88f + 0.12f * rng.nextFloat();
+
+    if (readOutput)
+    {
+        int got;
+        while ((got = readOutput (pull.data(), (int) pull.size())) > 0)
+            for (int i = 0; i < got; ++i)
+            {
+                history[(size_t) writePos] = pull[(size_t) i];
+                writePos = (writePos + 1) % historySize;
+            }
+    }
     repaint();
 }
 
-void TransferCurveDisplay::paint (juce::Graphics& g)
+void DistortionScreen::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
 
@@ -79,6 +102,28 @@ void TransferCurveDisplay::paint (juce::Graphics& g)
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0a0810), r.getCentreX(), r.getCentreY(),
                                              juce::Colour (0xff030205), r.getX(), r.getY(), true));
     g.fillRoundedRectangle (r, 5.0f);
+
+    // Oscilloscope de la sortie, en fond sur toute la largeur (declenche sur un passage par zero)
+    {
+        int start = (writePos - scopeSamples - 400 + historySize) % historySize;
+        for (int k = 0; k < 400; ++k)
+        {
+            const int i0 = (start + k) % historySize, i1 = (i0 + 1) % historySize;
+            if (history[(size_t) i0] <= 0.0f && history[(size_t) i1] > 0.0f) { start = i1; break; }
+        }
+        juce::Path scope;
+        const float midY = r.getCentreY(), amp = r.getHeight() * 0.42f;
+        for (int k = 0; k < scopeSamples; k += 2)
+        {
+            const float v = juce::jlimit (-1.2f, 1.2f, history[(size_t) ((start + k) % historySize)]);
+            const float x = r.getX() + 6.0f + (r.getWidth() - 12.0f) * (float) k / (float) scopeSamples;
+            if (k == 0) scope.startNewSubPath (x, midY - v * amp); else scope.lineTo (x, midY - v * amp);
+        }
+        g.setColour (col::magenta.withAlpha (0.10f));
+        g.strokePath (scope, juce::PathStrokeType (3.0f));
+        g.setColour (col::magenta.withAlpha (0.28f));
+        g.strokePath (scope, juce::PathStrokeType (1.0f));
+    }
 
     // grille
     g.setColour (accent.withAlpha (0.07f));
@@ -103,19 +148,20 @@ void TransferCurveDisplay::paint (juce::Graphics& g)
         g.fillPath (dashed);
     }
 
-    // remanence du phosphore + aberration chromatique (violet de la famille)
+    // remanence du phosphore + aberration chromatique
     g.setColour (accent.withAlpha (0.12f * flicker));
     g.strokePath (ghost, juce::PathStrokeType (2.0f));
     g.setColour (col::magenta.withAlpha (0.28f * flicker));
     g.strokePath (curve, juce::PathStrokeType (1.4f), juce::AffineTransform::translation (1.6f, 0.8f));
 
     // courbe neon
-    g.setColour (accent.withAlpha (0.10f * flicker));
-    g.strokePath (curve, juce::PathStrokeType (9.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    g.setColour (accent.withAlpha (0.28f * flicker));
-    g.strokePath (curve, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    const float hot = isDraggingAxes() ? 1.3f : 1.0f;
+    g.setColour (accent.withAlpha (0.10f * flicker * hot));
+    g.strokePath (curve, juce::PathStrokeType (11.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (accent.withAlpha (0.28f * flicker * hot));
+    g.strokePath (curve, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (accent.interpolatedWith (juce::Colours::white, 0.35f).withAlpha (flicker));
-    g.strokePath (curve, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.strokePath (curve, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // le signal reel : deux points sur la courbe, aux cretes du niveau d'entree
     if (level > 0.003f)
@@ -126,9 +172,9 @@ void TransferCurveDisplay::paint (juce::Graphics& g)
         {
             const auto p = toScreen (x, Dist::transfer (mode, lastChar * 0.01f, gain, off, x) * displayScale);
             g.setColour (accent.withAlpha (0.25f));
-            g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p));
+            g.fillEllipse (juce::Rectangle<float> (16.0f, 16.0f).withCentre (p));
             g.setColour (juce::Colours::white.withAlpha (0.9f));
-            g.fillEllipse (juce::Rectangle<float> (4.5f, 4.5f).withCentre (p));
+            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (p));
         }
     }
 
@@ -140,11 +186,15 @@ void TransferCurveDisplay::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
 
     // legendes
-    g.setFont (ccb::CCBLookAndFeel::monoFont (13.0f));
+    g.setFont (CCBLookAndFeel::monoFont (13.0f));
     g.setColour (accent.withAlpha (0.75f));
     const auto modeName = Dist::modeNames()[juce::jlimit (0, Dist::numModes - 1, (int) lastMode)].toUpperCase();
-    g.drawText (modeName, r.reduced (10.0f, 6.0f), juce::Justification::topLeft, false);
+    g.drawText (modeName, r.reduced (12.0f, 8.0f), juce::Justification::topLeft, false);
     g.setColour (col::dim.withAlpha (0.8f));
-    g.drawText ("+" + juce::String (lastDrive * 0.36f, 1) + " dB", r.reduced (10.0f, 6.0f), juce::Justification::topRight, false);
-    g.drawText (juce::String::fromUTF8 ("ENTRÉE → SORTIE"), r.reduced (10.0f, 6.0f), juce::Justification::bottomRight, false);
+    g.drawText (fr ("ENTRÉE → SORTIE"), r.reduced (90.0f, 8.0f), juce::Justification::topRight, false);
+
+    drawHint (g, fr ("glisser : ↔ Drive  ↕ Character  //  Alt + glisser : Bias  //  Maj = fin  //  double-clic = défaut"));
+    drawAxesInfo (g);
 }
+
+} // namespace ccb
