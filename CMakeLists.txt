@@ -38,6 +38,7 @@ add_subdirectory(plugins/CCBTape)
 add_subdirectory(plugins/CCBDistortion)
 add_subdirectory(plugins/CCBComp)
 add_subdirectory(plugins/CCBNoise)
+add_subdirectory(plugins/CCBCrush)
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

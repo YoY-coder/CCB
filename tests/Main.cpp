@@ -24,6 +24,7 @@ int main (int argc, char** argv)
         renderDistortion (dir, dry, fs);
         renderComp (dir, dry, fs);
         renderNoise (dir);
+        renderCrush (dir, dry, fs);
         return 0;
     }
 
@@ -34,6 +35,8 @@ int main (int argc, char** argv)
     failures += runCompTests();
     std::printf ("\n");
     failures += runNoiseTests();
+    std::printf ("\n");
+    runCrushTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

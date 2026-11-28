@@ -6,7 +6,8 @@ target_sources(CCBTests PRIVATE
     TapeTests.cpp
     DistortionTests.cpp
     CompTests.cpp
-    NoiseTests.cpp)
+    NoiseTests.cpp
+    CrushTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -100,3 +101,24 @@ target_link_libraries(CCBNoiseSnapshot
     PUBLIC
         juce::juce_recommended_config_flags)
 
+
+# CCB Crush : captures avec signal (oscilloscope), tiroir ouvert, ecran degrade.
+juce_add_console_app(CCBCrushSnapshot PRODUCT_NAME "CCB Crush Snapshot")
+target_sources(CCBCrushSnapshot PRIVATE
+    CrushSnapshot.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBCrush/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBCrush/src/PluginEditor.cpp)
+target_include_directories(CCBCrushSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBCrush/src)
+target_compile_definitions(CCBCrushSnapshot PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JucePlugin_Name="CCB Crush"
+    JucePlugin_VersionString="${PROJECT_VERSION}")
+target_link_libraries(CCBCrushSnapshot
+    PRIVATE
+        ccb::dsp
+        ccb::ui
+        ccb::util
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags)

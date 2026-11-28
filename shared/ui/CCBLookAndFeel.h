@@ -22,6 +22,10 @@ namespace colours
     inline const juce::Colour amberDeep  { 0xffff7a1f };
     /** Vert phosphore (vieux moniteur) : accent de CCB Noise. */
     inline const juce::Colour phosphor   { 0xff5dff8f };
+    /** Blanc electrique et franges RVB (ecran qui glitche) : accent de CCB Crush. */
+    inline const juce::Colour electric   { 0xffeaf4ff };
+    inline const juce::Colour fringeRed  { 0xffff2e63 };
+    inline const juce::Colour fringeBlue { 0xff2ec8ff };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une
