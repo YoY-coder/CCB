@@ -4,7 +4,8 @@ juce_add_console_app(CCBTests PRODUCT_NAME "CCB Tests")
 target_sources(CCBTests PRIVATE
     Main.cpp
     TapeTests.cpp
-    DistortionTests.cpp)
+    DistortionTests.cpp
+    CompTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -54,3 +55,24 @@ ccb_add_snapshot(Distortion CCBDistortionProcessor ccb_distortion
     ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/PluginProcessor.cpp
     ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/PluginEditor.cpp
     ${CMAKE_SOURCE_DIR}/plugins/CCBDistortion/src/TransferCurveDisplay.cpp)
+
+# CCB Comp a son propre outil de capture (un modele par capture, vu-metres animes).
+juce_add_console_app(CCBCompSnapshot PRODUCT_NAME "CCB Comp Snapshot")
+target_sources(CCBCompSnapshot PRIVATE
+    CompSnapshot.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBComp/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBComp/src/PluginEditor.cpp)
+target_include_directories(CCBCompSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBComp/src)
+target_compile_definitions(CCBCompSnapshot PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JucePlugin_Name="CCB Comp"
+    JucePlugin_VersionString="${PROJECT_VERSION}")
+target_link_libraries(CCBCompSnapshot
+    PRIVATE
+        ccb::dsp
+        ccb::ui
+        ccb::util
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags)
