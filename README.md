@@ -8,11 +8,27 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | CCB Distortion | termine (5 modes de saturation, courbe de transfert) |
 | CCB Comp | termine (compresseur vintage Opto / VCA / FET) |
 | CCB Noise | termine (couche de bruit organique qui suit le synthe) |
+| CCB Filter | termine (HP + LP colores, pente continue 6-72 dB/oct, resonance ladder) |
+| CCB Delay | termine (echo a bande graphique : Stereo / Ping-Pong / Mid-Side) |
 | CCB Crush | termine (bitcrusher graphique : pad Bits / Rate, oscilloscope) |
-| CCB Filter, CCB Reverb, CCB Delay | a faire (absents du depot pour l'instant) |
+| CCB Reverb | a faire |
 | CCB Rack | a venir (assemble toutes les briques) |
 
+## Telecharger (tous les plugins, un seul zip, liens fixes)
+
+- Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
+- Mac : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
+
+Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les sept plugins) et, sur Mac, `AU/`.
+Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe les tests.
+
 **Installer et utiliser dans Ableton : [docs/INSTALLATION.md](docs/INSTALLATION.md)**
+
+> Regle du depot : tous les plugins vivent sur la branche `main`. Une nouvelle brique se developpe
+> sur une branche, puis est fusionnee dans `main` ; on ne garde pas de branches paralleles qui
+> contiennent chacune une partie de la suite (c'est ce qui donnait des zips incomplets).
+> Ajouter une brique = l'ajouter dans `CMakeLists.txt` et dans la liste `CCB_PLUGINS` de
+> `.github/workflows/build.yml`.
 
 ## Organisation
 
@@ -20,11 +36,11 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 CMakeLists.txt         racine, un target par plugin
 shared/dsp/            traitements reutilisables, sans interface
                        (DspCommon, TapeProcessor, DistortionProcessor, CompProcessor,
-                        NoiseProcessor, CrushProcessor)
+                        NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor)
 shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
                        propres a chaque brique (CCBTapeReels, CCBVuMeter, CCBNoiseScope, CCBCrushPad...)
 shared/util/           outils communs (Randomizer)
-plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Comp, Noise, Crush)
+plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush)
 tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
 ```
 
@@ -49,7 +65,7 @@ Chaque effet est une classe de `shared/dsp/`, sans aucune dependance a l'interfa
 
 | Fonction | Role |
 |---|---|
-| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_`, `dist_`, `comp_`, `noise_`, `crush_`...), stables a vie |
+| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_`, `dist_`, `comp_`, `noise_`, `filt_`, `dly_`, `crush_`...), stables a vie |
 | `static addRandomRanges (Randomizer&)` | plages musicales pour RND (jamais output / bypass) ; plages elargies a Amount eleve, echelle log possible |
 | `attach (apvts)` | se branche sur les parametres de l'hote |
 | `prepare (sampleRate, blockSize)`, `reset()` | allocations et remise a zero, hors fil audio |

@@ -1,4 +1,4 @@
-# Installer les plugins CCB (Tape, Distortion, Comp, Noise, Crush) et les utiliser dans Ableton Live
+# Installer les plugins CCB et les utiliser dans Ableton Live
 
 Il y a deux chemins :
 
@@ -15,15 +15,28 @@ Formats :
 
 ## Chemin A : télécharger les plugins compilés
 
-1. Va sur https://github.com/YoY-coder/CCB/actions (connecte-toi à GitHub).
-2. Clique sur la ligne la plus haute qui a une **coche verte** (la dernière compilation réussie).
-3. Descends tout en bas de la page, rubrique **Artifacts**.
-4. Clique sur :
-   - `CCB-plugins-Windows` si tu es sur Windows ;
-   - `CCB-plugins-macOS` si tu es sur Mac (fonctionne sur Mac Intel et Apple Silicon).
-5. Un fichier `.zip` se télécharge. Double-clique dessus pour le décompresser : tu obtiens un dossier `.vst3` par plugin
-   (**`CCB Tape.vst3`**, **`CCB Distortion.vst3`**, **`CCB Comp.vst3`**, **`CCB Noise.vst3`**, **`CCB Crush.vst3`**)
-   et, sur Mac, en plus, les versions Audio Unit (**`CCB Tape.component`**, … **`CCB Crush.component`**).
+**Tous les plugins sont dans un seul zip, toujours au même endroit.** Ces deux liens ne changent jamais
+et donnent toujours la dernière version qui compile et passe les tests :
+
+- Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
+- Mac (Intel et Apple Silicon) : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
+
+(Page de la release : https://github.com/YoY-coder/CCB/releases/tag/derniere-version)
+
+Double-clique sur le zip pour le décompresser. Tu obtiens toujours le même dossier **`CCB`** :
+
+```
+CCB/
+  LISEZMOI.txt
+  VST3/   CCB Tape.vst3, CCB Distortion.vst3, CCB Filter.vst3, CCB Comp.vst3,
+          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3
+  AU/     les mêmes en .component (Mac seulement)
+```
+
+Un plugin = un fichier, jamais de doublon. Pour mettre à jour, il suffit de recopier par-dessus.
+
+*Version en cours de test (avant qu'elle arrive sur `main`)* : https://github.com/YoY-coder/CCB/actions > la ligne la plus
+haute avec une **coche verte** > tout en bas, rubrique **Artifacts** > `CCB-Windows` ou `CCB-macOS`. Même dossier `CCB` à l'intérieur.
 
 Passe ensuite à « Installer les plugins ».
 
@@ -31,7 +44,7 @@ Passe ensuite à « Installer les plugins ».
 
 ## Chemin B : compiler soi-même
 
-La compilation produit **tous** les plugins d'un coup (Tape et Filter).
+La compilation produit **tous** les plugins d'un coup.
 
 ### Windows (Visual Studio 2022)
 
@@ -70,7 +83,7 @@ cmake --build build --config Release
 
 La compilation prend 5 à 15 minutes la première fois.
 
-3. Les plugins sont ici (un dossier par plugin, même modèle pour les cinq) :
+3. Les plugins sont ici (un dossier par plugin, même modèle pour les sept) :
    - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
    - `Documents\CCB\build\plugins\CCBDistortion\CCBDistortion_artefacts\Release\VST3\CCB Distortion.vst3`
    - `Documents\CCB\build\plugins\CCBComp\CCBComp_artefacts\Release\VST3\CCB Comp.vst3`
@@ -173,14 +186,14 @@ Ferme Ableton Live avant de copier.
 
 1. Ouvre l'Explorateur et va dans `C:\Program Files\Common Files\VST3`
    (colle ce chemin dans la barre d'adresse de l'Explorateur).
-2. Copie-y les dossiers **`CCB Tape.vst3`**, **`CCB Distortion.vst3`**, **`CCB Comp.vst3`**, **`CCB Noise.vst3`** et **`CCB Crush.vst3`** entiers. Windows demande une autorisation d'administrateur : accepte.
+2. Copie-y **tout le contenu** du dossier `CCB\VST3` du zip (les sept dossiers `CCB … .vst3`). Si Windows demande de remplacer, réponds **Remplacer** (c'est la mise à jour). Windows demande une autorisation d'administrateur : accepte.
 
 ### macOS
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).
-2. Copie-y les cinq dossiers **`CCB … .vst3`** (Tape, Distortion, Comp, Noise, Crush).
-3. Pour les versions Audio Unit : **Aller > Aller au dossier…** `~/Library/Audio/Plug-Ins/Components` et copie-y les fichiers **`.component`**.
+2. Copie-y **tout le contenu** du dossier `CCB/VST3` du zip (les sept `CCB … .vst3`). Si le Finder demande, choisis **Remplacer**.
+3. Pour les versions Audio Unit : **Aller > Aller au dossier…** `~/Library/Audio/Plug-Ins/Components` et copie-y le contenu du dossier `CCB/AU`.
    (VST3 ou AU, c'est le même son : l'un des deux suffit.)
 4. **Seulement si tu les as téléchargés depuis GitHub (chemin A)** : macOS bloque les fichiers téléchargés qui ne viennent pas d'un développeur payant. Ouvre le Terminal et colle :
 
@@ -202,13 +215,13 @@ Sans ces commandes, Ableton dira que le plugin « n'a pas pu être chargé ».
 4. Active **« Utiliser les dossiers système des plug-ins VST3 »** (Use VST3 Plug-in System Folders).
    Sur Mac, pour les versions AU, active aussi **« Utiliser les Audio Units »** (Use Audio Units).
 5. Clique sur **Rescanner** (Rescan) et attends la fin du scan.
-6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. **CCB Tape**, **CCB Distortion**, **CCB Comp**, **CCB Noise** et **CCB Crush** sont dedans
+6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. les sept plugins (**Tape**, **Distortion**, **Filter**, **Comp**, **Noise**, **Delay**, **Crush**) sont dedans
    (sur Mac, ils apparaissent sous VST3 et sous Audio Units).
 7. Glisse le plugin sur une piste de synthé (ou double-clique dessus avec la piste sélectionnée).
 8. Clique sur la petite clé à molette dans la barre de l'appareil pour ouvrir la fenêtre du plugin.
 
 Si un plugin n'apparaît pas :
-- vérifie que le dossier copié s'appelle bien `CCB Crush.vst3` (ou `CCB Tape.vst3`…) et qu'il est directement dans le dossier `VST3` (pas dans un sous-dossier issu du zip) ;
+- vérifie que le dossier copié s'appelle bien `CCB Crush.vst3` (ou `CCB Tape.vst3`…) et qu'il est directement dans le dossier `VST3` (pas dans un sous-dossier `CCB` ou `VST3` issu du zip) ;
 - sur Mac, relance la commande `xattr` ci-dessus, puis **Rescanner** ;
 - en dernier recours, maintiens **Alt** (Windows) ou **Option** (Mac) en cliquant sur **Rescanner** : Ableton refait un scan complet.
 
@@ -357,3 +370,79 @@ CCB Crush est un bitcrusher qui se règle presque entièrement à la souris, dan
 - Le réglage en Hz et en bits donne le même son que le projet soit à 44,1, 48, 96 ou 192 kHz.
 - Aucun délai ajouté, très peu de calcul. La taille de la fenêtre, l'ouverture du tiroir et tous les réglages sont enregistrés avec le projet.
 - Dans l'automation d'Ableton, Rate va de 200 Hz à 192 kHz : tout ce qui dépasse la fréquence du projet revient à « pas de réduction de rate ».
+
+---
+
+## Premier essai avec CCB Filter : quoi écouter
+
+Par défaut, le filtre est presque neutre (coupe-bas à 20 Hz, coupe-haut à 20 kHz, mode Ladder).
+
+1. Mets un synthé riche (dents de scie) ou une boucle de batterie, ajoute CCB Filter.
+2. Dans le grand écran, attrape le nœud **LP** (rose) et glisse-le vers la gauche jusqu'à ~1 kHz : le son s'assombrit.
+3. Glisse-le **vers le haut** : la résonance monte, un pic chante sur la coupure. Fais des allers-retours gauche-droite : c'est le balayage classique.
+4. **Molette** sur le nœud : la pente change en continu (6 à 72 dB/oct). 6-12 = doux et musical, 48-72 = mur net.
+5. **Drive** à 50 % : le filtre sature, la résonance devient plus ronde et plus vivante. Change de **Mode** : Diode = acide, nasillard ; Clean = découpe propre sans couleur.
+6. **Res Comp** : à 100 %, le grave reste quand la résonance monte. Baisse-le pour le côté « ladder brut » où tout s'efface sous le pic.
+7. **Spread** et **Drift** : élargissent et font vivre l'image stéréo (les courbes gauche et droite apparaissent en trait fin).
+8. **RND** avec **Amount** à 30 % : petites variations. À 100 % : tirage complet (le HP peut alors monter très haut et le LP descendre très bas).
+
+Raccourcis sur les nœuds : double-clic = valeurs par défaut, clic droit = allumer / éteindre le filtre, Maj + glisser = réglage fin. Sur chaque potard : survol = valeur affichée, double-clic = valeur par défaut. Le bouton **FFT** cache ou montre l'analyseur.
+
+Bon à savoir :
+- **Oversampling** 1x = aucun délai. 2x (par défaut) et 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le plutôt à l'arrêt : un petit clic est possible au moment du changement.
+- Résonance à 100 % avec Drive au maximum : ça peut devenir fort. Un limiteur de sécurité évite les explosions, mais baisse **Output** si besoin.
+- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
+
+---
+
+## Premier essai avec CCB Delay : quoi écouter
+
+![CCB Delay](ccb_delay.png)
+
+CCB Delay est un écho « à bande » usé : chaque répétition est un peu plus sombre (ou plus fine), plus saturée, plus tremblante que la précédente. Presque tout se règle **directement sur l'écran**.
+
+**Préparer**
+
+1. Mets un synthé qui joue des notes courtes avec des silences (arpège, accords piqués), ajoute **CCB Delay** et lance la lecture.
+2. Par défaut : temps **1/8 D** (croche pointée) synchronisé au tempo d'Ableton, Feedback 35 %, Age 25 %, Mix 25 %.
+
+**Lire l'écran**
+
+- La barre blanche à gauche, **DRY**, c'est ton son. Chaque barre rose à droite est une **répétition** : sa hauteur est son volume réel, et elles s'estompent vers la droite.
+- Les traits fins verticaux sont la **grille de tempo** (temps et mesures d'Ableton).
+- Les barres bougent avec la musique : elles pulsent quand les répétitions sonnent.
+
+**Régler à la souris**
+
+1. Attrape la **poignée ronde** (sur la première répétition) :
+   - glisse **à gauche / à droite** : le temps change, et il **s'aimante sur la grille** (l'étiquette affiche la division, par ex. « 1/8 D », « 1/4 T ») ;
+   - glisse **vers le haut / le bas** : le **feedback** (le nombre de répétitions). La ligne pointillée montre la hauteur de la répétition suivante.
+   - maintiens **Maj (Shift)** en glissant pour un réglage fin ; **double-clic** sur la poignée = valeurs par défaut.
+2. Clique sur l'étiquette **SYNC 1/8 D** en haut à gauche de l'écran : le temps passe en **millisecondes** (FREE), et inversement.
+3. Les 6 potards du bas font la même chose que l'écran (ils restent synchronisés) : **Time**, **Feedback**, **Tone**, **Age**, **Width**, **Mix**.
+
+**Écouter**
+
+1. **Tone** à gauche : les répétitions deviennent de plus en plus sombres (les barres virent à l'orange). À droite : de plus en plus fines, jusqu'au son de téléphone (barres plus minces, plus pâles).
+2. **Age** de 0 à 100 % : la bande s'use. Les répétitions pleurent (wow & flutter), saturent, perdent leurs aigus, un léger souffle apparaît. À l'écran, les barres deviennent floues et tremblantes.
+3. **Feedback** au-delà de 100 % (« SELF-OSC » s'affiche) : l'écho s'entretient tout seul et part en auto-oscillation, mais le niveau reste toujours contenu. Redescends sous 100 % pour le laisser s'éteindre.
+4. Les **trois icônes** au-dessus de l'écran choisissent le mode :
+   - **STEREO** : gauche et droite répètent ensemble ;
+   - **PING-PONG** : les répétitions rebondissent de gauche à droite (barres au-dessus = gauche, en dessous = droite) ;
+   - **M-S** : le centre (Mid, rose) et les côtés (Side, cyan) ont leurs propres échos. Le potard **Width** devient **M/S Focus** : à -100 seuls les échos du centre, à +100 seuls ceux des côtés (très larges, ils disparaissent si on écoute en mono).
+5. **Mix** : jusqu'à 50 %, le son sec reste à plein volume et on ajoute de l'écho ; au-delà, le sec baisse.
+
+**Le tiroir « ⋯ »** (en haut à droite) contient les réglages secondaires :
+
+- **Offset** : décale la droite par rapport à la gauche (ou le Side par rapport au Mid) pour élargir et faire swinguer les échos. Une petite poignée en losange apparaît alors sur l'écran.
+- **Ducking** : les répétitions se font discrètes pendant que tu joues et remontent dans les silences. Idéal sur un lead.
+- **Time change** : **Tape** (par défaut) = quand tu changes le temps, la bande glisse et le pitch varie (« piou »), comme un vrai écho à bande. **Jump** = passage propre au nouveau temps, sans effet de pitch.
+- **Ping-pong start** : côté de la première répétition en Ping-Pong.
+- **Output**, **Bypass**, et **RND** avec **Amount** : tirage de réglages musicaux (feedback 15–75 %, au-delà seulement avec un Amount élevé ; mix 10–40 % ; en Sync seulement des divisions musicales). Output et Bypass ne bougent jamais.
+
+**Bon à savoir**
+
+- Aucun délai ajouté (latence 0). Le tempo est lu dans Ableton à chaque instant : si le tempo change, l'écho suit (en glissant en mode Tape).
+- Si Ableton ne transmet pas de tempo (rare), le plugin utilise 120 BPM ; le pied de page de la fenêtre indique « tempo … (hôte) » ou « (défaut) ».
+- Les répétitions continuent après l'arrêt de ton son : c'est normal, Ableton laisse la « queue » de l'écho se terminer.
+- La taille de la fenêtre (coin en bas à droite), l'état du tiroir et tous les réglages sont enregistrés avec le projet.
