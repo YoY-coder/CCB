@@ -46,10 +46,12 @@ jobs:
 
       - name: Verifier le binaire universel (Mac)
         if: runner.os == 'macOS'
+        shell: bash
         run: |
-          lipo -info "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3/Contents/MacOS/CCB Tape"
-          lipo -info "build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3/Contents/MacOS/CCB Distortion"
-          lipo -info "build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/AU/CCB Distortion.component/Contents/MacOS/CCB Distortion"
+          for N in Tape Distortion Comp Noise Delay; do
+            lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3/Contents/MacOS/CCB $N"
+            lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/AU/CCB $N.component/Contents/MacOS/CCB $N"
+          done
 
       - name: Verifier le binaire universel et signer (Mac, sans compte developpeur)
         if: runner.os == 'macOS'
@@ -69,9 +71,9 @@ jobs:
             curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
             unzip -oq pv.zip && PV=./pluginval.app/Contents/MacOS/pluginval
           fi
-          for p in "CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3" \
-                   "CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3"; do
-            "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 "build/plugins/$p"
+          for N in Tape Distortion Comp Noise Delay; do
+            "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 \
+              "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3"
           done
 
       - name: Validation Audio Unit (auval, Mac)
@@ -82,6 +84,9 @@ jobs:
           killall -9 AudioComponentRegistrar || true
           auval -v aufx CTap Ccbx
           auval -v aufx CDst Ccbx
+          auval -v aufx CCmp Ccbx
+          auval -v aufx CNoi Ccbx
+          auval -v aufx CDly Ccbx
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
@@ -96,6 +101,9 @@ jobs:
           mkdir -p captures && cd captures
           xvfb-run -a ../build/tests/CCBTapeSnapshot_artefacts/Release/CCBTapeSnapshot .
           xvfb-run -a ../build/tests/CCBDistortionSnapshot_artefacts/Release/CCBDistortionSnapshot .
+          xvfb-run -a ../build/tests/CCBCompSnapshot_artefacts/Release/CCBCompSnapshot .
+          xvfb-run -a ../build/tests/CCBNoiseSnapshot_artefacts/Release/CCBNoiseSnapshot .
+          xvfb-run -a ../build/tests/CCBDelaySnapshot_artefacts/Release/CCBDelaySnapshot .
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition

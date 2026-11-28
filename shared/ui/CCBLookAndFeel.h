@@ -22,6 +22,10 @@ namespace colours
     inline const juce::Colour amberDeep  { 0xffff7a1f };
     /** Vert phosphore (vieux moniteur) : accent de CCB Noise. */
     inline const juce::Colour phosphor   { 0xff5dff8f };
+    /** Corail / rose neon : accent de CCB Delay (et sa teinte chaude / froide). */
+    inline const juce::Colour coral      { 0xffff5f7e };
+    inline const juce::Colour coralWarm  { 0xffff8a4c };
+    inline const juce::Colour coralThin  { 0xffc9b8ff };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une

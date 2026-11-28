@@ -36,6 +36,52 @@ int main (int argc, char** argv)
         std::printf ("taille apres agrandissement : %d x %d\n", ed->getWidth(), ed->getHeight());
     }
 
+#if CCB_SNAP_DELAY
+    // CCB Delay : un signal qui joue, puis une capture par mode, et le tiroir ouvert.
+    {
+        auto& st = proc->getState();
+        auto set = [&st] (const char* id, float v) { auto* p = st.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+        auto feed = [&] (CCBDelayEditor& ed, int blocks)
+        {
+            static int t = 0;
+            for (int b = 0; b < blocks; ++b)
+            {
+                for (int i = 0; i < 512; ++i, ++t)
+                {
+                    const float env = std::exp (-(float) (t % 24000) / 5000.0f);
+                    const float v = 0.5f * env * std::sin (0.0571f * (float) t);
+                    buf.setSample (0, i, v);
+                    buf.setSample (1, i, v * 0.8f);
+                }
+                proc->processBlock (buf, midi);
+                ed.advanceDisplay (512.0f / 48000.0f);
+            }
+        };
+        std::unique_ptr<juce::AudioProcessorEditor> base (proc->createEditor());
+        auto& ed = *dynamic_cast<CCBDelayEditor*> (base.get());
+        ed.setSize (1000, 600);
+        feed (ed, 30);
+        save (ed, dir.getChildFile ("ccb_delay_stereo.png"), 2.0f);
+        set ("dly_mode", 1.0f); set ("dly_tone", -45.0f); set ("dly_feedback", 62.0f);
+        feed (ed, 30);
+        save (ed, dir.getChildFile ("ccb_delay_pingpong.png"), 2.0f);
+        set ("dly_mode", 2.0f); set ("dly_tone", 55.0f); set ("dly_offset", 22.0f); set ("dly_age", 80.0f); set ("dly_msFocus", 20.0f);
+        feed (ed, 30);
+        save (ed, dir.getChildFile ("ccb_delay_midside.png"), 2.0f);
+        set ("dly_mode", 0.0f); set ("dly_sync", 0.0f); set ("dly_time", 420.0f); set ("dly_tone", 0.0f); set ("dly_age", 25.0f);
+        ed.setDrawerOpenImmediately (true);
+        feed (ed, 10);
+        save (ed, dir.getChildFile ("ccb_delay_tiroir.png"), 2.0f);
+        ed.setDrawerOpenImmediately (false);
+        for (auto* id : { "dly_mode", "dly_sync", "dly_time", "dly_tone", "dly_age", "dly_feedback", "dly_offset", "dly_msFocus" })
+        {
+            auto* p = st.getParameter (id);
+            p->setValueNotifyingHost (p->getDefaultValue());
+        }
+        ed.setSize (1400, 840);
+    }
+#endif
+
     // Sauvegarde, nouvelle instance, rechargement : la taille doit revenir
     juce::MemoryBlock state;
     proc->getStateInformation (state);
