@@ -12,12 +12,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 option(CCB_BUILD_TESTS "Construire l'executable de tests DSP" ON)
-# VST3 partout, AU en plus sur macOS.
+# VST3 partout, plus Audio Unit (AU) sur macOS.
 if(APPLE)
-    set(CCB_FORMATS "VST3;AU" CACHE STRING "Formats a produire (VST3;AU;Standalone)")
+    set(CCB_DEFAULT_FORMATS "VST3;AU")
 else()
-    set(CCB_FORMATS "VST3" CACHE STRING "Formats a produire (VST3;Standalone)")
+    set(CCB_DEFAULT_FORMATS "VST3")
 endif()
+set(CCB_FORMATS "${CCB_DEFAULT_FORMATS}" CACHE STRING "Formats a produire (VST3;AU;Standalone)")
 
 # --- JUCE 8, fige a une version precise -------------------------------------
 # Pour reutiliser un JUCE deja telecharge :
@@ -39,6 +40,7 @@ add_subdirectory(plugins/CCBDistortion)
 add_subdirectory(plugins/CCBComp)
 add_subdirectory(plugins/CCBNoise)
 add_subdirectory(plugins/CCBCrush)
+add_subdirectory(plugins/CCBDelay)
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

@@ -25,6 +25,7 @@ int main (int argc, char** argv)
         renderComp (dir, dry, fs);
         renderNoise (dir);
         renderCrush (dir, dry, fs);
+        renderDelay (dir, dry, fs);
         return 0;
     }
 
@@ -37,6 +38,8 @@ int main (int argc, char** argv)
     failures += runNoiseTests();
     std::printf ("\n");
     runCrushTests();
+    std::printf ("\n");
+    runDelayTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

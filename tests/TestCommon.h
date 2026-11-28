@@ -78,13 +78,15 @@ void runDistortionTests();
 void renderDistortion (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 void runCrushTests();
 void renderCrush (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+void runDelayTests();
+void renderDelay (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 } // namespace ccbtest
 
-// CCB Comp (CompTests.cpp) : compteur d'echecs et rendus propres, hors espace ccbtest
+// CCB Comp (CompTests.cpp) : renvoient leur propre nombre d'echecs.
 int runCompTests();
 int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 
-// CCB Noise (NoiseTests.cpp)
+// CCB Noise (NoiseTests.cpp) : renvoient leur propre nombre d'echecs.
 int runNoiseTests();
 int renderNoise (const juce::File& dir);
 int benchNoise();
