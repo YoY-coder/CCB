@@ -12,6 +12,10 @@
 
 using Tape = ccb::TapeProcessor;
 
+// Tests et rendus de CCB Filter (FilterTests.cpp)
+int runFilterTests();
+int renderFilter (const juce::File& dir);
+
 namespace
 {
 int failures = 0;
@@ -369,11 +373,21 @@ int render (const juce::File& dir)
 }
 } // namespace
 
+// Partages avec FilterTests.cpp
+juce::AudioBuffer<float> ccbCleanSynth (double fs, double seconds) { return makeCleanSynth (fs, seconds); }
+bool ccbWriteWav (const juce::File& f, const juce::AudioBuffer<float>& b, double fs) { return writeWav (f, b, fs); }
+
 int main (int argc, char** argv)
 {
 
     if (argc >= 3 && juce::String (argv[1]) == "--render")
-        return render (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    {
+        const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]);
+        return render (dir) + renderFilter (dir);
+    }
+    const bool onlyFilter = argc >= 2 && juce::String (argv[1]) == "--filter";
+    if (onlyFilter)
+        return runFilterTests() == 0 ? 0 : 1;
 
     std::printf ("CCB Tests - TapeProcessor\n");
     testLatency();
@@ -384,6 +398,8 @@ int main (int argc, char** argv)
     testDriveAddsHarmonics();
     testRandomizer();
     testExtremes();
+
+    failures += runFilterTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

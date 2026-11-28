@@ -46,11 +46,23 @@ jobs:
 
       - name: Verifier le binaire universel (Mac)
         if: runner.os == 'macOS'
-        run: lipo -info "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3/Contents/MacOS/CCB Tape"
+        shell: bash
+        run: |
+          for P in "CCBTape:CCB Tape" "CCBFilter:CCB Filter"; do
+            T="${P%%:*}"; N="${P#*:}"
+            lipo -info "build/plugins/$T/${T}_artefacts/Release/VST3/$N.vst3/Contents/MacOS/$N"
+            lipo -info "build/plugins/$T/${T}_artefacts/Release/AU/$N.component/Contents/MacOS/$N"
+          done
 
       - name: Signature locale (Mac, sans compte developpeur)
         if: runner.os == 'macOS'
-        run: codesign --force --deep --sign - "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3"
+        shell: bash
+        run: |
+          for P in "CCBTape:CCB Tape" "CCBFilter:CCB Filter"; do
+            T="${P%%:*}"; N="${P#*:}"
+            codesign --force --deep --sign - "build/plugins/$T/${T}_artefacts/Release/VST3/$N.vst3"
+            codesign --force --deep --sign - "build/plugins/$T/${T}_artefacts/Release/AU/$N.component"
+          done
 
       - name: pluginval (validation d'hote, niveau 10)
         if: runner.os != 'Linux'
@@ -63,8 +75,11 @@ jobs:
             curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
             unzip -oq pv.zip && PV=./pluginval.app/Contents/MacOS/pluginval
           fi
-          "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 \
-            "build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3"
+          for P in "CCBTape:CCB Tape" "CCBFilter:CCB Filter"; do
+            T="${P%%:*}"; N="${P#*:}"
+            "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 \
+              "build/plugins/$T/${T}_artefacts/Release/VST3/$N.vst3"
+          done
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
@@ -77,18 +92,30 @@ jobs:
         run: |
           mkdir -p captures && cd captures
           xvfb-run -a ../build/tests/CCBTapeSnapshot_artefacts/Release/CCBTapeSnapshot .
+          xvfb-run -a ../build/tests/CCBFilterSnapshot_artefacts/Release/CCBFilterSnapshot .
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: CCB-Tape-rendus-et-captures
+          name: CCB-rendus-et-captures
           path: rendus/
 
-      - name: Mettre le VST3 a disposition
+      - name: Mettre CCB Tape a disposition
         if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: CCB-Tape-VST3-${{ matrix.name }}
-          path: build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/
+          name: CCB-Tape-${{ matrix.name }}
+          path: |
+            build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/
+            build/plugins/CCBTape/CCBTape_artefacts/Release/AU/
+
+      - name: Mettre CCB Filter a disposition
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCB-Filter-${{ matrix.name }}
+          path: |
+            build/plugins/CCBFilter/CCBFilter_artefacts/Release/VST3/
+            build/plugins/CCBFilter/CCBFilter_artefacts/Release/AU/
