@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "CCBLookAndFeel.h"
+#include <functional>
 
 namespace ccb
 {
@@ -73,6 +74,38 @@ private:
     std::unique_ptr<juce::ParameterAttachment> attachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBChoice)
+};
+
+/** Selecteur compact pour un parametre a choix avec beaucoup de valeurs
+    (type de bruit...). Fleches gauche / droite pour passer au suivant,
+    clic sur le nom pour la liste complete, molette pour defiler. */
+class CCBSelector : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    CCBSelector (juce::AudioProcessorValueTreeState& state, const juce::String& paramID,
+                 const juce::String& label, const juce::String& tooltip, juce::Colour accent = colours::cyan);
+
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+
+    int getIndex() const noexcept { return index; }
+    std::function<void (int)> onChange;
+
+private:
+    juce::Rectangle<float> boxArea() const;
+    void step (int delta);
+    void choose (int newIndex);
+
+    juce::String label;
+    juce::Colour accent;
+    juce::StringArray names;
+    int index = 0;
+    std::unique_ptr<juce::ParameterAttachment> attachment;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBSelector)
 };
 
 } // namespace ccb

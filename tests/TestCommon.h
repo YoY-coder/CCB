@@ -81,3 +81,8 @@ void renderDistortion (const juce::File& dir, const juce::AudioBuffer<float>& dr
 // CCB Comp (CompTests.cpp) : compteur d'echecs et rendus propres, hors espace ccbtest
 int runCompTests();
 int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+
+// CCB Noise (NoiseTests.cpp)
+int runNoiseTests();
+int renderNoise (const juce::File& dir);
+int benchNoise();

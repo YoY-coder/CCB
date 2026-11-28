@@ -20,6 +20,8 @@ namespace colours
     inline const juce::Colour ember      { 0xffff5a2c };   // accent de CCB Distortion (orange-rouge neon)
     inline const juce::Colour amber      { 0xffffb23f };   // accent de CCB Comp
     inline const juce::Colour amberDeep  { 0xffff7a1f };
+    /** Vert phosphore (vieux moniteur) : accent de CCB Noise. */
+    inline const juce::Colour phosphor   { 0xff5dff8f };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une
@@ -65,6 +67,8 @@ public:
     juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos,
                                            juce::Rectangle<int> parentArea) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
 
 private:
     static juce::Image& grain();
