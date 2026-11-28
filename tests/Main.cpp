@@ -11,6 +11,10 @@ int runNoiseTests();
 int renderNoise (const juce::File& dir);
 int benchNoise();
 
+// CCB Comp (tests/CompTests.cpp)
+int runCompTests();
+int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+
 int main (int argc, char** argv)
 {
     using namespace ccbtest;
@@ -28,6 +32,7 @@ int main (int argc, char** argv)
         renderTape (dir, dry, fs);
         renderDistortion (dir, dry, fs);
         renderNoise (dir);
+        renderComp (dir, dry, fs);
         return 0;
     }
 
@@ -35,6 +40,7 @@ int main (int argc, char** argv)
     std::printf ("\n");
     runDistortionTests();
     failures += runNoiseTests();
+    failures += runCompTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

@@ -53,6 +53,14 @@ juce::Font CCBLookAndFeel::monoFont (float height)
     return juce::Font (juce::FontOptions (monoTypeface()).withHeight (height));
 }
 
+juce::String CCBLookAndFeel::upper (const juce::String& s)
+{
+    auto out = s.toUpperCase();
+    const auto lower = juce::String::fromUTF8 ("àâäçéèêëîïôöùûüÿ");
+    const auto upperChars = juce::String::fromUTF8 ("ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ");
+    return out.replaceCharacters (lower, upperChars);
+}
+
 //==============================================================================
 juce::Image& CCBLookAndFeel::grain()
 {
@@ -117,7 +125,7 @@ void CCBLookAndFeel::drawPanel (juce::Graphics& g, juce::Rectangle<float> area, 
     g.fillRect (head.getX(), head.getCentreY() - 4.0f, 3.0f, 8.0f);
     g.setColour (text.withAlpha (0.9f));
     g.setFont (titleFont (14.0f));
-    g.drawText (title.toUpperCase(), head.withTrimmedLeft (10.0f), juce::Justification::centredLeft);
+    g.drawText (upper (title), head.withTrimmedLeft (10.0f), juce::Justification::centredLeft);
 
     // Filet sous le titre, qui s'efface
     juce::ColourGradient rule (panelEdge, area.getX(), area.getY(), panelEdge.withAlpha (0.0f), area.getRight(), area.getY(), false);

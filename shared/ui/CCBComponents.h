@@ -25,6 +25,8 @@ public:
     void resized() override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    /** Grise : le potard reste visible (sa valeur est conservee) mais s'eteint. */
+    void enablementChanged() override { setAlpha (isEnabled() ? 1.0f : 0.32f); repaint(); }
 
     juce::Slider slider;
 
@@ -46,6 +48,8 @@ class CCBToggle : public juce::TextButton
 public:
     CCBToggle (juce::AudioProcessorValueTreeState& state, const juce::String& paramID,
                const juce::String& buttonText, const juce::String& tooltip, juce::Colour accent = colours::cyan);
+
+    void enablementChanged() override { setAlpha (isEnabled() ? 1.0f : 0.32f); juce::TextButton::enablementChanged(); }
 
 private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;

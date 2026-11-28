@@ -11,7 +11,10 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/TapeProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/NoiseProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/noise/NoiseGenerators.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DistortionProcessor.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DistortionProcessor.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CompProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CompModels.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util
@@ -32,7 +35,9 @@ target_sources(ccb_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBComponents.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBTapeReels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseScope.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBVuMeter.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
     juce::juce_gui_basics

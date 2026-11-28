@@ -295,7 +295,7 @@ int render (const juce::File& dir, const juce::AudioBuffer<float>& dry, double f
         writeWav (dir.getChildFile (p.file), aligned, fs);
         std::printf ("  %s (latence %d)\n", p.file, lat);
     }
-    return 0;
+    return renderComp (dir, dry, fs);
 }
 } // namespace
 
