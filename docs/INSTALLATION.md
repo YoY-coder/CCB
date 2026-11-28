@@ -1,33 +1,50 @@
 # Installer les plugins CCB et les utiliser dans Ableton Live
 
-Plugins actuellement disponibles : **CCB Tape**, **CCB Distortion**, **CCB Comp**, **CCB Noise** et **CCB Delay**.
-
 Il y a deux chemins :
 
-- **Chemin A, le plus simple** : télécharger le plugin déjà compilé par GitHub. Rien à installer à part le plugin.
+- **Chemin A, le plus simple** : télécharger les plugins déjà compilés par GitHub. Rien à installer à part les plugins.
 - **Chemin B** : compiler toi-même sur ton ordinateur (Visual Studio 2022 sur Windows, Xcode sur Mac). Utile pour modifier le code.
 
-Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
+Dans les deux cas, on finit par « Installer » puis « Ableton ».
+
+Formats :
+- **Windows** : VST3.
+- **Mac** : VST3 **et** AU (Audio Unit). Ableton Live sait lire les deux ; un seul suffit. Logic Pro et GarageBand n'utilisent que l'AU.
 
 ---
 
-## Chemin A : télécharger le plugin compilé
+## Chemin A : télécharger les plugins compilés
 
-1. Va sur https://github.com/YoY-coder/CCB/actions (connecte-toi à GitHub).
-2. Clique sur la ligne la plus haute qui a une **coche verte** (la dernière compilation réussie).
-3. Descends tout en bas de la page, rubrique **Artifacts**.
-4. Clique sur :
-   - `CCB-plugins-Windows` si tu es sur Windows ;
-   - `CCB-plugins-macOS` si tu es sur Mac (fonctionne sur Mac Intel et Apple Silicon).
-5. Un fichier `.zip` se télécharge. Double-clique dessus pour le décompresser : tu obtiens un dossier `.vst3` par plugin
-   (`CCB Tape.vst3`, `CCB Distortion.vst3`, `CCB Comp.vst3`, `CCB Noise.vst3`, `CCB Delay.vst3`) ;
-   sur Mac, en plus, les versions Audio Unit (`CCB Tape.component`, …, `CCB Delay.component`).
+**Tous les plugins sont dans un seul zip, toujours au même endroit.** Ces deux liens ne changent jamais
+et donnent toujours la dernière version qui compile et passe les tests :
 
-Passe ensuite à « Installer le plugin ».
+- Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
+- Mac (Intel et Apple Silicon) : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
+
+(Page de la release : https://github.com/YoY-coder/CCB/releases/tag/derniere-version)
+
+Double-clique sur le zip pour le décompresser. Tu obtiens toujours le même dossier **`CCB`** :
+
+```
+CCB/
+  LISEZMOI.txt
+  VST3/   CCB Tape.vst3, CCB Distortion.vst3, CCB Filter.vst3, CCB Comp.vst3,
+          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3
+  AU/     les mêmes en .component (Mac seulement)
+```
+
+Un plugin = un fichier, jamais de doublon. Pour mettre à jour, il suffit de recopier par-dessus.
+
+*Version en cours de test (avant qu'elle arrive sur `main`)* : https://github.com/YoY-coder/CCB/actions > la ligne la plus
+haute avec une **coche verte** > tout en bas, rubrique **Artifacts** > `CCB-Windows` ou `CCB-macOS`. Même dossier `CCB` à l'intérieur.
+
+Passe ensuite à « Installer les plugins ».
 
 ---
 
 ## Chemin B : compiler soi-même
+
+La compilation produit **tous** les plugins d'un coup.
 
 ### Windows (Visual Studio 2022)
 
@@ -66,12 +83,12 @@ cmake --build build --config Release
 
 La compilation prend 5 à 15 minutes la première fois.
 
-3. Les plugins sont ici (un dossier par plugin, même schéma pour chacun) :
+3. Les plugins sont ici (un dossier par plugin, même modèle pour les sept) :
    - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
    - `Documents\CCB\build\plugins\CCBDistortion\CCBDistortion_artefacts\Release\VST3\CCB Distortion.vst3`
    - `Documents\CCB\build\plugins\CCBComp\CCBComp_artefacts\Release\VST3\CCB Comp.vst3`
    - `Documents\CCB\build\plugins\CCBNoise\CCBNoise_artefacts\Release\VST3\CCB Noise.vst3`
-   - `Documents\CCB\build\plugins\CCBDelay\CCBDelay_artefacts\Release\VST3\CCB Delay.vst3`
+   - `Documents\CCB\build\plugins\CCBCrush\CCBCrush_artefacts\Release\VST3\CCB Crush.vst3`
 
 4. Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 
@@ -132,12 +149,14 @@ cmake -S . -B build -G Xcode
 cmake --build build --config Release
 ```
 
-Les plugins sont ici (binaire universel Intel + Apple Silicon), en VST3 et en Audio Unit (AU), avec le même schéma pour chaque plugin
-(`Tape`, `Distortion`, `Comp`, `Noise`, `Delay`) :
-- `~/Documents/CCB/build/plugins/CCBDelay/CCBDelay_artefacts/Release/VST3/CCB Delay.vst3`
-- `~/Documents/CCB/build/plugins/CCBDelay/CCBDelay_artefacts/Release/AU/CCB Delay.component`
+Les plugins sont ici (binaire universel Intel + Apple Silicon), en VST3 et en Audio Unit (AU) :
 - `~/Documents/CCB/build/plugins/CCBTape/CCBTape_artefacts/Release/VST3/CCB Tape.vst3`
-- … et ainsi de suite pour `CCBDistortion`, `CCBComp`, `CCBNoise`.
+- `~/Documents/CCB/build/plugins/CCBTape/CCBTape_artefacts/Release/AU/CCB Tape.component`
+- `~/Documents/CCB/build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3`
+- `~/Documents/CCB/build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/AU/CCB Distortion.component`
+- et de même pour `CCBComp`, `CCBNoise` et `CCBCrush`, par exemple
+  `~/Documents/CCB/build/plugins/CCBCrush/CCBCrush_artefacts/Release/VST3/CCB Crush.vst3` et
+  `~/Documents/CCB/build/plugins/CCBCrush/CCBCrush_artefacts/Release/AU/CCB Crush.component`
 
 Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 
@@ -145,7 +164,7 @@ Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBDelay_VST3** (ou **CCBDelay_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
+*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBCrush_VST3** (ou **CCBCrush_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
 
 **Mettre à jour plus tard** :
 
@@ -159,7 +178,7 @@ cmake --build build --config Release
 
 ---
 
-## Installer le plugin
+## Installer les plugins
 
 Ferme Ableton Live avant de copier.
 
@@ -167,14 +186,14 @@ Ferme Ableton Live avant de copier.
 
 1. Ouvre l'Explorateur et va dans `C:\Program Files\Common Files\VST3`
    (colle ce chemin dans la barre d'adresse de l'Explorateur).
-2. Copie-y les dossiers `.vst3` entiers (**`CCB Tape.vst3`**, **`CCB Distortion.vst3`**, **`CCB Comp.vst3`**, **`CCB Noise.vst3`**, **`CCB Delay.vst3`**). Windows demande une autorisation d'administrateur : accepte.
+2. Copie-y **tout le contenu** du dossier `CCB\VST3` du zip (les sept dossiers `CCB … .vst3`). Si Windows demande de remplacer, réponds **Remplacer** (c'est la mise à jour). Windows demande une autorisation d'administrateur : accepte.
 
 ### macOS
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).
-2. Copie-y les dossiers **`CCB … .vst3`** (Tape, Distortion, Comp, Noise, Delay).
-3. Pour les versions Audio Unit : **Aller > Aller au dossier…** `~/Library/Audio/Plug-Ins/Components` et copie-y les fichiers **`.component`**.
+2. Copie-y **tout le contenu** du dossier `CCB/VST3` du zip (les sept `CCB … .vst3`). Si le Finder demande, choisis **Remplacer**.
+3. Pour les versions Audio Unit : **Aller > Aller au dossier…** `~/Library/Audio/Plug-Ins/Components` et copie-y le contenu du dossier `CCB/AU`.
    (VST3 ou AU, c'est le même son : l'un des deux suffit.)
 4. **Seulement si tu les as téléchargés depuis GitHub (chemin A)** : macOS bloque les fichiers téléchargés qui ne viennent pas d'un développeur payant. Ouvre le Terminal et colle :
 
@@ -182,9 +201,7 @@ Ferme Ableton Live avant de copier.
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/CCB*.vst3 ~/Library/Audio/Plug-Ins/Components/CCB*.component
 ```
 
-(Si tu n'as installé qu'un des deux formats, le Terminal affiche « No such file » pour l'autre : ce n'est pas grave.)
-
-Sans cette commande, Ableton dira que le plugin « n'a pas pu être chargé ».
+Sans ces commandes, Ableton dira que le plugin « n'a pas pu être chargé ».
 
 ---
 
@@ -198,13 +215,13 @@ Sans cette commande, Ableton dira que le plugin « n'a pas pu être chargé ».
 4. Active **« Utiliser les dossiers système des plug-ins VST3 »** (Use VST3 Plug-in System Folders).
    Sur Mac, pour les versions AU, active aussi **« Utiliser les Audio Units »** (Use Audio Units).
 5. Clique sur **Rescanner** (Rescan) et attends la fin du scan.
-6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. **CCB Tape**, **CCB Distortion**, **CCB Comp**, **CCB Noise** et **CCB Delay** sont dedans
+6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. les sept plugins (**Tape**, **Distortion**, **Filter**, **Comp**, **Noise**, **Delay**, **Crush**) sont dedans
    (sur Mac, ils apparaissent sous VST3 et sous Audio Units).
 7. Glisse le plugin sur une piste de synthé (ou double-clique dessus avec la piste sélectionnée).
 8. Clique sur la petite clé à molette dans la barre de l'appareil pour ouvrir la fenêtre du plugin.
 
 Si un plugin n'apparaît pas :
-- vérifie que le dossier copié s'appelle bien `CCB Delay.vst3` (ou `CCB Tape.vst3`…) et qu'il est directement dans le dossier `VST3` (pas dans un sous-dossier issu du zip) ;
+- vérifie que le dossier copié s'appelle bien `CCB Crush.vst3` (ou `CCB Tape.vst3`…) et qu'il est directement dans le dossier `VST3` (pas dans un sous-dossier `CCB` ou `VST3` issu du zip) ;
 - sur Mac, relance la commande `xattr` ci-dessus, puis **Rescanner** ;
 - en dernier recours, maintiens **Alt** (Windows) ou **Option** (Mac) en cliquant sur **Rescanner** : Ableton refait un scan complet.
 
@@ -267,6 +284,8 @@ Bon à savoir :
 
 ---
 
+---
+
 ## Premier essai avec CCB Noise : quoi écouter
 
 CCB Noise ajoute une couche de bruit « vivant » (vinyle, bande, secteur, radio…) qui respire avec ton synthé.
@@ -307,6 +326,72 @@ Allume le slot B (bouton **ON**), choisis **Hum** à -40 dB et éteins son **ENV
 - **RND** avec **Amount** à 30 % : petites variations autour du réglage. Au-delà de 70 %, les niveaux peuvent devenir plus extrêmes. Output, Dry, Bypass, Noise Only et Stop w/ Transport ne bougent jamais.
 - Survole un potard pour voir sa valeur, double-clique pour revenir à la valeur par défaut. Le coin en bas à droite agrandit la fenêtre ; la taille et tous les réglages sont enregistrés avec le projet.
 - Aucun délai ajouté, et très peu de calcul (moins de 1 % d'un cœur de processeur).
+
+---
+
+## Premier essai avec CCB Crush : quoi écouter
+
+CCB Crush est un bitcrusher qui se règle presque entièrement à la souris, dans le grand écran du milieu.
+
+**Le pad**
+
+1. Mets un synthé bien propre (nappe, basse ou arpège) et ajoute **CCB Crush**. Lance une boucle.
+2. Dans l'écran, la ligne pâle est ton son d'origine, la ligne néon blanche le son crushé.
+3. Attrape le **point lumineux** :
+   - vers la **gauche** = moins d'échantillons par seconde (**Rate**, de 200 Hz à la fréquence d'Ableton) : le son devient métallique, « vieux numérique » ;
+   - vers le **bas** = moins de bits (**Bits**, de 24 à 1) : le son devient granuleux, puis cassé.
+   La ligne néon devient un escalier, et l'écran lui-même se dégrade (gros pixels, paliers de couleur, lignes de balayage).
+4. **Shift + glisser** : réglage fin. **Double-clic** dans l'écran : retour au réglage par défaut (12 bits, 22 kHz).
+5. Les valeurs sont écrites en grand sous l'écran (« 12.0 BIT · 22.0 kHz »). **Clique sur une valeur** pour la taper au clavier
+   (ex. `8`, ou `8k` / `8000` pour le rate), puis Entrée.
+
+**Trois réglages types**
+
+- **Patine vintage** : mode **SAMPLER**, ~12 bits, ~26 kHz, Alias 20 %, Drive +4 dB. Le son reste propre mais prend la couleur d'un vieux sampler.
+- **Téléphone / vieux numérique** : mode **µ-LAW**, ~8 bits, ~8 kHz.
+- **Destruction** : ~2 à 3 bits, ~1 kHz, Alias 100 %, Drive +12 dB, et un peu de **Gate** (dans le tiroir) pour couper le grésillement dans les silences.
+
+**Les cinq potards**
+
+- **Drive** : pousse l'entrée (0 à +24 dB) avec une saturation douce, pour attaquer le crush plus fort.
+- **Alias** : 0 % = crush « lisse », filtré comme un vieux convertisseur ; 100 % = escaliers et repliement métallique bruts.
+- **Jitter** : l'horloge devient instable, le numérique devient sale et organique. Le point tremble et l'écran « glitche ».
+- **Wander** : le point dérive lentement tout seul autour de ton réglage (on voit un point fantôme relié par un fil). Le crush respire.
+- **Mix** : dosage entre le son d'origine et le son crushé.
+
+**Le tiroir « ⋯ »** (en haut à droite) : **Spread** (crush stéréo large), **Dither** (grain plus « bruit » que « distorsion »),
+**Gate**, **Output**, **Bypass**, et **RND** avec son **Amount** (RND est aussi en petit dans le coin de l'écran).
+
+**Bon à savoir**
+
+- Le volume est compensé automatiquement : baisser les bits ou monter le Drive change le caractère, pas le niveau.
+- **RND** : à Amount moyen, Bits restent entre 6 et 14 et Rate entre 4 et 22 kHz ; à Amount élevé, jusqu'à 2 bits et 500 Hz. Output, Bypass et Gate ne bougent jamais.
+- Les trois modes (icônes au-dessus de l'écran) changent sans clic, en fondu. Bouger le point ou automatiser Bits / Rate ne fait pas de clic non plus.
+- Le réglage en Hz et en bits donne le même son que le projet soit à 44,1, 48, 96 ou 192 kHz.
+- Aucun délai ajouté, très peu de calcul. La taille de la fenêtre, l'ouverture du tiroir et tous les réglages sont enregistrés avec le projet.
+- Dans l'automation d'Ableton, Rate va de 200 Hz à 192 kHz : tout ce qui dépasse la fréquence du projet revient à « pas de réduction de rate ».
+
+---
+
+## Premier essai avec CCB Filter : quoi écouter
+
+Par défaut, le filtre est presque neutre (coupe-bas à 20 Hz, coupe-haut à 20 kHz, mode Ladder).
+
+1. Mets un synthé riche (dents de scie) ou une boucle de batterie, ajoute CCB Filter.
+2. Dans le grand écran, attrape le nœud **LP** (rose) et glisse-le vers la gauche jusqu'à ~1 kHz : le son s'assombrit.
+3. Glisse-le **vers le haut** : la résonance monte, un pic chante sur la coupure. Fais des allers-retours gauche-droite : c'est le balayage classique.
+4. **Molette** sur le nœud : la pente change en continu (6 à 72 dB/oct). 6-12 = doux et musical, 48-72 = mur net.
+5. **Drive** à 50 % : le filtre sature, la résonance devient plus ronde et plus vivante. Change de **Mode** : Diode = acide, nasillard ; Clean = découpe propre sans couleur.
+6. **Res Comp** : à 100 %, le grave reste quand la résonance monte. Baisse-le pour le côté « ladder brut » où tout s'efface sous le pic.
+7. **Spread** et **Drift** : élargissent et font vivre l'image stéréo (les courbes gauche et droite apparaissent en trait fin).
+8. **RND** avec **Amount** à 30 % : petites variations. À 100 % : tirage complet (le HP peut alors monter très haut et le LP descendre très bas).
+
+Raccourcis sur les nœuds : double-clic = valeurs par défaut, clic droit = allumer / éteindre le filtre, Maj + glisser = réglage fin. Sur chaque potard : survol = valeur affichée, double-clic = valeur par défaut. Le bouton **FFT** cache ou montre l'analyseur.
+
+Bon à savoir :
+- **Oversampling** 1x = aucun délai. 2x (par défaut) et 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le plutôt à l'arrêt : un petit clic est possible au moment du changement.
+- Résonance à 100 % avec Drive au maximum : ça peut devenir fort. Un limiteur de sécurité évite les explosions, mais baisse **Output** si besoin.
+- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
 
 ---
 

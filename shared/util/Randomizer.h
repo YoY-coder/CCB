@@ -27,6 +27,9 @@ namespace ccb
 class Randomizer
 {
 public:
+    /** Au-dessus de cet Amount, les plages elargies commencent a s'ouvrir. */
+    static constexpr float wideFrom = 0.7f;
+
     struct Range
     {
         juce::String paramID;
@@ -50,39 +53,37 @@ public:
         }
     };
 
-    /** Au-dessus de cet Amount, les plages elargies commencent a s'ouvrir. */
-    static constexpr float wideFrom = 0.7f;
-
-    void add (const juce::String& paramID, float min, float max)
-    {
-        add (paramID, min, max, min, max);
-    }
-
     /** fullRangeAtMaxAmount : a Amount = 100 %, la plage s'ouvre a toute la course
-        du parametre (ex. drive a fond permis seulement a 100 %). */
-    void add (const juce::String& paramID, float min, float max, bool fullRangeAtMaxAmount)
+        du parametre (ex. drive a fond permis seulement a 100 %). Desactive par defaut. */
+    void add (const juce::String& paramID, float min, float max, bool fullRangeAtMaxAmount = false)
     {
-        add (paramID, min, max, min, max);
-        ranges.back().fullRangeAtMaxAmount = fullRangeAtMaxAmount;
+        auto r = make (paramID, min, max, min, max);
+        r.fullRangeAtMaxAmount = fullRangeAtMaxAmount;
+        ranges.push_back (r);
     }
 
     /** minAmount (0..1) : le parametre n'est tire au sort que si Amount >= minAmount
         (ex. un mode extreme reserve aux grands tirages). */
     void add (const juce::String& paramID, float min, float max, float minAmount)
     {
-        add (paramID, min, max, min, max);
-        ranges.back().minAmount = minAmount;
+        auto r = make (paramID, min, max, min, max);
+        r.minAmount = minAmount;
+        ranges.push_back (r);
     }
 
     /** Variante avec une plage plus large, utilisee seulement quand Amount est eleve
         (ex. niveaux de bruit discrets par defaut, extremes possibles a 100 %). */
     void add (const juce::String& paramID, float min, float max, float wideMin, float wideMax)
     {
-        Range r;
-        r.paramID = paramID;
-        r.min = juce::jmin (min, max);         r.max = juce::jmax (min, max);
-        r.wideMin = juce::jmin (wideMin, wideMax); r.wideMax = juce::jmax (wideMin, wideMax);
-        ranges.push_back (r);
+        ranges.push_back (make (paramID, min, max, wideMin, wideMax));
+    }
+
+    /** Parametre en echelle log (frequence, valeurs > 0), avec plage elargie
+        pour les grands Amount (utilise par CCB Filter). */
+    void addLog (const juce::String& paramID, float min, float max, float wideMin, float wideMax)
+    {
+        add (paramID, min, max, wideMin, wideMax);
+        setLogarithmic (paramID);
     }
 
     /** Tire ce parametre sur une echelle logarithmique (frequences : autant de
@@ -140,6 +141,15 @@ public:
     }
 
 private:
+    static Range make (const juce::String& id, float min, float max, float wideMin, float wideMax)
+    {
+        Range r;
+        r.paramID = id;
+        r.min = juce::jmin (min, max);       r.max = juce::jmax (min, max);
+        r.wideMin = juce::jmin (wideMin, wideMax); r.wideMax = juce::jmax (wideMin, wideMax);
+        return r;
+    }
+
     std::vector<Range> ranges;
 };
 

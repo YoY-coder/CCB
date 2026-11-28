@@ -5,6 +5,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Liste unique des plugins de la suite. Pour ajouter une brique :
+# l'ajouter ici (dossier:nom affiche:code AU) et dans CMakeLists.txt.
+env:
+  CCB_PLUGINS: |
+    CCBTape:CCB Tape:CTap
+    CCBDistortion:CCB Distortion:CDst
+    CCBFilter:CCB Filter:CFlt
+    CCBComp:CCB Comp:CCmp
+    CCBNoise:CCB Noise:CNoi
+    CCBDelay:CCB Delay:CDly
+    CCBCrush:CCB Crush:CCru
+
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -44,21 +56,19 @@ jobs:
       - name: Tests DSP
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Verifier le binaire universel (Mac)
+      - name: Verifier le binaire universel et signer (Mac, sans compte developpeur)
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          for N in Tape Distortion Comp Noise Delay Crush Filter; do
-            lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3/Contents/MacOS/CCB $N"
-            lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/AU/CCB $N.component/Contents/MacOS/CCB $N"
-          done
-
-      - name: Verifier le binaire universel et signer (Mac, sans compte developpeur)
-        if: runner.os == 'macOS'
-        run: |
-          for b in build/plugins/*/*_artefacts/Release/VST3/*.vst3 build/plugins/*/*_artefacts/Release/AU/*.component; do
-            codesign --force --deep --sign - "$b"
-          done
+          set -e
+          while IFS=: read -r T N C; do
+            [ -z "$T" ] && continue
+            for B in "VST3/$N.vst3" "AU/$N.component"; do
+              P="build/plugins/$T/${T}_artefacts/Release/$B"
+              lipo -info "$P/Contents/MacOS/$N"
+              codesign --force --deep --sign - "$P"
+            done
+          done <<< "$CCB_PLUGINS"
 
       - name: pluginval (validation d'hote, niveau 10)
         if: runner.os != 'Linux'
@@ -77,35 +87,29 @@ jobs:
 
       - name: Validation Audio Unit (auval, Mac)
         if: runner.os == 'macOS'
+        shell: bash
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R build/plugins/*/*_artefacts/Release/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aufx CTap Ccbx
-          auval -v aufx CDst Ccbx
-          auval -v aufx CCmp Ccbx
-          auval -v aufx CNoi Ccbx
-          auval -v aufx CDly Ccbx
-          auval -v aufx CCru Ccbx
-          auval -v aufx CFlt Ccbx
+          for C in $(echo "$CCB_PLUGINS" | cut -d: -f3); do
+            auval -v aufx "$C" Ccbx
+          done
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
         run: |
           mkdir -p rendus && cd rendus
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
+          ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
 
       - name: Interface (ouverture, reouverture, taille, captures)
         if: runner.os == 'Linux'
         run: |
           mkdir -p captures && cd captures
-          xvfb-run -a ../build/tests/CCBTapeSnapshot_artefacts/Release/CCBTapeSnapshot .
-          xvfb-run -a ../build/tests/CCBDistortionSnapshot_artefacts/Release/CCBDistortionSnapshot .
-          xvfb-run -a ../build/tests/CCBCompSnapshot_artefacts/Release/CCBCompSnapshot .
-          xvfb-run -a ../build/tests/CCBNoiseSnapshot_artefacts/Release/CCBNoiseSnapshot .
-          xvfb-run -a ../build/tests/CCBDelaySnapshot_artefacts/Release/CCBDelaySnapshot .
-          xvfb-run -a ../build/tests/CCBCrushSnapshot_artefacts/Release/CCBCrushSnapshot .
-          xvfb-run -a ../build/tests/CCBFilterSnapshot_artefacts/Release/CCBFilterSnapshot .
+          for S in ../build/tests/CCB*Snapshot_artefacts/Release/CCB*Snapshot; do
+            xvfb-run -a "$S" .
+          done
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition
@@ -115,17 +119,83 @@ jobs:
           name: CCB-rendus-et-captures
           path: rendus/
 
-      - name: Rassembler les plugins
+      # --- Un seul paquet par systeme, toujours la meme structure -------------
+      #   CCB/LISEZMOI.txt
+      #   CCB/VST3/CCB Tape.vst3, CCB Distortion.vst3, ... (tous les plugins)
+      #   CCB/AU/CCB Tape.component, ...                     (Mac seulement)
+      - name: Rassembler tous les plugins dans CCB/
         if: runner.os != 'Linux'
         shell: bash
         run: |
-          mkdir -p livraison
-          cp -R build/plugins/*/*_artefacts/Release/VST3/*.vst3 livraison/
-          if [ "$RUNNER_OS" = "macOS" ]; then cp -R build/plugins/*/*_artefacts/Release/AU/*.component livraison/; fi
+          set -e
+          rm -rf livraison && mkdir -p livraison/CCB/VST3
+          cp -R build/plugins/*/*_artefacts/Release/VST3/*.vst3 livraison/CCB/VST3/
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            mkdir -p livraison/CCB/AU
+            cp -R build/plugins/*/*_artefacts/Release/AU/*.component livraison/CCB/AU/
+          fi
+          cp docs/LISEZMOI-paquet.txt livraison/CCB/LISEZMOI.txt
+          echo "Version : $(git describe --always --dirty) du $(date -u +%Y-%m-%d)" >> livraison/CCB/LISEZMOI.txt
+          # Verifie qu'il ne manque aucun plugin
+          ATTENDU=$(echo "$CCB_PLUGINS" | grep -c ':')
+          TROUVE=$(ls -d livraison/CCB/VST3/*.vst3 | wc -l)
+          echo "Plugins VST3 dans le paquet : $TROUVE / $ATTENDU"
+          ls livraison/CCB/VST3 livraison/CCB/AU 2>/dev/null || true
+          [ "$TROUVE" -eq "$ATTENDU" ]
+          cd livraison
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            ditto -c -k --sequesterRsrc --keepParent CCB "CCB-${{ matrix.name }}.zip"
+          else
+            7z a -tzip -bso0 "CCB-${{ matrix.name }}.zip" CCB
+          fi
 
-      - name: Mettre les plugins a disposition
+      - name: Mettre le paquet a disposition (Actions > Artifacts)
         if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: CCB-plugins-${{ matrix.name }}
-          path: livraison/
+          name: CCB-${{ matrix.name }}
+          path: livraison/CCB/
+
+      - name: Garder le zip pour la page de telechargement
+        if: runner.os != 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.name }}
+          path: livraison/CCB-${{ matrix.name }}.zip
+          retention-days: 3
+
+  # --- Page de telechargement fixe ---------------------------------------------
+  # A chaque envoi sur main qui compile et passe les tests, les deux zips
+  # remplacent ceux de la release "derniere-version". Les liens ne changent jamais :
+  #   https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
+  #   https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
+  publier:
+    name: Publier la derniere version
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zip-*
+          merge-multiple: true
+          path: zips
+
+      - name: Remplacer la release derniere-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l zips
+          gh release delete derniere-version --cleanup-tag --yes || true
+          gh release create derniere-version zips/CCB-Windows.zip zips/CCB-macOS.zip \
+            --target "$GITHUB_SHA" --latest \
+            --title "CCB - tous les plugins (derniere version)" \
+            --notes "Tous les plugins CCB dans un seul zip par systeme. Compile depuis ${GITHUB_SHA::7}.
+
+          - Windows : CCB-Windows.zip (VST3)
+          - Mac : CCB-macOS.zip (VST3 + AU, Intel et Apple Silicon)
+
+          Installation : docs/INSTALLATION.md"
