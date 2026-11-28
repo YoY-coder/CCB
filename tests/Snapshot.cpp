@@ -1,6 +1,8 @@
-// Ouvre CCB Tape sans DAW, en fait des captures PNG et verifie que
+// Ouvre un plugin CCB sans DAW, en fait des captures PNG et verifie que
 // l'interface s'ouvre, se rouvre et retrouve sa taille apres rechargement.
-//   CCBTapeSnapshot <dossier>
+//   CCB<Nom>Snapshot <dossier>
+// Le plugin est choisi a la compilation (tests/CMakeLists.txt) :
+//   CCB_SNAP_PROCESSOR = classe du processeur, CCB_SNAP_PREFIX = debut des noms de fichiers.
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cstdio>
@@ -20,7 +22,7 @@ int main (int argc, char** argv)
     dir.createDirectory();
     int failures = 0;
 
-    auto proc = std::make_unique<CCBTapeProcessor>();
+    auto proc = std::make_unique<CCB_SNAP_PROCESSOR>();
     proc->prepareToPlay (48000.0, 512);
     juce::AudioBuffer<float> buf (2, 512);
     juce::MidiBuffer midi;
@@ -28,16 +30,16 @@ int main (int argc, char** argv)
 
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc->createEditor());
-        save (*ed, dir.getChildFile ("ccb_tape_1000x600.png"), 2.0f);
+        save (*ed, dir.getChildFile (CCB_SNAP_PREFIX "_1000x600.png"), 2.0f);
         ed->setSize (1400, 840);
-        save (*ed, dir.getChildFile ("ccb_tape_1400x840.png"), 1.0f);
+        save (*ed, dir.getChildFile (CCB_SNAP_PREFIX "_1400x840.png"), 1.0f);
         std::printf ("taille apres agrandissement : %d x %d\n", ed->getWidth(), ed->getHeight());
     }
 
     // Sauvegarde, nouvelle instance, rechargement : la taille doit revenir
     juce::MemoryBlock state;
     proc->getStateInformation (state);
-    auto proc2 = std::make_unique<CCBTapeProcessor>();
+    auto proc2 = std::make_unique<CCB_SNAP_PROCESSOR>();
     proc2->setStateInformation (state.getData(), (int) state.getSize());
     {
         std::unique_ptr<juce::AudioProcessorEditor> ed (proc2->createEditor());

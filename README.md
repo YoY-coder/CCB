@@ -5,7 +5,8 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | Plugin | Etat |
 |---|---|
 | CCB Tape | termine, version 0.1.0 |
-| Distorsion, Filtre, Compression, Reverb, Noise, Delay, Bitcrush | a venir |
+| CCB Distortion | termine, version 0.1.0 (5 modes, courbe en direct, RND) |
+| Filtre, Compression, Reverb, Noise, Delay, Bitcrush | a venir |
 | CCB Rack | a venir (assemble toutes les briques) |
 
 **Installer et utiliser dans Ableton : [docs/INSTALLATION.md](docs/INSTALLATION.md)**
@@ -14,14 +15,16 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 
 ```
 CMakeLists.txt        racine, un target par plugin
-shared/dsp/           traitements reutilisables, sans interface (TapeProcessor...)
-shared/ui/            direction artistique commune (CCBLookAndFeel...)
-shared/util/          outils communs (Randomizer...)
+shared/dsp/           traitements reutilisables, sans interface
+                      (DspCommon, TapeProcessor, DistortionProcessor)
+shared/ui/            direction artistique commune (CCBLookAndFeel, CCBComponents...)
+shared/util/          outils communs (Randomizer)
 plugins/CCBTape/      PluginProcessor + PluginEditor seulement
-tests/                tests DSP
+plugins/CCBDistortion/ PluginProcessor + PluginEditor + ecran de courbe de transfert
+tests/                tests DSP (un fichier par brique), captures d'interface
 ```
 
-JUCE 8 (8.0.15) est telecharge automatiquement par CMake. Format : VST3 (Windows et macOS, binaire universel sur Mac).
+JUCE 8 (8.0.15) est telecharge automatiquement par CMake. Formats : VST3 (Windows et macOS) et AU (macOS), binaire universel sur Mac.
 
 ## Contrat d'une brique CCB (pour le futur CCB Rack)
 
@@ -41,7 +44,7 @@ Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionna
 ## Verifications automatiques
 
 A chaque envoi sur GitHub (Actions > Compilation) : compilation Windows, macOS (universel) et Linux,
-tests DSP (`tests/TapeTests.cpp`), pluginval niveau 10 sur Windows et macOS, captures de l'interface
+tests DSP (`tests/TapeTests.cpp`, `tests/DistortionTests.cpp`), auval (AU) sur macOS, pluginval niveau 10 sur Windows et macOS, captures de l'interface
 et rendus WAV d'ecoute telechargeables.
 
 ## Licences des elements tiers

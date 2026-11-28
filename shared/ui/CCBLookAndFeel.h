@@ -17,6 +17,7 @@ namespace colours
     inline const juce::Colour dim        { 0xff6c7486 };
     inline const juce::Colour cyan       { 0xff3ff3e8 };
     inline const juce::Colour magenta    { 0xffff3fa4 };
+    inline const juce::Colour ember      { 0xffff5a2c };   // accent de CCB Distortion (orange-rouge neon)
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une

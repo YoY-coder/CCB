@@ -30,11 +30,14 @@ public:
     {
         juce::String paramID;
         float min = 0.0f, max = 1.0f;
+        bool fullRangeAtMaxAmount = false;
     };
 
-    void add (const juce::String& paramID, float min, float max)
+    /** fullRangeAtMaxAmount : a Amount = 100 %, la plage s'ouvre a toute la course
+        du parametre (ex. drive a fond permis seulement a 100 %). Desactive par defaut. */
+    void add (const juce::String& paramID, float min, float max, bool fullRangeAtMaxAmount = false)
     {
-        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max) });
+        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max), fullRangeAtMaxAmount });
     }
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
@@ -66,7 +69,8 @@ public:
             const auto& range = p->getNormalisableRange();
             const float current = p->convertFrom0to1 (p->getValue());
             const bool discrete = p->isDiscrete() || p->isBoolean();
-            float v = pick (current, r.min, r.max, amount, discrete, rng);
+            const bool open = r.fullRangeAtMaxAmount && amount >= 0.999f;
+            float v = pick (current, open ? range.start : r.min, open ? range.end : r.max, amount, discrete, rng);
             v = juce::jlimit (range.start, range.end, v);
 
             p->beginChangeGesture();
