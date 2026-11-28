@@ -35,6 +35,11 @@ CCBLookAndFeel::CCBLookAndFeel()
     setColour (juce::TooltipWindow::backgroundColourId, panel);
     setColour (juce::TooltipWindow::textColourId, text);
     setColour (juce::TooltipWindow::outlineColourId, cyan);
+    setColour (juce::PopupMenu::backgroundColourId, panel);
+    setColour (juce::PopupMenu::textColourId, text);
+    setColour (juce::PopupMenu::headerTextColourId, dim);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, panelEdge);
+    setColour (juce::PopupMenu::highlightedTextColourId, cyan);
     setDefaultSansSerifTypeface (monoTypeface());
 }
 
@@ -246,6 +251,19 @@ void CCBLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b, boo
 juce::Font CCBLookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
     return titleFont (juce::jmin (15.0f, (float) buttonHeight * 0.48f));
+}
+
+juce::Font CCBLookAndFeel::getPopupMenuFont()
+{
+    return monoFont (16.0f);
+}
+
+void CCBLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
+{
+    using namespace colours;
+    g.fillAll (panel);
+    g.setColour (panelEdge);
+    g.drawRect (0, 0, width, height, 1);
 }
 
 void CCBLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& text, int w, int h)

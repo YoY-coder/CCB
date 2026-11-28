@@ -2,6 +2,7 @@
 //
 //   CCBTests                 lance tous les tests (code de retour 0 = tout passe)
 //   CCBTests --render <dir>  ecrit des rendus WAV sec / traite pour l'ecoute
+//   CCBTests --bench         mesure le cout CPU de CCB Noise
 
 #include "dsp/TapeProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -11,6 +12,11 @@
 #include <random>
 
 using Tape = ccb::TapeProcessor;
+
+// Tests et rendus de CCB Noise (tests/NoiseTests.cpp)
+int runNoiseTests();
+int renderNoise (const juce::File& dir);
+int benchNoise();
 
 namespace
 {
@@ -372,8 +378,14 @@ int render (const juce::File& dir)
 int main (int argc, char** argv)
 {
 
+    if (argc >= 2 && juce::String (argv[1]) == "--bench")
+        return benchNoise();
+
     if (argc >= 3 && juce::String (argv[1]) == "--render")
-        return render (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+    {
+        const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]);
+        return render (dir) + renderNoise (dir);
+    }
 
     std::printf ("CCB Tests - TapeProcessor\n");
     testLatency();
@@ -384,6 +396,8 @@ int main (int argc, char** argv)
     testDriveAddsHarmonics();
     testRandomizer();
     testExtremes();
+
+    failures += runNoiseTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

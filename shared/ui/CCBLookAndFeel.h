@@ -17,6 +17,8 @@ namespace colours
     inline const juce::Colour dim        { 0xff6c7486 };
     inline const juce::Colour cyan       { 0xff3ff3e8 };
     inline const juce::Colour magenta    { 0xffff3fa4 };
+    /** Vert phosphore (vieux moniteur) : accent de CCB Noise. */
+    inline const juce::Colour phosphor   { 0xff5dff8f };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une
@@ -59,6 +61,8 @@ public:
     juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos,
                                            juce::Rectangle<int> parentArea) override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
 
 private:
     static juce::Image& grain();

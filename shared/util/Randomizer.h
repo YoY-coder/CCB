@@ -30,11 +30,33 @@ public:
     {
         juce::String paramID;
         float min = 0.0f, max = 1.0f;
+        /** Plage elargie, atteinte progressivement quand Amount est eleve
+            (au-dessus de wideFrom). Par defaut identique a la plage normale. */
+        float wideMin = 0.0f, wideMax = 1.0f;
+
+        /** Plage effective pour un Amount donne (0..1). */
+        juce::Range<float> forAmount (float amount) const noexcept
+        {
+            const float t = juce::jlimit (0.0f, 1.0f, (amount - wideFrom) / (1.0f - wideFrom));
+            const float k = t * t * (3.0f - 2.0f * t);
+            return { min + (wideMin - min) * k, max + (wideMax - max) * k };
+        }
     };
+
+    /** Au-dessus de cet Amount, les plages elargies commencent a s'ouvrir. */
+    static constexpr float wideFrom = 0.7f;
 
     void add (const juce::String& paramID, float min, float max)
     {
-        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max) });
+        add (paramID, min, max, min, max);
+    }
+
+    /** Variante avec une plage plus large, utilisee seulement quand Amount est eleve
+        (ex. niveaux de bruit discrets par defaut, extremes possibles a 100 %). */
+    void add (const juce::String& paramID, float min, float max, float wideMin, float wideMax)
+    {
+        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max),
+                            juce::jmin (wideMin, wideMax), juce::jmax (wideMin, wideMax) });
     }
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
@@ -66,7 +88,8 @@ public:
             const auto& range = p->getNormalisableRange();
             const float current = p->convertFrom0to1 (p->getValue());
             const bool discrete = p->isDiscrete() || p->isBoolean();
-            float v = pick (current, r.min, r.max, amount, discrete, rng);
+            const auto span = r.forAmount (amount);
+            float v = pick (current, span.getStart(), span.getEnd(), amount, discrete, rng);
             v = juce::jlimit (range.start, range.end, v);
 
             p->beginChangeGesture();
