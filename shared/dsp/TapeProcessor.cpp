@@ -94,59 +94,6 @@ TapeProcessor::Settings TapeProcessor::readSettings() const noexcept
 }
 
 //==============================================================================
-// Biquad (formules RBJ "Audio EQ Cookbook")
-//==============================================================================
-namespace detail
-{
-void Biquad::set (double nb0, double nb1, double nb2, double a0, double na1, double na2) noexcept
-{
-    b0 = (float) (nb0 / a0); b1 = (float) (nb1 / a0); b2 = (float) (nb2 / a0);
-    a1 = (float) (na1 / a0); a2 = (float) (na2 / a0);
-}
-
-static double clampFreq (double fs, double f) { return juce::jlimit (5.0, 0.45 * fs, f); }
-
-void Biquad::setLowPass (double fs, double f, double q) noexcept
-{
-    const double w = juce::MathConstants<double>::twoPi * clampFreq (fs, f) / fs;
-    const double c = std::cos (w), al = std::sin (w) / (2.0 * q);
-    set ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
-}
-
-void Biquad::setHighPass (double fs, double f, double q) noexcept
-{
-    const double w = juce::MathConstants<double>::twoPi * clampFreq (fs, f) / fs;
-    const double c = std::cos (w), al = std::sin (w) / (2.0 * q);
-    set ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al);
-}
-
-void Biquad::setPeak (double fs, double f, double q, double gainDb) noexcept
-{
-    const double A = std::pow (10.0, gainDb / 40.0);
-    const double w = juce::MathConstants<double>::twoPi * clampFreq (fs, f) / fs;
-    const double c = std::cos (w), al = std::sin (w) / (2.0 * q);
-    set (1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
-}
-
-void Biquad::setHighShelf (double fs, double f, double gainDb) noexcept
-{
-    // Pente S = 1. Avec +g puis -g a la meme frequence, les deux filtres
-    // s'annulent exactement : c'est ce qui rend la pre/de-emphase neutre
-    // quand la saturation ne travaille pas.
-    const double A = std::pow (10.0, gainDb / 40.0);
-    const double w = juce::MathConstants<double>::twoPi * clampFreq (fs, f) / fs;
-    const double c = std::cos (w), al = std::sin (w) / 2.0 * std::sqrt (2.0);
-    const double sq = 2.0 * std::sqrt (A) * al;
-    set (A * ((A + 1) + (A - 1) * c + sq),
-         -2 * A * ((A - 1) + (A + 1) * c),
-         A * ((A + 1) + (A - 1) * c - sq),
-         (A + 1) - (A - 1) * c + sq,
-         2 * ((A - 1) - (A + 1) * c),
-         (A + 1) - (A - 1) * c - sq);
-}
-} // namespace detail
-
-//==============================================================================
 // Constantes du modele (reglees a l'oreille, a ajuster ici)
 //==============================================================================
 namespace
@@ -179,7 +126,8 @@ namespace
         }
     }
 
-    inline float dbToGain (float db) noexcept { return std::exp (db * 0.11512925f); }
+    using detail::dbToGain;
+    using detail::nextPow2;
 
     inline float hermite (float xm1, float x0, float x1, float x2, float t) noexcept
     {
@@ -188,8 +136,6 @@ namespace
         const float c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
         return ((c3 * t + c2) * t + c1) * t + x0;
     }
-
-    int nextPow2 (int v) { int p = 1; while (p < v) p <<= 1; return p; }
 }
 
 //==============================================================================

@@ -10,7 +10,8 @@ add_library(ccb::dsp ALIAS ccb_dsp)
 target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/TapeProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/NoiseProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/noise/NoiseGenerators.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/noise/NoiseGenerators.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DistortionProcessor.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util

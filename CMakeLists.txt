@@ -37,6 +37,7 @@ add_subdirectory(shared)
 # --- Un dossier par plugin ---------------------------------------------------
 add_subdirectory(plugins/CCBTape)
 add_subdirectory(plugins/CCBNoise)
+add_subdirectory(plugins/CCBDistortion)
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

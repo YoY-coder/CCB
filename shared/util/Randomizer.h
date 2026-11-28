@@ -33,6 +33,9 @@ public:
         /** Plage elargie, atteinte progressivement quand Amount est eleve
             (au-dessus de wideFrom). Par defaut identique a la plage normale. */
         float wideMin = 0.0f, wideMax = 1.0f;
+        /** A Amount = 100 %, la plage s'ouvre a toute la course du parametre
+            (ex. drive a fond permis seulement a 100 %). Desactive par defaut. */
+        bool fullRangeAtMaxAmount = false;
 
         /** Plage effective pour un Amount donne (0..1). */
         juce::Range<float> forAmount (float amount) const noexcept
@@ -46,9 +49,11 @@ public:
     /** Au-dessus de cet Amount, les plages elargies commencent a s'ouvrir. */
     static constexpr float wideFrom = 0.7f;
 
-    void add (const juce::String& paramID, float min, float max)
+    /** fullRangeAtMaxAmount : voir Range. */
+    void add (const juce::String& paramID, float min, float max, bool fullRangeAtMaxAmount = false)
     {
-        add (paramID, min, max, min, max);
+        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max), juce::jmin (min, max), juce::jmax (min, max),
+                            fullRangeAtMaxAmount });
     }
 
     /** Variante avec une plage plus large, utilisee seulement quand Amount est eleve
@@ -56,7 +61,7 @@ public:
     void add (const juce::String& paramID, float min, float max, float wideMin, float wideMax)
     {
         ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max),
-                            juce::jmin (wideMin, wideMax), juce::jmax (wideMin, wideMax) });
+                            juce::jmin (wideMin, wideMax), juce::jmax (wideMin, wideMax), false });
     }
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
@@ -88,8 +93,10 @@ public:
             const auto& range = p->getNormalisableRange();
             const float current = p->convertFrom0to1 (p->getValue());
             const bool discrete = p->isDiscrete() || p->isBoolean();
+            const bool open = r.fullRangeAtMaxAmount && amount >= 0.999f;
             const auto span = r.forAmount (amount);
-            float v = pick (current, span.getStart(), span.getEnd(), amount, discrete, rng);
+            float v = pick (current, open ? range.start : span.getStart(), open ? range.end : span.getEnd(),
+                            amount, discrete, rng);
             v = juce::jlimit (range.start, range.end, v);
 
             p->beginChangeGesture();

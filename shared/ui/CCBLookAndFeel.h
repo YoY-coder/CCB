@@ -19,6 +19,7 @@ namespace colours
     inline const juce::Colour magenta    { 0xffff3fa4 };
     /** Vert phosphore (vieux moniteur) : accent de CCB Noise. */
     inline const juce::Colour phosphor   { 0xff5dff8f };
+    inline const juce::Colour ember      { 0xffff5a2c };   // accent de CCB Distortion (orange-rouge neon)
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une
