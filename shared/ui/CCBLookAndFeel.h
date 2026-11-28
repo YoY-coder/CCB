@@ -30,6 +30,9 @@ namespace colours
     inline const juce::Colour electric   { 0xffeaf4ff };
     inline const juce::Colour fringeRed  { 0xffff2e63 };
     inline const juce::Colour fringeBlue { 0xff2ec8ff };
+    // Accents propres a chaque plugin (meme luminosite neon que cyan / magenta)
+    inline const juce::Colour violet     { 0xffb45cff };   // CCB Filter
+    inline const juce::Colour acid       { 0xff9dff5c };   // CCB Filter, mode Diode / analyseur
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une

@@ -48,7 +48,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          for N in Tape Distortion Comp Noise Delay Crush; do
+          for N in Tape Distortion Comp Noise Delay Crush Filter; do
             lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3/Contents/MacOS/CCB $N"
             lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/AU/CCB $N.component/Contents/MacOS/CCB $N"
           done
@@ -87,6 +87,7 @@ jobs:
           auval -v aufx CNoi Ccbx
           auval -v aufx CDly Ccbx
           auval -v aufx CCru Ccbx
+          auval -v aufx CFlt Ccbx
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
@@ -104,6 +105,7 @@ jobs:
           xvfb-run -a ../build/tests/CCBNoiseSnapshot_artefacts/Release/CCBNoiseSnapshot .
           xvfb-run -a ../build/tests/CCBDelaySnapshot_artefacts/Release/CCBDelaySnapshot .
           xvfb-run -a ../build/tests/CCBCrushSnapshot_artefacts/Release/CCBCrushSnapshot .
+          xvfb-run -a ../build/tests/CCBFilterSnapshot_artefacts/Release/CCBFilterSnapshot .
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition

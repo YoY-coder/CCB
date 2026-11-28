@@ -87,6 +87,10 @@ int runCompTests();
 int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 
 // CCB Noise (NoiseTests.cpp) : renvoient leur propre nombre d'echecs.
+// CCB Filter (FilterTests.cpp)
+int runFilterTests();
+int renderFilter (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+
 int runNoiseTests();
 int renderNoise (const juce::File& dir);
 int benchNoise();
