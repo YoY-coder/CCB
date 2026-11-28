@@ -45,6 +45,7 @@ bool CCBDistortionProcessor::isBusesLayoutSupported (const BusesLayout& layouts)
 void CCBDistortionProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     distortion.prepare (sampleRate, samplesPerBlock);
+    scopeTap.prepare (sampleRate);
     setLatencySamples (distortion.getLatencySamples());
 }
 
@@ -52,6 +53,7 @@ void CCBDistortionProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
 {
     juce::ScopedNoDenormals noDenormals;
     distortion.process (buffer);
+    scopeTap.push (buffer);   // affichage seulement
 }
 
 juce::AudioProcessorEditor* CCBDistortionProcessor::createEditor()

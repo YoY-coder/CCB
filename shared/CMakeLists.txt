@@ -39,9 +39,18 @@ target_sources(ccb_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBVuMeter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseScope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp
+
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBValueReadout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBModeIcons.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBKnobRow.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBDrawer.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBInteractiveScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBModuleLayout.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBGlyphs.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
+    ccb_util
     juce::juce_gui_basics
     juce::juce_audio_processors)
 
@@ -61,3 +70,17 @@ add_library(ccb::ui_filter ALIAS ccb_ui_filter)
 target_sources(ccb_ui_filter INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBFilterDisplay.cpp)
 target_link_libraries(ccb_ui_filter INTERFACE ccb_ui ccb_dsp juce::juce_dsp)
+
+# --- Panneaux de module (interface complete de chaque brique) ---------------
+# Un panneau = gabarit commun + ecran interactif + potards + tiroir, relie aux
+# parametres et aux mesures du module DSP. Utilise par chaque plugin, et plus
+# tard tel quel par CCB Rack.
+add_library(ccb_panels INTERFACE)
+add_library(ccb::panels ALIAS ccb_panels)
+target_sources(ccb_panels INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/panels/TapePanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/panels/DistortionPanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/panels/CompPanel.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/panels/NoisePanel.cpp)
+target_include_directories(ccb_panels INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ccb_panels INTERFACE ccb_ui ccb_dsp)

@@ -30,6 +30,23 @@ Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe l
 > Ajouter une brique = l'ajouter dans `CMakeLists.txt` et dans la liste `CCB_PLUGINS` de
 > `.github/workflows/build.yml`.
 
+## Une interface, une philosophie
+
+Tape, Distortion, Comp et Noise partagent le meme gabarit, la meme taille par defaut (1000 x 660) et le meme ratio ;
+chacun garde sa couleur neon (Tape cyan, Distortion braise, Comp ambre, Noise vert phosphore).
+Filter, Delay et Crush gardent pour l'instant leur interface d'origine (a passer sur ce gabarit).
+
+- **Un grand ecran central (~2/3 de la fenetre) qui est aussi un controle** : on regle l'essentiel en
+  glissant directement dedans (Tape : Drive / Wow ; Distortion : Drive / Character / Alt = Bias ;
+  Comp : point de seuil / ratio ; Noise : cartes de slot et ligne de seuil).
+- **6 potards maximum**, sur une seule rangee sous l'ecran.
+- **Modes en petites icones** dans l'en-tete, pas de menus deroulants.
+- **Tiroir "⋯"** (ferme par defaut) pour tout le reste, avec toujours Output, Bypass et RND + Amount.
+  RND est aussi dans le coin de l'ecran.
+- **Valeurs cles en grand texte neon**, cliquables pour taper une valeur au clavier.
+- Partout : **Shift + glisser = reglage fin** (8x), **double-clic = valeur par defaut**, valeur au survol.
+- L'ecran vit avec le son (30 a 60 images/s, s'arrete quand il n'est pas visible).
+
 ## Organisation
 
 ```
@@ -39,7 +56,8 @@ shared/dsp/            traitements reutilisables, sans interface
                         NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor)
 shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
                        propres a chaque brique (CCBTapeReels, CCBVuMeter, CCBNoiseScope, CCBCrushPad...)
-shared/util/           outils communs (Randomizer)
+shared/panels/         panneau complet de chaque brique sur le gabarit commun (Tape, Distortion, Comp, Noise)
+shared/util/           outils communs (Randomizer, ScopeTap)
 plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush)
 tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
 ```

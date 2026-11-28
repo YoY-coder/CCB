@@ -103,7 +103,7 @@ jobs:
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
           ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
 
-      - name: Interface (ouverture, reouverture, taille, captures)
+      - name: Interface (tailles min/max, chevauchements, parametres accessibles, captures)
         if: runner.os == 'Linux'
         run: |
           mkdir -p captures && cd captures

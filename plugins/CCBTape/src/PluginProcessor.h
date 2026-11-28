@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/TapeProcessor.h"
+#include "util/ScopeTap.h"
 
 class CCBTapeProcessor : public juce::AudioProcessor,
                          private juce::Timer
@@ -36,12 +37,14 @@ public:
 
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
     const ccb::TapeProcessor& getTape() const noexcept { return tape; }
+    /** Copie de la sortie pour l'ecran (lecture seule, sans effet sur le son). */
+    const ccb::ScopeTap& getScopeTap() const noexcept { return scopeTap; }
 
     /** Reglage "Amount" du bouton RND (propre au plugin, pas a la brique DSP). */
     static constexpr const char* rndAmountID = "ccb_rndAmount";
 
     /** Taille de la fenetre, gardee dans l'etat du projet. */
-    static constexpr int baseWidth = 1000, baseHeight = 600;
+    static constexpr int baseWidth = 1000, baseHeight = 660;   // = ccb::CCBModuleLayout
     std::atomic<int> uiWidth { baseWidth }, uiHeight { baseHeight };
 
     /** Version du format d'etat sauvegarde (pour convertir les anciens projets). */
@@ -53,6 +56,7 @@ private:
 
     juce::AudioProcessorValueTreeState state;
     ccb::TapeProcessor tape;
+    ccb::ScopeTap scopeTap;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBTapeProcessor)
 };

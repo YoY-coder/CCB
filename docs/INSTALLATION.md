@@ -54,7 +54,7 @@ La compilation produit **tous** les plugins d'un coup.
    Pendant l'installation, coche la case **« Développement Desktop en C++ »**. C'est elle qui apporte le compilateur et CMake. Laisse le reste par défaut.
 2. **Git pour Windows** : https://git-scm.com/download/win (installation par défaut, « Next » partout).
 
-**Compiler :**
+**Compiler la première fois :**
 
 1. Ouvre le menu Démarrer, tape **« Developer PowerShell for VS 2022 »** et lance-le.
 2. Copie-colle ces commandes, une par une (Entrée après chacune) :
@@ -98,16 +98,6 @@ ctest --test-dir build -C Release --output-on-failure
 
 *Variante avec l'interface de Visual Studio* : après la commande `cmake -S . -B build ...`, double-clique sur `build\CCB.sln`. En haut, choisis **Release**, puis menu **Générer > Générer la solution**.
 
-**Mettre à jour plus tard** (quand le code a changé sur GitHub), dans le dossier `CCB` :
-
-```bash
-git pull
-```
-
-```bash
-cmake --build build --config Release
-```
-
 ### macOS (Xcode)
 
 **À installer une seule fois :**
@@ -127,7 +117,7 @@ sudo "/Applications/CMake.app/Contents/bin/cmake-gui" --install
 
 (Il demande ton mot de passe de session Mac : c'est normal, il ajoute la commande `cmake`.)
 
-**Compiler**, dans le Terminal :
+**Compiler la première fois**, dans le Terminal (une commande à la fois) :
 
 ```bash
 cd ~/Documents
@@ -166,15 +156,28 @@ ctest --test-dir build -C Release --output-on-failure
 
 *Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBCrush_VST3** (ou **CCBCrush_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
 
-**Mettre à jour plus tard** :
+Quand le code a changé sur GitHub (par exemple après une refonte de l'interface), dans le dossier `CCB` :
+
+1. **Ferme Ableton** (sinon Windows refuse de remplacer les plugins).
+2. Récupère le nouveau code :
 
 ```bash
 git pull
 ```
 
+3. Recompile (bien plus rapide que la première fois) :
+
 ```bash
 cmake --build build --config Release
 ```
+
+4. Vérifie :
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+5. **Recopie les plugins** dans les dossiers d'installation (voir ci-dessous), en remplaçant les anciens.
 
 ---
 
@@ -267,13 +270,16 @@ Bon à savoir :
 
 Prends une nappe de synthé ou une boucle avec du grave et des attaques.
 
-1. **Le vu-mètre** (au centre) montre par défaut la réduction de gain (**GR**) : au repos l'aiguille est sur 0, plus elle part à gauche, plus ça compresse. Les boutons **IN** / **OUT** affichent les niveaux d'entrée / sortie. À droite, l'**historique** montre la compression « respirer » sur ~4 secondes.
-2. **VCA** (par défaut) : baisse **Threshold** jusqu'à voir 3 à 6 dB de réduction. **Ratio** 2:1 à 4:1, **Attack** ~10 ms, **Release** ~100–300 ms ou **AUTO REL** : c'est la « colle » de bus. Monte **SC HPF** vers 100 Hz si la basse fait tout pomper.
-3. **OPTO** : même réglage de Threshold. Le son devient plus lent et plus doux ; après une longue phrase très compressée, remarque que l'aiguille revient en deux temps (vite, puis lentement).
-4. **FET** : choisis le ratio avec les boutons **4 / 8 / 12 / 20**. Attack très rapide : le grain et la présence arrivent. Essaie **ALL BUTTONS** avec **Mix** vers 40–60 % : compression parallèle agressive, pompage et distorsion.
-5. **Color** : la saturation propre à chaque modèle (tube pour Opto, transformateur pour VCA, grain impair pour FET). 0 = presque propre.
-6. **AUTO MAKEUP** : compense le volume perdu (estimation). Compare avec **BYPASS** pour juger à volume égal ; ajuste avec **Makeup** ou **Output**.
-7. **RND** avec **Amount** à 30 % : petites variations. À 100 % : tirage complet, le modèle peut changer. All Buttons ne peut s'allumer qu'au-delà de 70 %.
+1. **À gauche de l'écran, le vu-mètre** : par défaut la réduction de gain (**GR**) ; **IN** / **OUT** affichent les niveaux d'entrée / sortie.
+2. **À droite, la courbe entrée → sortie** :
+   - attrape le **point rose** (le seuil) et glisse-le **à gauche** : **Threshold** baisse, la compression commence plus tôt ;
+   - glisse **vers le haut ou le bas à droite du point** : **Ratio** (la partie au-dessus du seuil s'aplatit) ;
+   - le **point blanc** montre ton niveau actuel sur la courbe ; en fond rose, la réduction de gain des dernières secondes.
+   Vise 3 à 6 dB de réduction. Les valeurs THRESHOLD et RATIO en haut sont cliquables pour les taper.
+3. **Icônes Opto / VCA / FET** : VCA = précis (la « colle » de bus) ; Opto = lent et doux ; FET = rapide et nerveux, ratio cranté 4 / 8 / 12 / 20 (le glisser saute de cran en cran). En FET apparaît l'icône **All Btn** (« tous les boutons ») : avec **Mix** vers 40–60 %, compression parallèle agressive.
+4. Potards : **Attack**, **Release** (les temps affichés dépendent du modèle), **Color** (saturation du modèle), **Makeup**, **Mix**.
+5. Tiroir « ⋯ » : **Knee**, **Detect**, **SC HPF** (vers 100 Hz si la basse fait tout pomper), **Link**, **Auto Rel**, **Auto Makeup**. Knee, Detect et Auto Rel sont grisés hors VCA (ils gardent leur valeur).
+6. Latence fixe d'environ 1 ms, compensée automatiquement par Ableton. Changer de modèle pendant la lecture ne fait pas de clic.
 
 Bon à savoir :
 - Survole un potard pour voir sa valeur ; double-clic = valeur par défaut. Les temps d'Attack / Release s'affichent en ms selon le modèle choisi.

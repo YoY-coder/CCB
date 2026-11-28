@@ -59,6 +59,7 @@ private:
     std::unique_ptr<juce::ParameterAttachment> thresholdAttachment;
     float thresholdDb = -48.0f;
     bool dragging = false, hoverLine = false;
+    float dragStartDb = 0.0f, dragAccum = 0.0f, lastY = 0.0f;
 
     juce::Colour inColour, noiseColour;
     static constexpr int historySize = 420;
