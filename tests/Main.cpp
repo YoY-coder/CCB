@@ -6,6 +6,10 @@
 
 #include "TestCommon.h"
 
+// Partages avec FilterTests.cpp
+juce::AudioBuffer<float> ccbCleanSynth (double fs, double seconds) { return ccbtest::makeCleanSynth (fs, seconds); }
+bool ccbWriteWav (const juce::File& f, const juce::AudioBuffer<float>& b, double fs) { return ccbtest::writeWav (f, b, fs); }
+
 int main (int argc, char** argv)
 {
     using namespace ccbtest;
@@ -26,6 +30,7 @@ int main (int argc, char** argv)
         renderNoise (dir);
         renderCrush (dir, dry, fs);
         renderDelay (dir, dry, fs);
+        renderFilter (dir);
         return 0;
     }
 
@@ -40,6 +45,8 @@ int main (int argc, char** argv)
     runCrushTests();
     std::printf ("\n");
     runDelayTests();
+    std::printf ("\n");
+    failures += runFilterTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

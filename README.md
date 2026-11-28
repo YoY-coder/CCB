@@ -58,6 +58,29 @@ Chaque effet est une classe de `shared/dsp/`, sans aucune dependance a l'interfa
 
 Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionnant leurs latences.
 
+## CCB Filter : comment il est construit
+
+Chaque filtre (HP puis LP, en serie) = une **boucle ladder 4 poles** qui porte la resonance,
+suivie de **6 sections du 2e ordre** (forme TPT / ZDF, Zavalishin) qui donnent la pente.
+
+- **Pente continue 6-72 dB/oct** : aux pentes multiples de 6, les poles sont places en Butterworth
+  exact (-3 dB a la coupure, pente nette des la premiere octave). Entre deux, le pole supplementaire
+  arrive continument "depuis l'infini" et les autres glissent vers leur place suivante. Un seul chemin
+  de signal : pas de fondu entre deux sorties, donc aucun probleme de phase ni de creux. Mesure :
+  27 dB/oct demande -> 27.1 mesure ; 72 -> 72.3.
+- **Resonance** : la boucle ladder (k de 0 a ~3.7, oscillation a 4) est lue sous la forme
+  `sortie = entree de boucle + k x premier etage`, soit `(1 + kG) / (1 + kG^4)` : un pic a la coupure
+  qui vaut 1 (0 dB) en dessous et au-dessus. Elle s'ajoute a n'importe quelle pente, y compris 6 et
+  12 dB/oct, sans creuser le grave et sans changer la pente lointaine. L'accord des etages suit k
+  pour que le pic tombe pile sur la frequence reglee. Res Comp 0 % reproduit la perte de grave d'un
+  ladder brut.
+- **Caractere** : saturation dans la boucle de reaction et dans chaque etage, ronde et symetrique
+  (Ladder), plus dure et asymetrique (Diode), absente (Clean, strictement lineaire). Le passage d'un
+  mode a l'autre fait fondre les courbes de saturation en 20 ms, sans dedoubler le traitement.
+- **Prewarping** exact de toutes les coupures, calcul en double precision, suréchantillonnage
+  1x/2x/4x avec alignement fractionnaire exact du signal traite sur le dry (mix sans effet de peigne).
+- La courbe affichee est calculee avec les memes formules que le son (ecart mesure < 0.01 dB).
+
 ## Verifications automatiques
 
 A chaque envoi sur GitHub (Actions > Compilation) : compilation Windows, macOS (universel) et Linux,

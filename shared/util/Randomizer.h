@@ -98,6 +98,14 @@ public:
         ranges.push_back (r);
     }
 
+    /** Parametre en echelle log (frequence, valeurs > 0), avec plage elargie
+        pour les grands Amount (utilise par CCB Filter). */
+    void addLog (const juce::String& paramID, float min, float max, float wideMin, float wideMax)
+    {
+        add (paramID, min, max, wideMin, wideMax);
+        setLogarithmic (paramID);
+    }
+
     /** Tire ce parametre sur une echelle logarithmique (frequences : autant de
         chances d'aller de 500 Hz a 1 kHz que de 10 a 20 kHz). */
     void setLogarithmic (const juce::String& paramID, bool shouldBeLog = true)

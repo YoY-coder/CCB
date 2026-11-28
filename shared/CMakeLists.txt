@@ -15,7 +15,8 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/NoiseProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/noise/NoiseGenerators.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CrushProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DelayProcessor.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DelayProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util
@@ -52,3 +53,11 @@ juce_add_binary_data(ccb_ui_data
         ${CMAKE_CURRENT_SOURCE_DIR}/ui/fonts/ShareTechMono-Regular.ttf)
 set_target_properties(ccb_ui_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(ccb_ui INTERFACE ccb_ui_data)
+
+# --- Affichage de CCB Filter (courbe + analyseur) ---------------------------
+# Separe de ccb_ui : il depend du DSP du filtre, inutile a CCB Tape.
+add_library(ccb_ui_filter INTERFACE)
+add_library(ccb::ui_filter ALIAS ccb_ui_filter)
+target_sources(ccb_ui_filter INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBFilterDisplay.cpp)
+target_link_libraries(ccb_ui_filter INTERFACE ccb_ui ccb_dsp juce::juce_dsp)

@@ -86,6 +86,12 @@ void renderDelay (const juce::File& dir, const juce::AudioBuffer<float>& dry, do
 int runCompTests();
 int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 
+// CCB Filter (FilterTests.cpp) : renvoient leur propre nombre d'echecs.
+int runFilterTests();
+int renderFilter (const juce::File& dir);
+juce::AudioBuffer<float> ccbCleanSynth (double fs, double seconds);
+bool ccbWriteWav (const juce::File& f, const juce::AudioBuffer<float>& b, double fs);
+
 // CCB Noise (NoiseTests.cpp) : renvoient leur propre nombre d'echecs.
 int runNoiseTests();
 int renderNoise (const juce::File& dir);
