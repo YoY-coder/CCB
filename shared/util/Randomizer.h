@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <cmath>
 #include <vector>
 
 namespace ccb
@@ -37,6 +38,8 @@ public:
         bool fullRangeAtMaxAmount = false;
         /** En dessous de cet Amount (0..1), le parametre n'est pas touche. */
         float minAmount = 0.0f;
+        /** Tirage sur une echelle logarithmique (frequences...). Bornes > 0. */
+        bool logarithmic = false;
 
         /** Plage effective pour un Amount donne (0..1), hors fullRangeAtMaxAmount. */
         juce::Range<float> forAmount (float amount) const noexcept
@@ -82,6 +85,15 @@ public:
         ranges.push_back (r);
     }
 
+    /** Tire ce parametre sur une echelle logarithmique (frequences : autant de
+        chances d'aller de 500 Hz a 1 kHz que de 10 a 20 kHz). */
+    void setLogarithmic (const juce::String& paramID, bool shouldBeLog = true)
+    {
+        for (auto& r : ranges)
+            if (r.paramID == paramID)
+                r.logarithmic = shouldBeLog && r.min > 0.0f && r.wideMin > 0.0f;
+    }
+
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
 
     /** Calcule une nouvelle valeur (en unites reelles). Fonction pure, testable. */
@@ -113,7 +125,12 @@ public:
             const bool discrete = p->isDiscrete() || p->isBoolean();
             const bool open = r.fullRangeAtMaxAmount && amount >= 0.999f;
             const auto span = open ? juce::Range<float> (range.start, range.end) : r.forAmount (amount);
-            float v = pick (current, span.getStart(), span.getEnd(), amount, discrete, rng);
+            float v;
+            if (r.logarithmic && ! discrete && current > 0.0f && span.getStart() > 0.0f)
+                v = std::exp (pick (std::log (current), std::log (span.getStart()), std::log (span.getEnd()),
+                                    amount, false, rng));
+            else
+                v = pick (current, span.getStart(), span.getEnd(), amount, discrete, rng);
             v = juce::jlimit (range.start, range.end, v);
 
             p->beginChangeGesture();

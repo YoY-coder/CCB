@@ -100,24 +100,3 @@ target_link_libraries(CCBNoiseSnapshot
     PUBLIC
         juce::juce_recommended_config_flags)
 
-# Meme outil pour CCB Noise.
-juce_add_console_app(CCBNoiseSnapshot PRODUCT_NAME "CCB Noise Snapshot")
-target_sources(CCBNoiseSnapshot PRIVATE
-    NoiseSnapshot.cpp
-    ${CMAKE_SOURCE_DIR}/plugins/CCBNoise/src/PluginProcessor.cpp
-    ${CMAKE_SOURCE_DIR}/plugins/CCBNoise/src/PluginEditor.cpp)
-target_include_directories(CCBNoiseSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBNoise/src)
-target_compile_definitions(CCBNoiseSnapshot PRIVATE
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JUCE_MODAL_LOOPS_PERMITTED=1
-    JucePlugin_Name="CCB Noise"
-    JucePlugin_VersionString="${PROJECT_VERSION}")
-target_link_libraries(CCBNoiseSnapshot
-    PRIVATE
-        ccb::dsp
-        ccb::ui
-        ccb::util
-        juce::juce_audio_utils
-    PUBLIC
-        juce::juce_recommended_config_flags)
