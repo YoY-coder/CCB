@@ -37,11 +37,16 @@ CMakeLists.txt         racine, un target par plugin
 shared/dsp/            traitements reutilisables, sans interface
                        (DspCommon, TapeProcessor, DistortionProcessor, CompProcessor,
                         NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor)
-shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
-                       propres a chaque brique (CCBTapeReels, CCBVuMeter, CCBNoiseScope, CCBCrushPad...)
-shared/util/           outils communs (Randomizer)
-plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush)
-tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
+shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et gabarit
+                       commun : CCBModuleLayout (+ CCBModuleEditor), CCBDrawer, CCBModeIcons,
+                       CCBValueReadout, CCBKnobRow, CCBScreen ; ecrans partages (CCBVuMeter,
+                       CCBNoiseScope, CCBNoiseIcon, CCBCrushPad)
+shared/ui/panels/      un panneau de module par plugin (TapePanel, DistortionPanel, CompPanel,
+                       NoisePanel, FilterPanel, DelayPanel, CrushPanel) et son ecran central
+shared/util/           outils communs (Randomizer, ScopeTap, WindowSize)
+plugins/CCB<Nom>/      PluginProcessor + PluginEditor (qui affiche seulement le panneau)
+tests/                 tests DSP (<Brique>Tests.cpp), outil de capture commun (Snapshot.cpp),
+                       etats sauvegardes avant la refonte de l'interface (etats/)
 ```
 
 JUCE 8 (8.0.15) est telecharge automatiquement par CMake. Formats : VST3 (Windows et macOS) et Audio Unit (macOS),
@@ -58,6 +63,34 @@ binaire universel Intel + Apple Silicon sur Mac. Stereo uniquement.
 - macOS : copier les `.vst3` dans `~/Library/Audio/Plug-Ins/VST3` et les `.component` dans `~/Library/Audio/Plug-Ins/Components`.
 - Ableton Live : Preferences > Plug-ins > activer « dossiers systeme VST3 » (et « Audio Units » sur Mac) > **Rescanner**.
   Les plugins apparaissent dans le navigateur, categorie Plug-ins, dossier **CCB**.
+
+## Interface commune (une seule philosophie pour toute la suite)
+
+Tous les plugins ont le meme gabarit, la meme taille de base (1000 x 600, ratio 5:3), redimensionnable
+de 60 % a 250 % avec mise a l'echelle proportionnelle (taille gardee avec le projet) :
+
+- **En-tete** : nom du plugin, petites icones de mode (pas de menus deroulants), bouton **...** du tiroir.
+- **Grand ecran central** (environ les deux tiers) qui vit avec le son et qui est aussi un controle :
+  on regle les parametres essentiels directement dedans a la souris. Petit bouton **RND** dans son coin.
+- **Valeurs cles en grand texte neon** : clic = les taper au clavier, glisser = les regler.
+- **Une seule rangee de 6 potards maximum** : seulement l'essentiel.
+- **Tiroir "..."** (ferme par defaut) : tout le reste, et toujours Output, Bypass, RND + Amount.
+- Partout : **Maj + glisser** = reglage fin, **double-clic** = valeur par defaut, valeur affichee au survol.
+
+| Plugin | Ecran (controle a la souris) | Icones | Facade | Tiroir |
+|---|---|---|---|---|
+| Tape | platine : bobines (Speed, Wow, Flutter), forme d'onde imprimee sur la bande ; glisser = Drive / Wow | 7.5 / 15 / 30 ips | Drive, Tone, Wow, Flutter, Hiss, Mix | Wow Rate, Stereo Drift, Auto Gain, Oversampling |
+| Distortion | courbe de transfert + oscilloscope ; glisser = Drive / Character, Alt = Bias | Soft / Tube / Diode / Fuzz / Fold | Drive, Character, Tight, Tone, Mix | Bias, Downsample, Lowpass, Auto Gain, Oversampling |
+| Filter | courbe de reponse + analyseur ; noeuds HP / LP (frequence, resonance, molette = pente, clic droit = on/off), frequences neon | Ladder / Diode / Clean | Drive, Drift, Spread, Mix | Res Comp, Auto Gain, Oversampling, Analyseur |
+| Comp | vu-metre (GR / IN / OUT) + courbe entree -> sortie : seuil = Threshold, au-dessus = Ratio (cranté en FET), historique de GR | Opto / VCA / FET (+ All Buttons en FET) | Attack, Release, Color, Makeup, Mix | Knee, Detect, Auto Release, SC HPF, Stereo Link, Auto Makeup |
+| Noise | oscilloscope + seuil ; slots A / B en cartes (type, niveau, on/off, reglages detailles flottants) | - | Env Amount, Attack, Release, Floor, Mix | Detect Source, Detect HPF, Sensitivity, Env > Tone, Hum, Dry, Noise Only, Stop with transport |
+| Delay | ligne de temps des repetitions ; poignee = Time / Feedback | Stereo / Ping-Pong / M-S | Time, Feedback, Tone, Age, Width, Mix | Offset, Ducking, Time change, Ping-pong start |
+| Crush | pad Bits / Rate + oscilloscope, ecran qui se degrade | Linear / mu-law / Sampler | Drive, Alias, Jitter, Wander, Mix | Spread, Gate, Dither |
+
+**Pour CCB Rack** : chaque plugin expose son interface sous forme d'un *panneau de module*
+(`shared/ui/panels/<Nom>Panel`, bibliotheque CMake `ccb::panel_<nom>`) qui ne connait que
+l'`AudioProcessorValueTreeState` et sa brique DSP. L'editeur du plugin (`CCBModuleEditor`) ne fait que
+l'afficher : le Rack pourra afficher les memes panneaux tels quels.
 
 ## Contrat d'une brique CCB (pour le futur CCB Rack)
 
@@ -102,6 +135,9 @@ suivie de **6 sections du 2e ordre** (forme TPT / ZDF, Zavalishin) qui donnent l
 A chaque envoi sur GitHub (Actions > Compilation) : compilation Windows, macOS (universel) et Linux,
 tests DSP de toutes les briques (`tests/*Tests.cpp`), auval (AU) sur macOS, pluginval niveau 10 sur Windows et macOS, captures de l'interface
 et rendus WAV d'ecoute telechargeables.
+Interface : chaque outil `CCB<Nom>Snapshot` verifie le gabarit (aucun chevauchement, tiroir qui tient, tailles
+minimale et maximale, reouverture, taille retrouvee) et `ctest` recharge pour chaque plugin un etat sauvegarde
+avant la refonte de l'interface (`tests/etats/`) : toutes les valeurs doivent revenir a l'identique.
 En local : `ctest --test-dir build -C Release --output-on-failure`.
 
 ## Licences des elements tiers

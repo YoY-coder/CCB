@@ -227,39 +227,48 @@ Si un plugin n'apparaît pas :
 
 ---
 
+## Les gestes communs à tous les plugins CCB
+
+Tous les plugins ont la même disposition : en haut le nom, les **icônes de mode** et le bouton **...** ; au centre un **grand écran** qui se règle à la souris ; dessous les **valeurs clés en grand** et **une rangée de potards** (6 au maximum).
+
+- **Glisser dans l'écran** règle les paramètres essentiels (l'écran rappelle lesquels en bas, et les affiche près du curseur).
+- **Maj (Shift) + glisser** : réglage fin, partout (écran, potards, valeurs).
+- **Double-clic** : retour à la valeur par défaut, partout.
+- **Survol** d'un potard : sa valeur s'affiche. **Clic sur une valeur en néon** : la taper au clavier (Entrée pour valider, Échap pour annuler).
+- **...** (en haut à droite) ouvre le **tiroir** : les réglages secondaires, et toujours **Output**, **Bypass**, **RND** et **Amount**. Il est fermé par défaut.
+- **RND** est aussi en petit dans le coin de l'écran.
+- La fenêtre s'agrandit par le coin en bas à droite (de 60 % à 250 %), tout grandit ensemble. Sa taille et l'ouverture du tiroir sont gardées avec le projet.
+
+---
+
 ## Premier essai avec CCB Tape : quoi écouter
 
-1. Mets un synthé bien propre (une nappe en dents de scie, par exemple) et ajoute CCB Tape.
-2. **Drive** de 0 à 80 % : le son s'épaissit et s'arrondit, le volume reste à peu près le même grâce à **Auto Gain**.
-3. **Speed** : 7.5 = sombre, grave gonflé ; 15 = neutre ; 30 = ouvert.
-4. **Wow** à 40 %, **Rate** entre 0.4 et 0.8 Hz : la hauteur ondule lentement, de façon irrégulière.
-5. **Drift** : l'image stéréo devient plus large et plus floue.
-6. **Hiss** : souffle de bande, à doser très bas.
-7. **RND** avec **Amount** à 30 % : petites variations autour du réglage. À 100 % : tirage complet.
+1. Mets un synthé bien propre (une nappe en dents de scie, par exemple) et ajoute CCB Tape. Lance la lecture.
+2. L'écran montre une platine : les bobines tournent et ton son s'**imprime sur la bande** à la tête de lecture, puis défile vers la bobine de droite.
+3. **Glisse dans l'écran** : vers la droite = plus de **Drive** (la forme d'onde rougeoie, le son s'épaissit, le volume reste à peu près le même grâce à Auto Gain) ; vers le haut = plus de **Wow** (la bande ondule, les bobines tournent de façon irrégulière). Maj = réglage fin, double-clic = valeurs par défaut.
+4. Les valeurs **DRIVE** et **WOW** sont écrites en grand sous l'écran : clique dessus pour les taper.
+5. Les icônes **7.5 / 15 / 30 IPS** en haut : 7.5 = sombre, grave gonflé ; 15 = neutre ; 30 = ouvert.
+6. Potards : **Tone** (plus sombre / plus brillant), **Flutter** (tremblement rapide), **Hiss** (souffle, à doser très bas), **Mix**.
+7. Le tiroir **...** (en haut à droite) : **Wow Rate**, **Stereo Drift**, **Auto Gain**, **Oversampling**, **Output**, **Bypass**, **RND** + **Amount**.
 
 Bon à savoir :
-- **Oversampling** 1x = aucun délai. 2x / 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le à l'arrêt : un petit clic est possible au moment du changement.
-- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
+- **Oversampling** 1x = aucun délai. 2x / 4x = environ 1 ms de délai, compensé automatiquement par Ableton. Change-le à l'arrêt : un petit clic est possible au moment du changement.
+- La taille de la fenêtre (coin en bas à droite), l'ouverture du tiroir et tous les réglages sont enregistrés avec le projet.
 
 ---
 
 ## Premier essai avec CCB Distortion : quoi écouter
 
 1. Mets un synthé bien propre (nappe ou basse) et ajoute CCB Distortion. Lance une boucle.
-2. **Drive** de 0 à 60 % : le son gagne du grain sans devenir plus fort (**Auto Gain**). Coupe **AUTO GAIN** : là, le volume monte avec le drive.
-3. Change de **Mode** pendant la lecture : **Soft** (rond), **Tube** (chaud), **Diode** (pédale d'overdrive), **Fuzz** (gros grain), **Fold** (métallique). Aucun clic. L'écran au centre montre la forme de la courbe ; les deux points suivent ton signal.
-4. **Character** : à gauche la courbe est plus ronde, à droite plus franche.
-5. **Tight** vers 150 Hz sur une basse : le bas reste net, seul le médium sature.
-6. **Bias** vers +50 en mode Soft : plus de chaleur (harmoniques paires).
-7. **Mix** à 50 % : mélange propre, sans son « creux ».
-8. **Downsample** vers 40 % : le haut du spectre se salit. **Tone** et **Lowpass** pour adoucir.
-9. **RND** avec **Amount** à 30 %, puis à 100 % (à 100 %, le drive peut aller à fond).
-10. Automatise **Drive** dans Ableton : aucun clic.
+2. L'écran montre la **courbe de transfert** (comment ton son est déformé) ; en fond, l'oscilloscope de la sortie ; les deux points suivent ton signal sur la courbe.
+3. **Glisse dans l'écran** : vers la droite = plus de **Drive** ; vers le haut = plus de **Character** (courbe plus franche) ; **Alt + glisser** = **Bias** (la courbe se décentre : harmoniques paires, plus de chaleur). Maj = fin, double-clic = défaut.
+4. Les icônes en haut changent le **mode** : **Soft** (rond), **Tube** (chaud), **Diode** (pédale), **Fuzz** (gros grain), **Fold** (métallique). Chaque icône montre la vraie forme de sa courbe. Aucun clic au changement.
+5. Potards : **Drive**, **Character**, **Tight** (vers 150 Hz sur une basse : le bas reste net), **Tone**, **Mix** (à 50 % : mélange propre).
+6. Tiroir **...** : **Bias**, **Downsample** (salit le haut du spectre), **Lowpass**, **Auto Gain** (coupe-le : le volume monte avec le drive), **Oversampling**, **Output**, **Bypass**, **RND** + **Amount**.
 
 Bon à savoir :
 - Écoute à volume modéré : Fuzz et Fold poussés, Auto Gain coupé, peuvent être agressifs.
 - **Oversampling** : 4x par défaut. 1x = aucun délai ; 2x à 8x = 1 à 1,5 ms de délai, compensé par Ableton. Change-le à l'arrêt.
-- La taille de la fenêtre et tous les réglages sont enregistrés avec le projet.
 
 ---
 
@@ -267,20 +276,16 @@ Bon à savoir :
 
 Prends une nappe de synthé ou une boucle avec du grave et des attaques.
 
-1. **Le vu-mètre** (au centre) montre par défaut la réduction de gain (**GR**) : au repos l'aiguille est sur 0, plus elle part à gauche, plus ça compresse. Les boutons **IN** / **OUT** affichent les niveaux d'entrée / sortie. À droite, l'**historique** montre la compression « respirer » sur ~4 secondes.
-2. **VCA** (par défaut) : baisse **Threshold** jusqu'à voir 3 à 6 dB de réduction. **Ratio** 2:1 à 4:1, **Attack** ~10 ms, **Release** ~100–300 ms ou **AUTO REL** : c'est la « colle » de bus. Monte **SC HPF** vers 100 Hz si la basse fait tout pomper.
-3. **OPTO** : même réglage de Threshold. Le son devient plus lent et plus doux ; après une longue phrase très compressée, remarque que l'aiguille revient en deux temps (vite, puis lentement).
-4. **FET** : choisis le ratio avec les boutons **4 / 8 / 12 / 20**. Attack très rapide : le grain et la présence arrivent. Essaie **ALL BUTTONS** avec **Mix** vers 40–60 % : compression parallèle agressive, pompage et distorsion.
-5. **Color** : la saturation propre à chaque modèle (tube pour Opto, transformateur pour VCA, grain impair pour FET). 0 = presque propre.
-6. **AUTO MAKEUP** : compense le volume perdu (estimation). Compare avec **BYPASS** pour juger à volume égal ; ajuste avec **Makeup** ou **Output**.
-7. **RND** avec **Amount** à 30 % : petites variations. À 100 % : tirage complet, le modèle peut changer. All Buttons ne peut s'allumer qu'au-delà de 70 %.
+1. **À gauche de l'écran, le vu-mètre** : par défaut la réduction de gain (**GR**) ; les boutons **IN** / **OUT** dessous affichent les niveaux d'entrée / sortie.
+2. **À droite, la courbe entrée → sortie** : le **point rond** est le seuil. Glisse-le **à gauche / à droite** = **Threshold**. Glisse **la partie de la courbe au-dessus du seuil** vers le haut / le bas = **Ratio** (en FET, il se cale sur 4 / 8 / 12 / 20). Le **point blanc** montre ton signal en direct ; en fond, l'historique de la compression défile.
+3. **THRESHOLD** et **RATIO** sont aussi écrits en grand sous l'écran : clique pour les taper.
+4. Les icônes en haut : **OPTO** (lent et doux, release en deux temps), **VCA** (précis, « colle » de bus), **FET** (attaque éclair, grain). En FET apparaît le bouton **ALL BUTTONS** : avec **Mix** vers 40–60 %, compression parallèle agressive.
+5. Potards : **Attack**, **Release** (leurs temps changent selon le modèle), **Color** (saturation du modèle), **Makeup**, **Mix**.
+6. Tiroir **...** : **Knee**, **Detect**, **Auto Release** (grisés hors VCA, ils gardent leur valeur), **SC HPF** (vers 100 Hz si la basse fait tout pomper), **Link**, **Auto Makeup**, **Output**, **Bypass**, **RND** + **Amount**.
 
 Bon à savoir :
-- Survole un potard pour voir sa valeur ; double-clic = valeur par défaut. Les temps d'Attack / Release s'affichent en ms selon le modèle choisi.
-- Les réglages grisés ne servent pas dans le modèle actuel, mais gardent leur valeur pour quand tu reviens.
 - CCB Comp a une latence fixe de ~1 ms (49 échantillons), compensée automatiquement par Ableton.
 - Changer de modèle pendant la lecture ne fait pas de clic (fondu de 30 ms).
-- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
 
 ---
 
@@ -292,40 +297,25 @@ CCB Noise ajoute une couche de bruit « vivant » (vinyle, bande, secteur, radio
 
 **Préparer**
 
-1. Mets un synthé bien propre qui joue des notes courtes avec des silences entre elles (un arpège ou des accords piqués).
-2. Ajoute **CCB Noise** sur la piste et ouvre sa fenêtre. Par défaut : slot A en **Vinyl** à -30 dB, slot B coupé.
-3. **Lance la lecture dans Ableton** (barre d'espace). Important : avec le réglage par défaut **STOP W/ TRANSPORT** allumé, le bruit est coupé tant qu'Ableton est à l'arrêt. C'est voulu : pas de crépitement permanent quand tu ne joues pas. L'écran l'indique en rose (« transport à l'arrêt »).
+1. Mets un synthé qui joue des notes courtes avec des silences (arpège, accords piqués), ajoute **CCB Noise** et **lance la lecture** : avec **Stop w/ transport** (allumé par défaut, dans le tiroir), le bruit est coupé tant qu'Ableton est à l'arrêt.
+2. À gauche de l'écran, deux **cartes** : **Slot A** (Vinyl, -30 dB) et **Slot B** (coupé).
 
-**Écouter**
+**Les cartes**
 
-1. **NOISE ONLY** (allumé) : tu n'entends que le bruit, pour bien le régler. Rééteins-le ensuite.
-2. Slot A, **Level** : de -45 dB (grain à peine perceptible) à -20 dB (texture bien présente).
-3. **Texture** : plus de crackles. **Age** : disque plus usé (plus sombre, plus de pops).
-4. Change le **Type** avec les flèches (ou clique sur le nom pour la liste) : Tape Hiss, Cassette, Hum, Radio, Digital, White, Pink, Brown. Le changement se fait sans clic.
+- **Glisse verticalement sur une carte** : son niveau (Maj = fin, double-clic = défaut). Le niveau est écrit en grand sur la carte (clique dessus pour le taper).
+- **Flèches**, **molette** ou **clic sur l'icône** : change le type (Vinyl, Tape Hiss, Cassette, Hum, Radio, Digital, White, Pink, Brown).
+- **Clic droit** : allume / coupe le slot.
+- **Clic** sur la carte : ouvre ses réglages détaillés (**Texture**, **Age**, **HP**, **LP**, **Width**, **Env Follow**) dans un petit panneau. Clique à nouveau sur la carte ou sur **X** pour le fermer.
 
-**Faire respirer le bruit avec le synthé** (section Follower)
+**Faire respirer le bruit avec le synthé**
 
-Regarde l'écran du haut : la courbe cyan est le volume de ton synthé, la courbe verte celle du bruit, la ligne rose pointillée le seuil (**Threshold**).
+À droite, l'oscilloscope : en cyan le volume de ton synthé, en vert celui du bruit, la ligne rose pointillée est le seuil (**Threshold**), à déplacer à la souris.
 
-1. **Env Amount à +100 %** : le bruit n'existe que quand le synthé joue, il « respire » avec lui. Dans les silences, il disparaît.
-2. **Env Amount à -100 %** : l'inverse. Le bruit remplit les silences (comme un vieux disque entre deux morceaux) et s'efface quand le synthé joue.
-3. **Env Amount à 0 %** : bruit constant.
-4. **Floor** : remonte-le (par exemple -20 dB) pour que le bruit ne disparaisse jamais complètement.
-5. Si le bruit ne réagit pas assez, descends la ligne rose du seuil avec la souris (ou monte **Sensitivity**). S'il réagit trop, monte-la.
-6. **Release** : temps que met le bruit à retomber (ou à revenir) après une note. 300 ms = naturel, 1 à 3 s = très lent.
-7. **Env > Tone** à +60 % : le bruit s'éclaircit quand le synthé joue et s'assombrit dans les silences.
+1. **Env Amount** (le potard mis en valeur) à **+100 %** : le bruit n'existe que quand le synthé joue. À **-100 %** : il remplit les silences et s'efface quand le synthé joue. À **0 %** : bruit constant.
+2. **Floor** : pour que le bruit ne disparaisse jamais complètement. **Attack** / **Release** : vitesse de la respiration.
+3. Tiroir **...** : **Det. HPF**, **Sensitivity**, **Env > Tone** (le bruit s'éclaircit quand le synthé joue), **Dry**, **Detect** (Sum / Max), **Hum** (50 / 60 Hz), **Noise Only** (bruit seul, pour régler), **Stop w/ transport**, **Output**, **Bypass**, **RND** + **Amount**.
 
-**Superposer deux bruits**
-
-Allume le slot B (bouton **ON**), choisis **Hum** à -40 dB et éteins son **ENV FOLLOW** : le ronflement reste constant pendant que le vinyle du slot A suit le synthé.
-
-**Bon à savoir**
-
-- **Mix** : quantité de bruit ajoutée. Le son d'origine garde toujours son niveau. **Dry** permet de baisser le son d'origine.
-- **Hum 50 Hz / 60 Hz** : 50 Hz pour un secteur européen, 60 Hz pour un son « américain » ou japonais.
-- **RND** avec **Amount** à 30 % : petites variations autour du réglage. Au-delà de 70 %, les niveaux peuvent devenir plus extrêmes. Output, Dry, Bypass, Noise Only et Stop w/ Transport ne bougent jamais.
-- Survole un potard pour voir sa valeur, double-clique pour revenir à la valeur par défaut. Le coin en bas à droite agrandit la fenêtre ; la taille et tous les réglages sont enregistrés avec le projet.
-- Aucun délai ajouté, et très peu de calcul (moins de 1 % d'un cœur de processeur).
+Bon à savoir : aucun délai ajouté et très peu de calcul.
 
 ---
 
@@ -375,23 +365,20 @@ CCB Crush est un bitcrusher qui se règle presque entièrement à la souris, dan
 
 ## Premier essai avec CCB Filter : quoi écouter
 
-Par défaut, le filtre est presque neutre (coupe-bas à 20 Hz, coupe-haut à 20 kHz, mode Ladder).
+Par défaut, le filtre est presque neutre (coupe-bas à 20 Hz, coupe-haut à 20 kHz, mode Ladder). Le coupe-bas (HP) et le coupe-haut (LP) se règlent **uniquement avec leurs nœuds**, dans l'écran.
 
 1. Mets un synthé riche (dents de scie) ou une boucle de batterie, ajoute CCB Filter.
-2. Dans le grand écran, attrape le nœud **LP** (rose) et glisse-le vers la gauche jusqu'à ~1 kHz : le son s'assombrit.
-3. Glisse-le **vers le haut** : la résonance monte, un pic chante sur la coupure. Fais des allers-retours gauche-droite : c'est le balayage classique.
-4. **Molette** sur le nœud : la pente change en continu (6 à 72 dB/oct). 6-12 = doux et musical, 48-72 = mur net.
-5. **Drive** à 50 % : le filtre sature, la résonance devient plus ronde et plus vivante. Change de **Mode** : Diode = acide, nasillard ; Clean = découpe propre sans couleur.
-6. **Res Comp** : à 100 %, le grave reste quand la résonance monte. Baisse-le pour le côté « ladder brut » où tout s'efface sous le pic.
-7. **Spread** et **Drift** : élargissent et font vivre l'image stéréo (les courbes gauche et droite apparaissent en trait fin).
-8. **RND** avec **Amount** à 30 % : petites variations. À 100 % : tirage complet (le HP peut alors monter très haut et le LP descendre très bas).
-
-Raccourcis sur les nœuds : double-clic = valeurs par défaut, clic droit = allumer / éteindre le filtre, Maj + glisser = réglage fin. Sur chaque potard : survol = valeur affichée, double-clic = valeur par défaut. Le bouton **FFT** cache ou montre l'analyseur.
+2. Attrape le nœud **LP** (rose) et glisse-le vers la gauche jusqu'à ~1 kHz : le son s'assombrit.
+3. Glisse-le **vers le haut** : la résonance monte, un pic chante sur la coupure.
+4. **Molette** sur le nœud : la pente change en continu (6 à 72 dB/oct). **Clic droit** : allume / éteint ce filtre.
+5. La fréquence de chaque nœud est écrite en néon juste en dessous : **clique dessus pour la taper** (ex. `120`, `2k`), ou glisse dessus pour la régler.
+6. Icônes en haut : **Ladder** (rond, chaud), **Diode** (acide, nasillard), **Clean** (découpe propre).
+7. Potards : **Drive** (le filtre sature), **Drift** et **Spread** (élargissent et font vivre l'image stéréo), **Mix**.
+8. Tiroir **...** : **Res Comp** (à 100 % le grave reste quand la résonance monte), **Auto Gain**, **Analyseur** (on/off), **Oversampling**, **Output**, **Bypass**, **RND** + **Amount**.
 
 Bon à savoir :
-- **Oversampling** 1x = aucun délai. 2x (par défaut) et 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le plutôt à l'arrêt : un petit clic est possible au moment du changement.
+- **Oversampling** 1x = aucun délai. 2x (par défaut) et 4x = environ 1 ms de délai, compensé par Ableton. Change-le plutôt à l'arrêt.
 - Résonance à 100 % avec Drive au maximum : ça peut devenir fort. Un limiteur de sécurité évite les explosions, mais baisse **Output** si besoin.
-- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
 
 ---
 
