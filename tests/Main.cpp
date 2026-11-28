@@ -18,12 +18,15 @@ int main (int argc, char** argv)
         writeWav (dir.getChildFile ("00_sec.wav"), dry, fs);
         renderTape (dir, dry, fs);
         renderDistortion (dir, dry, fs);
+        renderComp (dir, dry, fs);
         return 0;
     }
 
     runTapeTests();
     std::printf ("\n");
     runDistortionTests();
+    std::printf ("\n");
+    failures += runCompTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");

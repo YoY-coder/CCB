@@ -31,13 +31,42 @@ public:
         juce::String paramID;
         float min = 0.0f, max = 1.0f;
         bool fullRangeAtMaxAmount = false;
+        float minAmount = 0.0f;   // en dessous de cet Amount, le parametre n'est pas touche
+        // Plage elargie, utilisee a la place de [min, max] quand Amount >= wideFromAmount
+        // (ex. feedback 15-75 %, jusqu'a 100 % seulement pour les grands tirages).
+        float wideFromAmount = 2.0f, wideMin = 0.0f, wideMax = 1.0f;
     };
 
     /** fullRangeAtMaxAmount : a Amount = 100 %, la plage s'ouvre a toute la course
         du parametre (ex. drive a fond permis seulement a 100 %). Desactive par defaut. */
     void add (const juce::String& paramID, float min, float max, bool fullRangeAtMaxAmount = false)
     {
-        ranges.push_back ({ paramID, juce::jmin (min, max), juce::jmax (min, max), fullRangeAtMaxAmount });
+        Range r;
+        r.paramID = paramID; r.min = juce::jmin (min, max); r.max = juce::jmax (min, max);
+        r.fullRangeAtMaxAmount = fullRangeAtMaxAmount;
+        ranges.push_back (r);
+    }
+
+    /** minAmount (0..1) : le parametre n'est tire au sort que si Amount >= minAmount
+        (ex. un mode extreme reserve aux grands tirages). */
+    void add (const juce::String& paramID, float min, float max, float minAmount)
+    {
+        Range r;
+        r.paramID = paramID; r.min = juce::jmin (min, max); r.max = juce::jmax (min, max);
+        r.minAmount = minAmount;
+        ranges.push_back (r);
+    }
+
+    /** Plage [min, max] en temps normal, elargie a [wideMin, wideMax] quand
+        Amount >= wideFromAmount. */
+    void addWidening (const juce::String& paramID, float min, float max,
+                      float wideFromAmount, float wideMin, float wideMax)
+    {
+        Range r;
+        r.paramID = paramID; r.min = juce::jmin (min, max); r.max = juce::jmax (min, max);
+        r.wideFromAmount = wideFromAmount;
+        r.wideMin = juce::jmin (wideMin, wideMax); r.wideMax = juce::jmax (wideMin, wideMax);
+        ranges.push_back (r);
     }
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
@@ -63,14 +92,17 @@ public:
         for (const auto& r : ranges)
         {
             auto* p = state.getParameter (r.paramID);
-            if (p == nullptr)
+            if (p == nullptr || amount < r.minAmount)
                 continue;
 
             const auto& range = p->getNormalisableRange();
             const float current = p->convertFrom0to1 (p->getValue());
             const bool discrete = p->isDiscrete() || p->isBoolean();
             const bool open = r.fullRangeAtMaxAmount && amount >= 0.999f;
-            float v = pick (current, open ? range.start : r.min, open ? range.end : r.max, amount, discrete, rng);
+            const bool wide = amount >= r.wideFromAmount;
+            const float lo = open ? range.start : (wide ? r.wideMin : r.min);
+            const float hi = open ? range.end   : (wide ? r.wideMax : r.max);
+            float v = pick (current, lo, hi, amount, discrete, rng);
             v = juce::jlimit (range.start, range.end, v);
 
             p->beginChangeGesture();

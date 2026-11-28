@@ -12,11 +12,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 option(CCB_BUILD_TESTS "Construire l'executable de tests DSP" ON)
-# VST3 partout, AU en plus sur macOS.
+# VST3 partout, + Audio Unit (AU) sur macOS (Logic, GarageBand ; Ableton lit aussi l'AU).
 if(APPLE)
     set(CCB_FORMATS "VST3;AU" CACHE STRING "Formats a produire (VST3;AU;Standalone)")
 else()
-    set(CCB_FORMATS "VST3" CACHE STRING "Formats a produire (VST3;Standalone)")
+    set(CCB_FORMATS "VST3" CACHE STRING "Formats a produire (VST3;AU;Standalone)")
 endif()
 
 # --- JUCE 8, fige a une version precise -------------------------------------
@@ -36,6 +36,7 @@ add_subdirectory(shared)
 # --- Un dossier par plugin ---------------------------------------------------
 add_subdirectory(plugins/CCBTape)
 add_subdirectory(plugins/CCBDistortion)
+add_subdirectory(plugins/CCBComp)
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

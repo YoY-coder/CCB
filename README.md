@@ -39,6 +39,9 @@ Chaque effet est une classe de `shared/dsp/`, sans aucune dependance a l'interfa
 | `process (AudioBuffer&)` | traitement temps reel : aucune allocation, aucun verrou |
 | `getLatencySamples()` | latence actuelle, lisible depuis n'importe quel fil |
 
+Les mesures utiles a un affichage passent par des atomiques (ex. `CompProcessor::getGainReductionDb()`,
+`getInputLevelDb()`, `getOutputLevelDb()`), sans verrou avec le fil audio.
+
 Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionnant leurs latences.
 
 ## Verifications automatiques

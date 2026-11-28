@@ -77,3 +77,7 @@ void renderTape (const juce::File& dir, const juce::AudioBuffer<float>& dry, dou
 void runDistortionTests();
 void renderDistortion (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 } // namespace ccbtest
+
+// CCB Comp (CompTests.cpp) : renvoient leur propre nombre d'echecs.
+int runCompTests();
+int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);

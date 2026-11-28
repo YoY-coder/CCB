@@ -2,14 +2,14 @@
 
 Il y a deux chemins :
 
-- **Chemin A, le plus simple** : télécharger le plugin déjà compilé par GitHub. Rien à installer à part le plugin.
+- **Chemin A, le plus simple** : télécharger les plugins déjà compilés par GitHub. Rien à installer à part les plugins.
 - **Chemin B** : compiler toi-même sur ton ordinateur (Visual Studio 2022 sur Windows, Xcode sur Mac). Utile pour modifier le code.
 
 Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
 
 ---
 
-## Chemin A : télécharger le plugin compilé
+## Chemin A : télécharger les plugins compilés
 
 1. Va sur https://github.com/YoY-coder/CCB/actions (connecte-toi à GitHub).
 2. Clique sur la ligne la plus haute qui a une **coche verte** (la dernière compilation réussie).
@@ -20,11 +20,13 @@ Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
 5. Un fichier `.zip` se télécharge. Double-clique dessus pour le décompresser : tu obtiens **`CCB Tape.vst3`** et **`CCB Distortion.vst3`**
    (sur Mac, en plus, les versions Audio Unit **`CCB Tape.component`** et **`CCB Distortion.component`**).
 
-Passe ensuite à « Installer le plugin ».
+Passe ensuite à « Installer les plugins ».
 
 ---
 
 ## Chemin B : compiler soi-même
+
+Une seule compilation fabrique **tous** les plugins de la suite.
 
 ### Windows (Visual Studio 2022)
 
@@ -61,7 +63,7 @@ La première fois, cette étape télécharge JUCE : compte 2 à 5 minutes.
 cmake --build build --config Release
 ```
 
-La compilation prend 5 à 10 minutes la première fois.
+La compilation prend 5 à 15 minutes la première fois.
 
 3. Les plugins sont ici :
    - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
@@ -152,7 +154,7 @@ cmake --build build --config Release
 
 ---
 
-## Installer le plugin
+## Installer les plugins
 
 Ferme Ableton Live avant de copier.
 
@@ -163,6 +165,8 @@ Ferme Ableton Live avant de copier.
 2. Copie-y les dossiers **`CCB Tape.vst3`** et **`CCB Distortion.vst3`** entiers. Windows demande une autorisation d'administrateur : accepte.
 
 ### macOS
+
+Ableton Live lit le VST3 **ou** l'AU : installe le VST3 (recommandé, mêmes projets que sur Windows). L'AU sert surtout à Logic et GarageBand.
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).
