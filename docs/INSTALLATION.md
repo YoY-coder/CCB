@@ -4,14 +4,14 @@ Plugins actuellement disponibles : **CCB Tape**, **CCB Distortion**, **CCB Comp*
 
 Il y a deux chemins :
 
-- **Chemin A, le plus simple** : télécharger les plugins déjà compilés par GitHub. Rien à installer à part les plugins.
+- **Chemin A, le plus simple** : télécharger le plugin déjà compilé par GitHub. Rien à installer à part le plugin.
 - **Chemin B** : compiler toi-même sur ton ordinateur (Visual Studio 2022 sur Windows, Xcode sur Mac). Utile pour modifier le code.
 
 Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
 
 ---
 
-## Chemin A : télécharger les plugins compilés
+## Chemin A : télécharger le plugin compilé
 
 1. Va sur https://github.com/YoY-coder/CCB/actions (connecte-toi à GitHub).
 2. Clique sur la ligne la plus haute qui a une **coche verte** (la dernière compilation réussie).
@@ -23,13 +23,11 @@ Dans les deux cas, on finit par la partie « Installer » puis « Ableton ».
    (`CCB Tape.vst3`, `CCB Distortion.vst3`, `CCB Comp.vst3`, `CCB Noise.vst3`, `CCB Delay.vst3`) ;
    sur Mac, en plus, les versions Audio Unit (`CCB Tape.component`, …, `CCB Delay.component`).
 
-Passe ensuite à « Installer les plugins ».
+Passe ensuite à « Installer le plugin ».
 
 ---
 
 ## Chemin B : compiler soi-même
-
-Une seule compilation fabrique **tous** les plugins de la suite.
 
 ### Windows (Visual Studio 2022)
 
@@ -161,7 +159,7 @@ cmake --build build --config Release
 
 ---
 
-## Installer les plugins
+## Installer le plugin
 
 Ferme Ableton Live avant de copier.
 
@@ -172,8 +170,6 @@ Ferme Ableton Live avant de copier.
 2. Copie-y les dossiers `.vst3` entiers (**`CCB Tape.vst3`**, **`CCB Distortion.vst3`**, **`CCB Comp.vst3`**, **`CCB Noise.vst3`**, **`CCB Delay.vst3`**). Windows demande une autorisation d'administrateur : accepte.
 
 ### macOS
-
-Ableton Live lit le VST3 **ou** l'AU : installe le VST3 (recommandé, mêmes projets que sur Windows). L'AU sert surtout à Logic et GarageBand.
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).

@@ -48,7 +48,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          for N in Tape Distortion Comp Noise Delay; do
+          for N in Tape Distortion Comp Noise Delay Crush; do
             lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3/Contents/MacOS/CCB $N"
             lipo -info "build/plugins/CCB$N/CCB${N}_artefacts/Release/AU/CCB $N.component/Contents/MacOS/CCB $N"
           done
@@ -71,9 +71,8 @@ jobs:
             curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
             unzip -oq pv.zip && PV=./pluginval.app/Contents/MacOS/pluginval
           fi
-          for N in Tape Distortion Comp Noise Delay; do
-            "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 \
-              "build/plugins/CCB$N/CCB${N}_artefacts/Release/VST3/CCB $N.vst3"
+          for p in build/plugins/*/*_artefacts/Release/VST3/*.vst3; do
+            "$PV" --strictness-level 10 --validate-in-process --timeout-ms 600000 "$p"
           done
 
       - name: Validation Audio Unit (auval, Mac)
@@ -87,13 +86,13 @@ jobs:
           auval -v aufx CCmp Ccbx
           auval -v aufx CNoi Ccbx
           auval -v aufx CDly Ccbx
+          auval -v aufx CCru Ccbx
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'
         run: |
           mkdir -p rendus && cd rendus
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
-          ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
 
       - name: Interface (ouverture, reouverture, taille, captures)
         if: runner.os == 'Linux'
@@ -104,6 +103,7 @@ jobs:
           xvfb-run -a ../build/tests/CCBCompSnapshot_artefacts/Release/CCBCompSnapshot .
           xvfb-run -a ../build/tests/CCBNoiseSnapshot_artefacts/Release/CCBNoiseSnapshot .
           xvfb-run -a ../build/tests/CCBDelaySnapshot_artefacts/Release/CCBDelaySnapshot .
+          xvfb-run -a ../build/tests/CCBCrushSnapshot_artefacts/Release/CCBCrushSnapshot .
           cp *.png ../rendus/
 
       - name: Mettre les rendus a disposition

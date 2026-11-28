@@ -26,6 +26,10 @@ namespace colours
     inline const juce::Colour coral      { 0xffff5f7e };
     inline const juce::Colour coralWarm  { 0xffff8a4c };
     inline const juce::Colour coralThin  { 0xffc9b8ff };
+    /** Blanc electrique et franges RVB (ecran qui glitche) : accent de CCB Crush. */
+    inline const juce::Colour electric   { 0xffeaf4ff };
+    inline const juce::Colour fringeRed  { 0xffff2e63 };
+    inline const juce::Colour fringeBlue { 0xff2ec8ff };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une

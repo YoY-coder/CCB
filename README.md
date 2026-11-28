@@ -40,15 +40,12 @@ Chaque effet est une classe de `shared/dsp/`, sans aucune dependance a l'interfa
 
 | Fonction | Role |
 |---|---|
-| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_...`), stables a vie |
-| `static addRandomRanges (Randomizer&)` | plages musicales pour RND (jamais output / bypass) |
+| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_`, `dist_`, `comp_`, `noise_`, `crush_`...), stables a vie |
+| `static addRandomRanges (Randomizer&)` | plages musicales pour RND (jamais output / bypass) ; plages elargies a Amount eleve, echelle log possible |
 | `attach (apvts)` | se branche sur les parametres de l'hote |
 | `prepare (sampleRate, blockSize)`, `reset()` | allocations et remise a zero, hors fil audio |
 | `process (AudioBuffer&)` | traitement temps reel : aucune allocation, aucun verrou |
 | `getLatencySamples()` | latence actuelle, lisible depuis n'importe quel fil |
-
-Les mesures utiles a un affichage passent par des atomiques (ex. `CompProcessor::getGainReductionDb()`,
-`getInputLevelDb()`, `getOutputLevelDb()`), sans verrou avec le fil audio.
 
 Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionnant leurs latences.
 

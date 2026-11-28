@@ -78,6 +78,8 @@ void runDistortionTests();
 void renderDistortion (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 void runDelayTests();
 void renderDelay (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+void runCrushTests();
+void renderCrush (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 } // namespace ccbtest
 
 // CCB Comp (CompTests.cpp) : renvoient leur propre nombre d'echecs.
