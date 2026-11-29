@@ -10,7 +10,8 @@ target_sources(CCBTests PRIVATE
     DelayTests.cpp
     CrushTests.cpp
     FilterTests.cpp
-    ReverbTests.cpp)
+    ReverbTests.cpp
+    RackTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0

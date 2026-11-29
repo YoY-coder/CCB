@@ -93,6 +93,7 @@ int renderFilter (const juce::File& dir, const juce::AudioBuffer<float>& dry, do
 
 // CCB Reverb (ReverbTests.cpp)
 int runReverbTests();
+int runRackTests();
 int renderReverb (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 int benchReverb();
 

@@ -18,7 +18,10 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CrushProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/ReverbProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/EqProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/MultibandProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/XyProcessor.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util

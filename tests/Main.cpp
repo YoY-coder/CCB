@@ -16,6 +16,8 @@ int main (int argc, char** argv)
         return benchNoise();
     if (argc >= 2 && juce::String (argv[1]) == "--bench-reverb")
         return benchReverb();
+    if (argc >= 2 && juce::String (argv[1]) == "--rack")
+        return runRackTests() == 0 ? 0 : 1;
     if (argc >= 2 && juce::String (argv[1]) == "--reverb")
         return runReverbTests() == 0 ? 0 : 1;
 
@@ -51,6 +53,8 @@ int main (int argc, char** argv)
     failures += runFilterTests();
     std::printf ("\n");
     failures += runReverbTests();
+    std::printf ("\n");
+    failures += runRackTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");
