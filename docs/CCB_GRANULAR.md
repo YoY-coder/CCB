@@ -21,13 +21,13 @@ C'est le premier **instrument** de la suite : les autres briques CCB sont des ef
 
 ```
                  ┌── Lane 1 (sample + warp + moteur de grains + couleurs) ──┐
-Note MIDI ──────►├── Lane 2 (idem)                                           ├──► Mixer ──► ADSR ──► Filtre CCB ──► Sortie
+Note MIDI ──────►├── Lane 2 (idem)                                           ├──► Mixer ──► Env. ──► Filtre CCB ──► Sortie
                  └── Lane 3 (idem)                                           ┘          (globale)   (HP + LP, pad XY)
 ```
 
 - Une note jouée déclenche une **voix**. Chaque voix fait tourner un nuage de grains dans **chacune des trois lanes**.
 - Polyphonie : nombre de voix réglable (valeur par défaut proposée : 8, max 16).
-- Une seule enveloppe **ADSR** globale, appliquée au mix des trois lanes, par voix.
+- Une seule enveloppe **DAHDSR** globale (à points, façon Vital), appliquée au mix des trois lanes, par voix.
 - Pas de feedback, pas de modulation (LFO, chaos), pas de Randomizer, pas d'effets embarqués autres que le filtre.
   Le reste se fera avec CCB Rack derrière.
 
@@ -42,7 +42,7 @@ Note MIDI ──────►├── Lane 2 (idem)                          
 | Chargement | Glisser-déposer d'un fichier audio (WAV, AIFF, FLAC et MP3) ou bouton "charger". Le sample est enregistré avec le preset. |
 | Accordage | **Demi-tons** (-24 à +24) et **centièmes** (-100 à +100), pour remettre le sample dans la bonne tonalité. |
 | Détection de note | Bonus : propose automatiquement l'accordage à partir de la note détectée dans le sample. |
-| Suivi du clavier | Interrupteur **Key**. Activé par défaut : la note jouée transpose les grains, une voix par note. Désactivé : la lane joue à hauteur fixe (texture qui ne suit pas la mélodie) et ne fait tourner **qu'un seul nuage**, tant qu'au moins une touche est tenue : un accord de 4 notes ne multiplie pas la texture par 4. Ce nuage suit l'ADSR (attaque à la première touche, release quand la dernière est relâchée). |
+| Suivi du clavier | Interrupteur **Key**. Activé par défaut : la note jouée transpose les grains, une voix par note. Désactivé : la lane joue à hauteur fixe (texture qui ne suit pas la mélodie) et ne fait tourner **qu'un seul nuage**, tant qu'au moins une touche est tenue : un accord de 4 notes ne multiplie pas la texture par 4. Ce nuage suit l'enveloppe (attaque à la première touche, release quand la dernière est relâchée). |
 
 ### 3.2 Warp (loops)
 
@@ -172,7 +172,7 @@ Maquette interactive : https://claude.ai/artifact/F1q5EL5CPZ81rQewVrWaPR
 
 ### v1 : l'instrument jouable
 - Trois lanes : chargement, accordage, Key, mixage
-- Moteur de grains complet (3.3), polyphonie, ADSR
+- Moteur de grains complet (3.3), polyphonie, enveloppe DAHDSR à points
 - Écran : forme d'onde et grains néon, point de lecture attrapable à la souris
 - Filtre global et pad XY
 - Sauvegarde des presets avec les samples
