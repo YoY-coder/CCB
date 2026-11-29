@@ -1,7 +1,12 @@
 name: Compilation
 
+# Compilation complete (tous les plugins, Windows + Mac + Linux, tests, pluginval) :
+# seulement sur main (elle remplace les zips "derniere-version"), sur les pull requests,
+# ou a la demande (Actions > Compilation > Run workflow). Les branches de travail
+# utilisent la compilation rapide rack-windows.yml.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 option(CCB_BUILD_TESTS "Construire l'executable de tests DSP" ON)
+option(CCB_LTO "Optimisation a l'edition des liens (plus lent a compiler, un peu plus rapide a l'usage)" ON)
 # VST3 partout, plus Audio Unit (AU) sur macOS.
 if(APPLE)
     set(CCB_DEFAULT_FORMATS "VST3;AU")

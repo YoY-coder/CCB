@@ -33,5 +33,5 @@ target_link_libraries(CCBRack
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
+        $<$<BOOL:${CCB_LTO}>:juce::juce_recommended_lto_flags>
         juce::juce_recommended_warning_flags)

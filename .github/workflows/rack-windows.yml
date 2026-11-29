@@ -1,0 +1,49 @@
+name: CCB Rack (Windows, rapide)
+
+# Compilation rapide pour tester CCB Rack : Windows seulement, uniquement le plugin
+# CCB Rack (VST3), sans les outils de test ni l'optimisation LTO.
+# Lancee a chaque envoi sur une branche de travail (pas sur main, qui a la
+# compilation complete), ou a la demande (Actions > CCB Rack (Windows, rapide) > Run workflow).
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+# Un nouvel envoi annule la compilation precedente encore en cours.
+concurrency:
+  group: rack-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rack:
+    name: CCB Rack - Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configuration
+        shell: bash
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DCCB_BUILD_TESTS=OFF -DCCB_LTO=OFF
+
+      - name: Compilation (CCB Rack seulement)
+        run: cmake --build build --config Release --target CCBRack_VST3 --parallel 4
+
+      - name: Paquet
+        shell: bash
+        run: |
+          set -e
+          rm -rf livraison && mkdir -p livraison/CCB/VST3
+          cp -R "build/plugins/CCBRack/CCBRack_artefacts/Release/VST3/CCB Rack.vst3" livraison/CCB/VST3/
+          {
+            echo "CCB Rack (Windows, VST3) - version de test"
+            echo "Copier 'CCB Rack.vst3' dans C:\\Program Files\\Common Files\\VST3, puis rescanner dans Ableton."
+            echo "Version : $(git describe --always) du $(date -u +%Y-%m-%d)"
+          } > livraison/CCB/LISEZMOI.txt
+          ls -R livraison/CCB | head -20
+
+      - name: Mettre le paquet a disposition (Actions > Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCB-Rack-Windows
+          path: livraison/CCB/
+          retention-days: 14
