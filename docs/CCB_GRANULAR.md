@@ -52,6 +52,9 @@ Quand on importe une loop, on peut la **caler au tempo** du projet comme dans un
 - **Tempo d'origine** détecté automatiquement et modifiable à la main.
 - **Marqueurs de warp** posés sur la forme d'onde : double-clic pour en ajouter, glisser pour déplacer, clic droit pour supprimer.
   Des marqueurs proposés automatiquement sur les transitoires servent de points d'accroche.
+- **Aimant** : en maintenant **Alt** (Option sur Mac) pendant qu'on tire un marqueur, il se cale sur la grille.
+  La sous-division se choisit **en bas à droite de l'écran de la lane** : 1 mesure, 1/2, 1/4, 1/8, 1/16, 1/32, 1/8 T, 1/16 T.
+  La grille (mesures, temps, sous-divisions) est dessinée sur la forme d'onde.
 - **Quatre algorithmes** :
 
 | Mode | Pour quoi | Principe |
@@ -75,17 +78,18 @@ tout en restant granulée.
 | Réglage | Plage | Détail |
 |---|---|---|
 | **Position** | 0 à 100 % | Où les grains sont pris dans le sample |
-| **Scan** | -400 % à +400 % de la vitesse normale | Défilement automatique de la position ; 0 = figé, négatif = à l'envers. **Sync** : en mesures / temps quand le warp est actif |
+| **Scan** | bipolaire | Défilement automatique de la position. À midi : **Arrêt** (zone morte). À droite : à l'endroit, à gauche : à l'envers. Libre : jusqu'à ×4 la vitesse normale. **Sync** : ×1/8, ×1/4, ×1/2, ×1, ×2, ×4 calés sur le tempo (×1 = la loop warpée défile exactement au tempo) |
 | **Spray** | 0 à 100 % | Aléa sur la position de chaque grain |
 | **Taille** | 1 ms à 2 s | Durée d'un grain. **Sync** : en divisions de temps (1/64 à 1 mesure, pointé, triolet) |
 | **Densité** | 0,5 à 200 grains / s | **Sync** : en divisions de temps |
 | **Mode de densité** | Synchrone / Nuage | Synchrone : grains réguliers (son plus tonal). Nuage : grains à des instants aléatoires |
 | **Pitch** | -24 à +24 demi-tons | Transposition des grains (en plus de l'accordage et du clavier) |
-| **Aléa de pitch** | 0 à 24 demi-tons | Avec option **quantifier** sur une gamme (chromatique, majeure, mineure, pentatonique, octaves / quintes) |
+| **Aléa de pitch** | 0 à 1200 centièmes | Désaccord aléatoire de chaque grain, en **centièmes** (courbe progressive : très fin sur la première moitié de la course) |
+| **Octave** | bipolaire | À midi : rien. À gauche : probabilité qu'un grain sorte **une octave plus bas**. À droite : probabilité qu'il sorte **une octave plus haut** (100 % en butée) |
 | **Reverse** | 0 à 100 % | Probabilité qu'un grain soit lu à l'envers |
 | **Fenêtre** | Hann, Gauss, Triangle, Trapèze, Percussive | Forme du grain, plus un réglage continu de **forme** (douceur / attaque) |
 | **Spread** | 0 à 100 % | Panoramique aléatoire de chaque grain |
-| **Freeze** | on / off | Fige la position : nappe infinie à partir de l'endroit courant |
+| **Freeze** | on / off | Fige la tête de lecture **sans toucher au réglage de Scan** : une pause instantanée sur un endroit qui sonne bien. Relâché, le Scan reprend comme avant. (Scan sur Arrêt = réglage permanent) |
 
 ### 3.4 Grains colorés
 
@@ -124,29 +128,45 @@ Volume, pan, **mute**, **solo**.
 
 | Élément | Détail |
 |---|---|
-| **ADSR** | Attaque, Decay, Sustain, Release, sur le mix des lanes |
-| **Polyphonie** | Nombre de voix, plus un mode mono / legato |
-| **Mixer** | Trois sliders verticaux, un par lane, aux couleurs des lanes |
-| **Filtre CCB** | Repris de `FilterProcessor` (HP + LP colorés, pente, résonance), commandé par un **pad XY** (X = coupure, Y = résonance) dans un coin de l'interface |
+| **Enveloppe** | Une seule, sur le mix des lanes. **DAHDSR** : Delay, Attaque, Hold, Decay, Sustain, Release. Réglable **à la main sur un écran, façon Vital** : on tire les points (temps, et niveau de sustain), on tire la poignée au milieu de chaque segment pour le **courber** (exponentiel / logarithmique), double-clic sur une poignée = droite. Zoom automatique de l'écran. Potards en dessous pour le réglage précis |
+| **Jeu** | Poly / Mono / Legato, nombre de voix (1 à 16), Glide |
+| **Volumes** | Le volume de chaque lane est dans l'en-tête de la lane (fader horizontal à sa couleur), à côté de M / S |
+| **Filtre CCB** | **Le module CCB Filter complet**, mêmes options (`FilterProcessor` et `FilterScreen` réutilisés) : HP et LP colorés (on / off, fréquence, résonance, pente continue 6 à 72 dB/oct), modes **Ladder / Diode / Clean**, Drive, Drift, Spread, Mix ; réglages fins : Res Comp, Auto Gain, Oversampling 1x / 2x / 4x, Analyseur, Output, Bypass. Le pad XY, c'est l'écran du filtre : chaque nœud HP / LP se tire (horizontal = fréquence, vertical = résonance, molette = pente, clic droit = on / off) |
 | **Master** | Volume de sortie |
 
 ---
 
 ## 5. Interface
 
-- Direction artistique CCB (polices, `CCBLookAndFeel`), poussée vers le **liminal / vaporwave** : fond sombre,
-  lueurs néon, légère brume.
-- **Trois bandes empilées**, toujours visibles. Dans chaque bande : la forme d'onde en grand, puis une rangée de **potards**
-  en dessous. Interrupteurs (Key, Warp, Freeze, Sync, mode de densité) en petits boutons lumineux.
-- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 violet**.
-- Colonne ou bandeau global : ADSR, polyphonie, mixer, pad XY du filtre, master.
-- Taille de fenêtre de l'ordre de **1400 × 950**, redimensionnable.
-- Les réglages de warp et les couleurs de grain (moins utilisés) peuvent s'ouvrir dans un tiroir (`CCBDrawer`) par lane
-  pour ne pas surcharger la rangée de potards.
+### Orchestration de l'écran
 
-**Étape suivante avant le code : une maquette visuelle** pour valider la disposition et le rendu néon.
+Avec 14 potards par lane, l'enveloppe et le filtre complet, l'interface est la plus dense de la suite. Organisation retenue :
 
----
+```
+┌ Barre : logo · preset · Jeu (Poly/Mono/Legato, voix, Glide) · tempo · Master ─────────────────────────┐
+├ LANE 1 : en-tête (sample, accord, Key, Warp, Sync, Nuage, Freeze, Vol, M, S) ┬ ENVELOPPE              │
+│          forme d'onde + pied d'écran (état, aimant, grille)                  │ écran à points + 6      │
+│          Lecture · Grain · Hauteur · Espace · Grains colorés                 │ potards                 │
+├ LANE 2 (idem)                                                                ├ FILTRE (CCB Filter)     │
+├ LANE 3 (idem)                                                                │ modes, écran, 4 potards │
+└──────────────────────────────────────────────────────────────────────────────┴ tiroir réglages fins ────┘
+```
+
+- Les volumes des lanes passent dans leurs en-têtes et le Master dans la barre du haut : plus de mixer séparé,
+  ce qui libère la colonne de droite pour l'enveloppe et le filtre.
+- Les réglages peu utilisés vont dans des **tiroirs** (`CCBDrawer`) : réglages fins du filtre, et plus tard détails du warp.
+- **Taille** : les autres CCB ont une base de 1000 × 600 ; CCB Granular a sa propre base, environ **1480 × 1000**,
+  avec le même zoom mémorisé que le reste de la suite (`WindowSize`, de 60 % à 250 %), pour tenir sur un écran
+  de portable à 75 %.
+
+### Rendu
+
+- Direction artistique CCB (polices, `CCBLookAndFeel`), poussée vers le **liminal / vaporwave** : fond sombre, lueurs néon, légère brume.
+- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 violet**. Section globale en blanc givré, filtre en vert acide (comme CCB Filter).
+- Grains : lueur dont la taille suit la taille du grain ; teinte décalée pour les grains colorés ; trainée pour les grains à l'envers ;
+  petit anneau pour les grains transposés à l'octave.
+
+Maquette interactive : https://claude.ai/artifact/F1q5EL5CPZ81rQewVrWaPR
 
 ## 6. Découpage en versions
 
@@ -186,3 +206,8 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 - Pas de bouton "Play" de lecture normale de la loop warpée.
 - **MP3** accepté en plus de WAV, AIFF et FLAC.
 - Point de lecture déplaçable à la souris (voir 3.5).
+- Aimant des marqueurs de warp avec Alt, sous-division en bas à droite de l'écran.
+- Aléa de pitch en centièmes + potard Octave bipolaire. La quantification sur une gamme est retirée (l'Octave couvre les sauts musicaux).
+- Scan bipolaire avec Arrêt au centre, en libre comme en Sync.
+- Enveloppe DAHDSR à points façon Vital.
+- Filtre : module CCB Filter complet, mêmes options.
