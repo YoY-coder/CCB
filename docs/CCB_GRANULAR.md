@@ -85,6 +85,7 @@ tout en restant granulée.
 | **Mode de densité** | Synchrone / Nuage | Synchrone : grains réguliers (son plus tonal). Nuage : grains à des instants aléatoires |
 | **Pitch** | -24 à +24 demi-tons | Transposition des grains (en plus de l'accordage et du clavier) |
 | **Aléa de pitch** | 0 à 1200 centièmes | Désaccord aléatoire de chaque grain, en **centièmes** (courbe progressive : très fin sur la première moitié de la course) |
+| **Q** (quantifier) | on / off, par lane | Off : l'aléa est libre, en centièmes. On : chaque grain est arrondi sur la note la plus proche de la **gamme globale** (voir 4), l'aléa s'affiche alors en demi-tons (± 0 à 12) |
 | **Octave** | bipolaire | À midi : rien. À gauche : probabilité qu'un grain sorte **une octave plus bas**. À droite : probabilité qu'il sorte **une octave plus haut** (100 % en butée) |
 | **Reverse** | 0 à 100 % | Probabilité qu'un grain soit lu à l'envers |
 | **Fenêtre** | Hann, Gauss, Triangle, Trapèze, Percussive | Forme du grain, plus un réglage continu de **forme** (douceur / attaque) |
@@ -130,6 +131,7 @@ Volume, pan, **mute**, **solo**.
 |---|---|
 | **Enveloppe** | Une seule, sur le mix des lanes. **DAHDSR** : Delay, Attaque, Hold, Decay, Sustain, Release. Réglable **à la main sur un écran, façon Vital** : on tire les points (temps, et niveau de sustain), on tire la poignée au milieu de chaque segment pour le **courber** (exponentiel / logarithmique), double-clic sur une poignée = droite. Zoom automatique de l'écran. Potards en dessous pour le réglage précis |
 | **Jeu** | Poly / Mono / Legato, nombre de voix (1 à 16), Glide |
+| **Gamme** | Une seule pour tout l'instrument (les trois lanes jouent dans la même tonalité), dans la barre du haut : **tonique** (Do à Si) + **gamme** dans une liste (Chromatique, Majeure, Mineure, Dorien, Phrygien, Lydien, Mixolydien, Mineure harmonique, Penta majeure, Penta mineure, Blues, Par tons, Accord majeur, Accord mineur, Quintes, Octaves) + un **mini clavier de 12 notes** qui montre les notes retenues : un clic ajoute ou retire une note, la gamme passe alors en **Perso**. Gamme **absolue** : les grains tombent sur les notes de la tonalité quelle que soit la note jouée, ce qui reste juste quand on joue des accords. Suppose que le sample est bien accordé (réglage Accord de la lane) |
 | **Volumes** | Le volume de chaque lane est dans l'en-tête de la lane (fader horizontal à sa couleur), à côté de M / S |
 | **Filtre CCB** | **Le module CCB Filter complet**, mêmes options (`FilterProcessor` et `FilterScreen` réutilisés) : HP et LP colorés (on / off, fréquence, résonance, pente continue 6 à 72 dB/oct), modes **Ladder / Diode / Clean**, Drive, Drift, Spread, Mix ; réglages fins : Res Comp, Auto Gain, Oversampling 1x / 2x / 4x, Analyseur, Output, Bypass. Le pad XY, c'est l'écran du filtre : chaque nœud HP / LP se tire (horizontal = fréquence, vertical = résonance, molette = pente, clic droit = on / off) |
 | **Master** | Volume de sortie |
@@ -207,7 +209,7 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 - **MP3** accepté en plus de WAV, AIFF et FLAC.
 - Point de lecture déplaçable à la souris (voir 3.5).
 - Aimant des marqueurs de warp avec Alt, sous-division en bas à droite de l'écran.
-- Aléa de pitch en centièmes + potard Octave bipolaire. La quantification sur une gamme est retirée (l'Octave couvre les sauts musicaux).
+- Aléa de pitch en centièmes + potard Octave bipolaire. Quantification gardée : bouton Q par lane, gamme globale (tonique + liste + mini clavier perso) dans la barre du haut.
 - Scan bipolaire avec Arrêt au centre, en libre comme en Sync.
 - Enveloppe DAHDSR à points façon Vital.
 - Filtre : module CCB Filter complet, mêmes options.
