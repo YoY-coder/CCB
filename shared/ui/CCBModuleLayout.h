@@ -72,6 +72,15 @@ public:
     /** Valeur neon cliquable dans la bande sous l'ecran (2 a 4 conseillees). */
     void addReadout (CCBValueReadout& readout, int width = 300);
 
+    /** Optionnel : remplace la rangee de 6 potards par une zone de reglages plus
+        haute (sections de CCB Reverb...). Elle occupe le bas de la facade, l'ecran
+        raccourcit d'autant. Sans appel, le gabarit est inchange. */
+    void setControlArea (juce::Component& area, int height);
+    /** Optionnel : sans tiroir (bouton "..." et petit RND de l'ecran caches), quand
+        Output / Bypass / RND sont deja en facade. */
+    void setDrawerEnabled (bool enabled);
+    bool isDrawerEnabled() const noexcept { return drawerEnabled; }
+
     /** A appeler une fois tout ajoute : le tiroir connait alors son contenu. */
     void finishLayout();
 
@@ -113,6 +122,7 @@ protected:
 private:
     void layoutDrawer();
     juce::Rectangle<int> screenArea() const;
+    int controlTop() const;
     juce::Rectangle<int> drawerArea() const;
     juce::Rectangle<float> titleNameArea() const;
     void computeHeaderTexts();
@@ -120,6 +130,9 @@ private:
     juce::Component* screen = nullptr;
     juce::Component* modeIcons = nullptr;
     int modeIconsWidth = 0;
+    juce::Component* controlArea = nullptr;
+    int controlHeight = 0;
+    bool drawerEnabled = true;
     std::vector<std::pair<juce::Component*, int>> headerItems;
     std::vector<std::pair<CCBValueReadout*, int>> readouts;
 

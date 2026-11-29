@@ -33,6 +33,10 @@ namespace colours
     // Accents propres a chaque plugin (meme luminosite neon que cyan / magenta)
     inline const juce::Colour violet     { 0xffb45cff };   // CCB Filter
     inline const juce::Colour acid       { 0xff9dff5c };   // CCB Filter, mode Diode / analyseur
+    /** Bleu pale neon (une lumiere dans le brouillard), bleu nuit et givre : CCB Reverb. */
+    inline const juce::Colour fogBlue    { 0xff8ccaff };
+    inline const juce::Colour nightBlue  { 0xff2c3f9a };
+    inline const juce::Colour frost      { 0xffe2f3ff };
 }
 
 /** Mesures de reference (grille de 4 px). L'interface est dessinee a une

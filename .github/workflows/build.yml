@@ -16,6 +16,7 @@ env:
     CCBNoise:CCB Noise:CNoi
     CCBDelay:CCB Delay:CDly
     CCBCrush:CCB Crush:CCru
+    CCBReverb:CCB Reverb:CRvb
 
 jobs:
   build:
@@ -102,6 +103,7 @@ jobs:
           mkdir -p rendus && cd rendus
           ../build/tests/CCBTests_artefacts/Release/CCBTests --render .
           ../build/tests/CCBTests_artefacts/Release/CCBTests --bench
+          ../build/tests/CCBTests_artefacts/Release/CCBTests --bench-reverb
 
       - name: Interface (ouverture, reouverture, taille, captures)
         if: runner.os == 'Linux'

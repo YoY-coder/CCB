@@ -1,4 +1,5 @@
 #include "CCBModuleLayout.h"
+#include "CCBSections.h"
 
 namespace ccb
 {
@@ -68,6 +69,32 @@ void CCBModuleLayout::setModeIcons (juce::Component& icons, int width)
     addAndMakeVisible (icons);
 }
 
+void CCBModuleLayout::setControlArea (juce::Component& area, int height)
+{
+    controlArea = &area;
+    controlHeight = juce::jlimit (knobHeight, H - screenTop - 120, height);
+    knobRow.setVisible (false);
+    addAndMakeVisible (area);
+    drawerHolder.toFront (false);
+    screenRnd.toFront (false);
+}
+
+void CCBModuleLayout::setDrawerEnabled (bool enabled)
+{
+    drawerEnabled = enabled;
+    drawerButton.setVisible (enabled);
+    drawerHolder.setVisible (enabled);
+    screenRnd.setVisible (enabled && ! drawerGoal);
+    if (! enabled)
+    {
+        drawerGoal = false;
+        drawerPos = 0.0f;
+        if (context.drawerOpen != nullptr) *context.drawerOpen = false;
+        drawerButton.setToggleState (false, juce::dontSendNotification);
+    }
+    resized();
+}
+
 void CCBModuleLayout::addHeaderItem (juce::Component& item, int width)
 {
     headerItems.push_back ({ &item, width });
@@ -91,16 +118,21 @@ void CCBModuleLayout::finishLayout()
 }
 
 //==============================================================================
+int CCBModuleLayout::controlTop() const
+{
+    return controlArea != nullptr ? knobTop + knobHeight - controlHeight : knobTop;
+}
+
 juce::Rectangle<int> CCBModuleLayout::screenArea() const
 {
-    const int bottom = knobTop - 8 - (readouts.empty() ? 0 : readoutHeight + 4);
+    const int bottom = controlTop() - 8 - (readouts.empty() ? 0 : readoutHeight + 4);
     return { margin, screenTop, W - 2 * margin, bottom - screenTop };
 }
 
 juce::Rectangle<int> CCBModuleLayout::drawerArea() const
 {
     // Le tiroir couvre l'ecran et la bande des valeurs : toute la hauteur disponible
-    return { margin, screenTop, W - 2 * margin, knobTop - 8 - screenTop };
+    return { margin, screenTop, W - 2 * margin, controlTop() - 8 - screenTop };
 }
 
 juce::Rectangle<float> CCBModuleLayout::titleNameArea() const
@@ -120,7 +152,7 @@ void CCBModuleLayout::computeHeaderTexts()
     versionArea  = { subtitleArea.getRight() + 16.0f, 16.0f, verW, 28.0f };
 
     // Ce qui est occupe a droite (icones, elements, bouton du tiroir)
-    float rightStart = (float) (W - margin - drawerButtonW);
+    float rightStart = (float) (drawerEnabled ? W - margin - drawerButtonW : W - margin);
     if (modeIcons != nullptr)       rightStart = (float) modeIcons->getX();
     for (const auto& [c, w] : headerItems)
         rightStart = juce::jmin (rightStart, (float) c->getX());
@@ -135,6 +167,8 @@ void CCBModuleLayout::resized()
     int x = W - margin - drawerButtonW;
     drawerButton.setBounds (x, headerY, drawerButtonW, headerH);
     x -= 16;
+    if (! drawerEnabled)
+        x = W - margin;
     if (modeIcons != nullptr)
     {
         x -= modeIconsWidth;
@@ -170,6 +204,8 @@ void CCBModuleLayout::resized()
     }
 
     knobRow.setBounds (margin, knobTop, W - 2 * margin, knobHeight);
+    if (controlArea != nullptr)
+        controlArea->setBounds (margin, controlTop(), W - 2 * margin, controlHeight);
 
     drawerHolder.setBounds (drawerArea());
     layoutDrawer();
@@ -221,9 +257,9 @@ void CCBModuleLayout::tick()
     // Tiroir anime (meme vitesse que celui de CCB Delay)
     if (context.drawerOpen != nullptr && context.drawerOpen->load() != drawerGoal)
     {
-        drawerGoal = context.drawerOpen->load();
+        drawerGoal = drawerEnabled && context.drawerOpen->load();
         drawerButton.setToggleState (drawerGoal, juce::dontSendNotification);
-        screenRnd.setVisible (! drawerGoal);
+        screenRnd.setVisible (drawerEnabled && ! drawerGoal);
     }
     const float goal = drawerGoal ? 1.0f : 0.0f;
     if (std::abs (drawerPos - goal) > 0.001f)
@@ -257,10 +293,11 @@ void CCBModuleLayout::randomize()
 
 void CCBModuleLayout::setDrawerOpenImmediately (bool open)
 {
+    open = open && drawerEnabled;
     drawerGoal = open;
     if (context.drawerOpen != nullptr) *context.drawerOpen = open;
     drawerButton.setToggleState (open, juce::dontSendNotification);
-    screenRnd.setVisible (! open);
+    screenRnd.setVisible (drawerEnabled && ! open);
     drawerPos = open ? 1.0f : 0.0f;
     layoutDrawer();
 }
@@ -281,12 +318,13 @@ juce::StringArray CCBModuleLayout::findLayoutProblems() const
     add ("titre", titleNameArea().getSmallestIntegerContainer().withLeft (20));
     if (showSubtitle) add ("sous-titre", subtitleArea.getSmallestIntegerContainer());
     if (showVersion)  add ("version", versionArea.getSmallestIntegerContainer());
-    add ("bouton tiroir", drawerButton.getBounds());
+    if (drawerEnabled) add ("bouton tiroir", drawerButton.getBounds());
     if (modeIcons != nullptr) add ("icones de mode", modeIcons->getBounds());
     for (const auto& [c, w] : headerItems) add ("element d'en-tete " + c->getName(), c->getBounds());
     if (screen != nullptr) add ("ecran", screen->getBounds());
     for (const auto& [r, w] : readouts) add ("valeur " + r->getText(), r->getBounds());
-    add ("rangee de potards", knobRow.getBounds());
+    if (controlArea != nullptr) add ("zone de reglages", controlArea->getBounds());
+    else                        add ("rangee de potards", knobRow.getBounds());
     add ("pied de page", { 20, H - 22, W - 40, 20 });
 
     for (size_t i = 0; i < items.size(); ++i)
@@ -298,6 +336,9 @@ juce::StringArray CCBModuleLayout::findLayoutProblems() const
                 problems.add (items[i].name + " chevauche " + items[j].name);
     }
 
+    if (auto* sections = dynamic_cast<const CCBSections*> (controlArea))
+        problems.addArray (sections->findProblems());
+
     // Cases de la rangee de potards
     for (int i = 0; i < knobRow.getNumCells(); ++i)
         for (int j = i + 1; j < knobRow.getNumCells(); ++j)
@@ -305,10 +346,10 @@ juce::StringArray CCBModuleLayout::findLayoutProblems() const
                 problems.add ("potards " + juce::String (i) + " et " + juce::String (j) + " se chevauchent");
 
     // Le tiroir doit tout contenir
-    if (drawer.requiredHeight() > drawerArea().getHeight())
+    if (drawerEnabled && drawer.requiredHeight() > drawerArea().getHeight())
         problems.add ("tiroir trop haut : " + juce::String (drawer.requiredHeight()) + " px pour "
                       + juce::String (drawerArea().getHeight()));
-    if (drawer.preferredWidth > drawerArea().getWidth())
+    if (drawerEnabled && drawer.preferredWidth > drawerArea().getWidth())
         problems.add ("tiroir trop large");
     return problems;
 }

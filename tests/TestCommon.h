@@ -91,6 +91,11 @@ int renderComp (const juce::File& dir, const juce::AudioBuffer<float>& dry, doub
 int runFilterTests();
 int renderFilter (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 
+// CCB Reverb (ReverbTests.cpp)
+int runReverbTests();
+int renderReverb (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+int benchReverb();
+
 int runNoiseTests();
 int renderNoise (const juce::File& dir);
 int benchNoise();

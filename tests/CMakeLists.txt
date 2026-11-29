@@ -9,7 +9,8 @@ target_sources(CCBTests PRIVATE
     NoiseTests.cpp
     DelayTests.cpp
     CrushTests.cpp
-    FilterTests.cpp)
+    FilterTests.cpp
+    ReverbTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -69,3 +70,4 @@ ccb_add_snapshot(Noise      CCBNoise      ccb_noise      noise_aType)
 ccb_add_snapshot(Delay      CCBDelay      ccb_delay      dly_mode)
 ccb_add_snapshot(Crush      CCBCrush      ccb_crush      crush_mode)
 ccb_add_snapshot(Filter     CCBFilter     ccb_filter     filt_mode)
+ccb_add_snapshot(Reverb     CCBReverb     ccb_reverb     rev_character)

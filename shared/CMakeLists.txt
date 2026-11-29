@@ -16,7 +16,9 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/noise/NoiseGenerators.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/DelayProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CrushProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/ReverbProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util
@@ -44,7 +46,8 @@ target_sources(ccb_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBVuMeter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseScope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBSections.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
     ccb_util
@@ -82,3 +85,4 @@ ccb_add_panel(Noise      NoiseScreen)
 ccb_add_panel(Delay      EchoDisplay)
 ccb_add_panel(Crush)
 ccb_add_panel(Filter     FilterScreen)
+ccb_add_panel(Reverb     ReverbScreen)

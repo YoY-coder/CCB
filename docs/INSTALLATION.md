@@ -29,7 +29,7 @@ Double-clique sur le zip pour le décompresser. Tu obtiens toujours le même dos
 CCB/
   LISEZMOI.txt
   VST3/   CCB Tape.vst3, CCB Distortion.vst3, CCB Filter.vst3, CCB Comp.vst3,
-          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3
+          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3, CCB Reverb.vst3
   AU/     les mêmes en .component (Mac seulement)
 ```
 
@@ -83,12 +83,14 @@ cmake --build build --config Release
 
 La compilation prend 5 à 15 minutes la première fois.
 
-3. Les plugins sont ici (un dossier par plugin, même modèle pour les sept) :
+3. Les plugins sont ici (un dossier par plugin, même modèle pour les huit) :
    - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
    - `Documents\CCB\build\plugins\CCBDistortion\CCBDistortion_artefacts\Release\VST3\CCB Distortion.vst3`
    - `Documents\CCB\build\plugins\CCBComp\CCBComp_artefacts\Release\VST3\CCB Comp.vst3`
    - `Documents\CCB\build\plugins\CCBNoise\CCBNoise_artefacts\Release\VST3\CCB Noise.vst3`
    - `Documents\CCB\build\plugins\CCBCrush\CCBCrush_artefacts\Release\VST3\CCB Crush.vst3`
+   - `Documents\CCB\build\plugins\CCBReverb\CCBReverb_artefacts\Release\VST3\CCB Reverb.vst3`
+   - et de même pour `CCBFilter` et `CCBDelay`.
 
 4. Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 
@@ -154,7 +156,9 @@ Les plugins sont ici (binaire universel Intel + Apple Silicon), en VST3 et en Au
 - `~/Documents/CCB/build/plugins/CCBTape/CCBTape_artefacts/Release/AU/CCB Tape.component`
 - `~/Documents/CCB/build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/VST3/CCB Distortion.vst3`
 - `~/Documents/CCB/build/plugins/CCBDistortion/CCBDistortion_artefacts/Release/AU/CCB Distortion.component`
-- et de même pour `CCBComp`, `CCBNoise` et `CCBCrush`, par exemple
+- `~/Documents/CCB/build/plugins/CCBReverb/CCBReverb_artefacts/Release/VST3/CCB Reverb.vst3`
+- `~/Documents/CCB/build/plugins/CCBReverb/CCBReverb_artefacts/Release/AU/CCB Reverb.component`
+- et de même pour `CCBComp`, `CCBNoise`, `CCBFilter`, `CCBDelay` et `CCBCrush`, par exemple
   `~/Documents/CCB/build/plugins/CCBCrush/CCBCrush_artefacts/Release/VST3/CCB Crush.vst3` et
   `~/Documents/CCB/build/plugins/CCBCrush/CCBCrush_artefacts/Release/AU/CCB Crush.component`
 
@@ -164,7 +168,7 @@ Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBCrush_VST3** (ou **CCBCrush_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
+*Variante avec l'interface d'Xcode* : après `cmake -S . -B build -G Xcode`, ouvre `build/CCB.xcodeproj`, choisis la cible **CCBReverb_VST3** (ou **CCBReverb_AU**, **CCBTape_VST3**...), puis menu **Product > Build For > Running**.
 
 **Mettre à jour plus tard** :
 
@@ -186,13 +190,13 @@ Ferme Ableton Live avant de copier.
 
 1. Ouvre l'Explorateur et va dans `C:\Program Files\Common Files\VST3`
    (colle ce chemin dans la barre d'adresse de l'Explorateur).
-2. Copie-y **tout le contenu** du dossier `CCB\VST3` du zip (les sept dossiers `CCB … .vst3`). Si Windows demande de remplacer, réponds **Remplacer** (c'est la mise à jour). Windows demande une autorisation d'administrateur : accepte.
+2. Copie-y **tout le contenu** du dossier `CCB\VST3` du zip (les huit dossiers `CCB … .vst3`). Si Windows demande de remplacer, réponds **Remplacer** (c'est la mise à jour). Windows demande une autorisation d'administrateur : accepte.
 
 ### macOS
 
 1. Dans le Finder, menu **Aller > Aller au dossier…** et colle : `~/Library/Audio/Plug-Ins/VST3`
    (si le dossier `VST3` n'existe pas, crée-le).
-2. Copie-y **tout le contenu** du dossier `CCB/VST3` du zip (les sept `CCB … .vst3`). Si le Finder demande, choisis **Remplacer**.
+2. Copie-y **tout le contenu** du dossier `CCB/VST3` du zip (les huit `CCB … .vst3`). Si le Finder demande, choisis **Remplacer**.
 3. Pour les versions Audio Unit : **Aller > Aller au dossier…** `~/Library/Audio/Plug-Ins/Components` et copie-y le contenu du dossier `CCB/AU`.
    (VST3 ou AU, c'est le même son : l'un des deux suffit.)
 4. **Seulement si tu les as téléchargés depuis GitHub (chemin A)** : macOS bloque les fichiers téléchargés qui ne viennent pas d'un développeur payant. Ouvre le Terminal et colle :
@@ -215,7 +219,7 @@ Sans ces commandes, Ableton dira que le plugin « n'a pas pu être chargé ».
 4. Active **« Utiliser les dossiers système des plug-ins VST3 »** (Use VST3 Plug-in System Folders).
    Sur Mac, pour les versions AU, active aussi **« Utiliser les Audio Units »** (Use Audio Units).
 5. Clique sur **Rescanner** (Rescan) et attends la fin du scan.
-6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. les sept plugins (**Tape**, **Distortion**, **Filter**, **Comp**, **Noise**, **Delay**, **Crush**) sont dedans
+6. Dans le navigateur à gauche, catégorie **Plug-ins** : ouvre le dossier **CCB**. les huit plugins (**Tape**, **Distortion**, **Filter**, **Comp**, **Noise**, **Delay**, **Crush**, **Reverb**) sont dedans
    (sur Mac, ils apparaissent sous VST3 et sous Audio Units).
 7. Glisse le plugin sur une piste de synthé (ou double-clique dessus avec la piste sélectionnée).
 8. Clique sur la petite clé à molette dans la barre de l'appareil pour ouvrir la fenêtre du plugin.
@@ -391,6 +395,43 @@ Raccourcis sur les nœuds : double-clic = valeurs par défaut, clic droit = allu
 Bon à savoir :
 - **Oversampling** 1x = aucun délai. 2x (par défaut) et 4x = environ 1 ms de délai, compensé automatiquement par Ableton, et une saturation plus propre dans les aigus. Change-le plutôt à l'arrêt : un petit clic est possible au moment du changement.
 - Résonance à 100 % avec Drive au maximum : ça peut devenir fort. Un limiteur de sécurité évite les explosions, mais baisse **Output** si besoin.
+- La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
+
+---
+
+## Premier essai avec CCB Reverb : quoi écouter
+
+CCB Reverb est une grande salle douce et brumeuse, faite pour donner de l'espace à un synthé sans le noyer.
+Ouvre-la de préférence **sur la piste du synthé** (en insert, Mix à 30 % par défaut) ; en piste de retour, mets **Mix à 100 %**.
+
+**Préparer**
+
+1. Mets un synthé avec des notes et des silences (nappe qui respire, accords, arpège lent), ajoute **CCB Reverb**, lance la lecture.
+2. Par défaut : Decay 2,5 s, Size 60 %, Mix 30 %, caractère **Modern**.
+
+**Le grand écran : choisir la partie du son qui part dans la reverb**
+
+- La bande éclairée en bleu, de 20 Hz à 20 kHz, est la partie du spectre qui **alimente** la reverb. Le reste reste sec.
+- Glisse la poignée **LOW** vers la droite jusqu'à ~400 Hz : le grave ne réverbère plus, il reste net et le mix respire.
+- Glisse la poignée **HIGH** vers la gauche jusqu'à ~5 kHz : une reverb « médiums seulement », plus feutrée.
+- Glisse **à l'intérieur** de la bande pour la déplacer entière. **Maj** = réglage fin, **double-clic** = valeurs par défaut.
+- Derrière, la **brume** est la queue de la reverb : elle s'allume quand la reverb sonne, monte plus haut quand Decay est long, s'élargit avec Size, et **s'arrête net** en Freeze.
+
+**Les sections, de gauche à droite**
+
+1. **ESPACE** : **Decay** (durée de la queue, 0,2 à 20 s), **Size** (taille de la salle), **Pre-delay** (silence avant la reverb ; bouton **SYNC** = en divisions de tempo, 1/64 à 1/2), **Diffusion** (0 % = échos distincts, 100 % = brume immédiate), **ER Level** (premières réflexions de la salle).
+2. **TONALITÉ** : **Focus Lo / Hi** (les mêmes que les poignées de l'écran), **Damping** (au-dessus de cette fréquence, les aigus s'éteignent plus vite : baisse-le vers 3-4 kHz pour une salle plus douce), **Bass Mult** (durée du grave : 0,5x = propre, 2x = grave qui gronde), **Character** :
+   - **Modern** : pleine bande, propre et lisse ;
+   - **Vintage** : l'esprit des premières réverbs numériques des années 80 (bande limitée, léger grain, modulation plus marquée). Au changement, la queue repart à zéro en fondu.
+3. **MOUVEMENT** : **Depth** et **Rate** font onduler doucement la queue (un léger chorus qui enlève le côté métallique). **Width** : 0 % = mono, 150 % = très large.
+4. **DYNAMIQUE** : **Duck** baisse la reverb pendant que le synthé joue, elle s'épanouit dans les silences ; **Release** règle la vitesse à laquelle elle revient. Essaie Duck 60 %, Release 500 ms. **FREEZE** fige la queue : elle tient indéfiniment, les nouvelles notes jouent par-dessus, à sec. Reclique pour relâcher (fondu doux).
+5. **SORTIE** : **Mix** (0 % = son sec exact), **Output**, **BYPASS**, **RND** et son **Amount** (30 % = petites variations, 100 % = tirage complet ; Output, Bypass et Freeze ne bougent jamais).
+
+Sur chaque potard : survol = valeur affichée, double-clic = valeur par défaut, Maj + glisser = réglage fin.
+
+Bon à savoir :
+- Aucune latence ajoutée, environ 2 % d'un cœur de processeur. Même son à 44,1, 48, 96 ou 192 kHz.
+- Decay très long + Mix élevé sur un son tenu : ça s'accumule vite. Un limiteur doux protège la sortie, mais baisse **Output** ou **Mix** si besoin.
 - La taille de la fenêtre (coin en bas à droite) et tous les réglages sont enregistrés avec le projet.
 
 ---

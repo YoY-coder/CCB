@@ -11,7 +11,7 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | CCB Filter | termine (HP + LP colores, pente continue 6-72 dB/oct, resonance ladder) |
 | CCB Delay | termine (echo a bande graphique : Stereo / Ping-Pong / Mid-Side) |
 | CCB Crush | termine (bitcrusher graphique : pad Bits / Rate, oscilloscope) |
-| CCB Reverb | a faire |
+| CCB Reverb | termine (hall onirique : FDN 16 lignes, Focus spectral, Freeze, Modern / Vintage) |
 | CCB Rack | a venir (assemble toutes les briques) |
 
 ## Telecharger (tous les plugins, un seul zip, liens fixes)
@@ -19,7 +19,7 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 - Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
 - Mac : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
 
-Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les sept plugins) et, sur Mac, `AU/`.
+Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les huit plugins) et, sur Mac, `AU/`.
 Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe les tests.
 
 **Installer et utiliser dans Ableton : [docs/INSTALLATION.md](docs/INSTALLATION.md)**
@@ -36,11 +36,13 @@ Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe l
 CMakeLists.txt         racine, un target par plugin
 shared/dsp/            traitements reutilisables, sans interface
                        (DspCommon, TapeProcessor, DistortionProcessor, CompProcessor,
-                        NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor)
+                        NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor,
+                        ReverbProcessor + reverb/HallEngine)
 shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
-                       propres a chaque brique (CCBTapeReels, CCBVuMeter, CCBNoiseScope, CCBCrushPad...)
+                       propres a chaque brique (CCBVuMeter, CCBNoiseScope, CCBCrushPad...), gabarit commun
+                       CCBModuleLayout, sections de reglages CCBSections, panneaux dans ui/panels/
 shared/util/           outils communs (Randomizer)
-plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush)
+plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush, Reverb)
 tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
 ```
 
@@ -65,12 +67,15 @@ Chaque effet est une classe de `shared/dsp/`, sans aucune dependance a l'interfa
 
 | Fonction | Role |
 |---|---|
-| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_`, `dist_`, `comp_`, `noise_`, `filt_`, `dly_`, `crush_`...), stables a vie |
+| `static addParameters (layout)` | declare ses parametres, IDs prefixes (`tape_`, `dist_`, `comp_`, `noise_`, `filt_`, `dly_`, `crush_`, `rev_`...), stables a vie |
 | `static addRandomRanges (Randomizer&)` | plages musicales pour RND (jamais output / bypass) ; plages elargies a Amount eleve, echelle log possible |
 | `attach (apvts)` | se branche sur les parametres de l'hote |
 | `prepare (sampleRate, blockSize)`, `reset()` | allocations et remise a zero, hors fil audio |
 | `process (AudioBuffer&)` | traitement temps reel : aucune allocation, aucun verrou |
 | `getLatencySamples()` | latence actuelle, lisible depuis n'importe quel fil |
+
+Les briques qui dependent du tempo (Delay, Reverb) ont aussi `setTempo (bpm)` : dans un plugin seul, le
+processeur le lit dans l'AudioPlayHead a chaque bloc ; dans le Rack, le processeur parent le lira une fois et le transmettra.
 
 Le Rack pourra donc empiler les briques dans n'importe quel ordre, en additionnant leurs latences.
 
@@ -96,6 +101,35 @@ suivie de **6 sections du 2e ordre** (forme TPT / ZDF, Zavalishin) qui donnent l
 - **Prewarping** exact de toutes les coupures, calcul en double precision, suréchantillonnage
   1x/2x/4x avec alignement fractionnaire exact du signal traite sur le dry (mix sans effet de peigne).
 - La courbe affichee est calculee avec les memes formules que le son (ecart mesure < 0.01 dB).
+
+## CCB Reverb : comment elle est construite
+
+- **Reseau a retards retroactifs (FDN) de 16 lignes**, matrice de **Hadamard 16 x 16** normalisee (orthogonale,
+  transformee rapide : 64 additions). Longueurs de 33 a 105 ms a Size 100 % (x0.22 a Size 0 %), arrondies a des
+  **nombres premiers distincts** (donc premiers entre eux). Un changement de Size fait glisser les longueurs
+  (vitesse bornee a 3 %) : ni clic ni zipper.
+- **Decay** : gain de chaque ligne `g = 10^(-3 L / (RT60 fs))` calcule depuis sa longueur. Mesure sur la reponse
+  impulsionnelle (bande medium) : 1.008 s pour 1 s, 3.97 s pour 4 s.
+- **Decay selon la frequence** : dans chaque ligne, deux plateaux du 1er ordre (grave sous 220 Hz : Bass Mult ;
+  aigu au-dessus de Damping). Le module d'un filtre du 1er ordre est monotone : le gain de boucle reste
+  `<= max (g_grave, g_medium, g_aigu) < 1` a tous les reglages, le reseau est toujours stable.
+- **Diffusion** : 4 all-pass de Schroeder en serie par canal avant le reseau. **Reflexions precoces** : 12 prises
+  par canal (7 a 92 ms, mises a l'echelle par Size). **Pre-delai** 0-500 ms ou synchronise (1/64 a 1/2, T et D),
+  change par fondu de 50 ms entre deux tetes de lecture (pas de glissement qui ferait chanter la queue).
+- **Modulation** : chaque ligne a son LFO lent (vitesses toutes differentes) plus une derive aleatoire, lecture a
+  retard fractionnaire par interpolation d'Hermite.
+- **Freeze** : gains de boucle -> 1, plateaux neutres, entree coupee, en fondu de 350 ms (sur les gains de bande,
+  pour rester stable pendant le fondu). Mesure : niveau stable a 3 dB pres sur 20 s, en Modern comme en Vintage.
+- **Vintage** : le meme moteur tourne a **24 kHz** : anti-repliement Butterworth d'ordre 8 a 9.5 kHz, conversion
+  par interpolation d'Hermite, retour a la frequence de l'hote et filtre anti-image identique. Grain d'un
+  convertisseur "gain-ranging" (mantisse 10 bits) a l'entree, memoire de ~16 bits avec dither dans la boucle,
+  modulation 2.4 fois plus profonde et plus aleatoire, aigus plus courts. Passage Modern <-> Vintage : fondu de 300 ms,
+  le moteur qui arrive repart d'une memoire propre.
+- Autour : **Focus** (passe-haut + passe-bas 12 dB/oct, sur l'entree du wet seulement), anti-DC, **Width** (M/S),
+  **ducking** (enveloppe du sec, retour regle par Duck Release), limiteur doux de securite sur le wet, Mix, Output.
+  Aucune latence : le sec n'est jamais retarde. Mix 0 % = sortie identique bit a bit a l'entree.
+- **CPU** (mesure, un coeur, blocs de 256) : environ 1.7 % a 48 kHz en Modern, 1.6 % en Vintage
+  (`CCBTests --bench-reverb` pour 44.1 a 192 kHz).
 
 ## Verifications automatiques
 

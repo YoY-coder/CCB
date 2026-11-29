@@ -3,6 +3,8 @@
 //   CCBTests                 lance tous les tests (code de retour 0 = tout passe)
 //   CCBTests --render <dir>  ecrit des rendus WAV sec / traite pour l'ecoute
 //   CCBTests --bench         mesure le cout CPU de CCB Noise
+//   CCBTests --bench-reverb  mesure le cout CPU de CCB Reverb (44.1 a 192 kHz)
+//   CCBTests --reverb        ne lance que les tests de CCB Reverb
 
 #include "TestCommon.h"
 
@@ -12,6 +14,10 @@ int main (int argc, char** argv)
 
     if (argc >= 2 && juce::String (argv[1]) == "--bench")
         return benchNoise();
+    if (argc >= 2 && juce::String (argv[1]) == "--bench-reverb")
+        return benchReverb();
+    if (argc >= 2 && juce::String (argv[1]) == "--reverb")
+        return runReverbTests() == 0 ? 0 : 1;
 
     if (argc >= 3 && juce::String (argv[1]) == "--render")
     {
@@ -27,6 +33,7 @@ int main (int argc, char** argv)
         renderDelay (dir, dry, fs);
         renderCrush (dir, dry, fs);
         renderFilter (dir, dry, fs);
+        renderReverb (dir, dry, fs);
         return 0;
     }
 
@@ -42,6 +49,8 @@ int main (int argc, char** argv)
     runCrushTests();
     std::printf ("\n");
     failures += runFilterTests();
+    std::printf ("\n");
+    failures += runReverbTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");
