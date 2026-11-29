@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "DspCommon.h"
 #include "util/Randomizer.h"
 #include <array>
 #include <atomic>
@@ -10,49 +11,6 @@
 
 namespace ccb
 {
-
-namespace detail
-{
-    /** Biquad en forme directe transposee II, coefficients RBJ.
-        Ne fait aucune allocation : utilisable dans le fil audio. */
-    struct Biquad
-    {
-        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
-        float s1[2] {}, s2[2] {};
-
-        void reset() noexcept { s1[0] = s1[1] = s2[0] = s2[1] = 0.0f; }
-
-        inline float process (float x, int ch) noexcept
-        {
-            const float y = b0 * x + s1[ch];
-            s1[ch] = b1 * x - a1 * y + s2[ch];
-            s2[ch] = b2 * x - a2 * y;
-            return y;
-        }
-
-        void setIdentity() noexcept { b0 = 1.0f; b1 = b2 = a1 = a2 = 0.0f; }
-        void setLowPass   (double fs, double f, double q) noexcept;
-        void setHighPass  (double fs, double f, double q) noexcept;
-        void setPeak      (double fs, double f, double q, double gainDb) noexcept;
-        void setHighShelf (double fs, double f, double gainDb) noexcept;
-
-    private:
-        void set (double b0, double b1, double b2, double a0, double a1, double a2) noexcept;
-    };
-
-    /** Generateur pseudo-aleatoire seme : meme graine = meme bruit.
-        Le rendu est donc identique a l'ecoute et a l'export. */
-    struct Noise
-    {
-        uint32_t state = 0x9E3779B9u;
-        void seed (uint32_t s) noexcept { state = s != 0 ? s : 0x9E3779B9u; }
-        inline float next() noexcept // [-1, 1]
-        {
-            state ^= state << 13; state ^= state >> 17; state ^= state << 5;
-            return (float) (state * (1.0 / 2147483648.0)) - 1.0f;
-        }
-    };
-}
 
 /** Brique DSP "bande magnetique" de la suite CCB.
 

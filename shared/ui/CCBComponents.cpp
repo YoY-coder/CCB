@@ -56,7 +56,7 @@ void CCBKnob::paint (juce::Graphics& g)
     {
         g.setColour (colours::dim);
         g.setFont (CCBLookAndFeel::titleFont (12.5f));
-        g.drawText (label.toUpperCase(), text, style == Style::rotary ? juce::Justification::centred
+        g.drawText (CCBLookAndFeel::upper (label), text, style == Style::rotary ? juce::Justification::centred
                                                                       : juce::Justification::centredLeft);
     }
 }
@@ -122,7 +122,7 @@ void CCBChoice::paint (juce::Graphics& g)
 {
     g.setColour (colours::dim);
     g.setFont (CCBLookAndFeel::titleFont (12.5f));
-    g.drawText (label.toUpperCase(), getLocalBounds().removeFromTop (18), juce::Justification::centredLeft);
+    g.drawText (CCBLookAndFeel::upper (label), getLocalBounds().removeFromTop (18), juce::Justification::centredLeft);
 }
 
 void CCBChoice::resized()
@@ -132,6 +132,104 @@ void CCBChoice::resized()
     const int w = area.getWidth() / juce::jmax (1, buttons.size());
     for (auto* b : buttons)
         b->setBounds (area.removeFromLeft (w).reduced (2, 0));
+}
+
+//==============================================================================
+CCBSelector::CCBSelector (juce::AudioProcessorValueTreeState& state, const juce::String& paramID,
+                          const juce::String& labelText, const juce::String& tooltip, juce::Colour accentColour)
+    : label (labelText), accent (accentColour)
+{
+    auto* p = state.getParameter (paramID);
+    jassert (p != nullptr);
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (p))
+        names = choice->choices;
+    setTooltip (tooltip);
+    setRepaintsOnMouseActivity (true);
+
+    attachment = std::make_unique<juce::ParameterAttachment> (*p, [this] (float v)
+    {
+        index = juce::roundToInt (v);
+        repaint();
+        if (onChange) onChange (index);
+    });
+    attachment->sendInitialUpdate();
+}
+
+juce::Rectangle<float> CCBSelector::boxArea() const
+{
+    return getLocalBounds().toFloat().withTrimmedTop (label.isEmpty() ? 0.0f : 20.0f).reduced (1.0f);
+}
+
+void CCBSelector::step (int delta)
+{
+    if (names.isEmpty()) return;
+    choose ((index + delta + names.size()) % names.size());
+}
+
+void CCBSelector::choose (int newIndex)
+{
+    if (attachment != nullptr)
+        attachment->setValueAsCompleteGesture ((float) newIndex);
+}
+
+void CCBSelector::paint (juce::Graphics& g)
+{
+    using namespace colours;
+    if (label.isNotEmpty())
+    {
+        g.setColour (dim);
+        g.setFont (CCBLookAndFeel::titleFont (12.5f));
+        g.drawText (label.toUpperCase(), getLocalBounds().removeFromTop (18), juce::Justification::centredLeft);
+    }
+
+    const auto box = boxArea();
+    const bool over = isMouseOver (true);
+    g.setColour (panel.brighter (over ? 0.12f : 0.0f));
+    g.fillRoundedRectangle (box, metrics::corner);
+    juce::Path frame;
+    frame.addRoundedRectangle (box, metrics::corner);
+    CCBLookAndFeel::strokeGlow (g, frame, over ? accent : accent.withAlpha (0.55f), 1.0f, over ? 0.8f : 0.3f);
+
+    // Fleches
+    const float aw = box.getHeight() * 0.8f;
+    auto arrow = [&] (juce::Rectangle<float> r, bool left)
+    {
+        const auto c = r.getCentre();
+        const float s = r.getHeight() * 0.18f;
+        juce::Path t;
+        if (left) t.addTriangle (c.x + s * 0.6f, c.y - s, c.x + s * 0.6f, c.y + s, c.x - s * 0.8f, c.y);
+        else      t.addTriangle (c.x - s * 0.6f, c.y - s, c.x - s * 0.6f, c.y + s, c.x + s * 0.8f, c.y);
+        g.setColour (over ? text : dim);
+        g.fillPath (t);
+    };
+    arrow (box.withWidth (aw), true);
+    arrow (box.withTrimmedLeft (box.getWidth() - aw), false);
+
+    g.setColour (accent);
+    g.setFont (CCBLookAndFeel::titleFont (juce::jmin (16.0f, box.getHeight() * 0.55f)));
+    g.drawText (names[index].toUpperCase(), box.reduced (aw, 0.0f), juce::Justification::centred);
+}
+
+void CCBSelector::mouseDown (const juce::MouseEvent& e)
+{
+    const auto box = boxArea();
+    if (! box.contains (e.position)) return;
+    const float aw = box.getHeight() * 0.8f;
+    if (e.position.x < box.getX() + aw)      { step (-1); return; }
+    if (e.position.x > box.getRight() - aw)  { step (+1); return; }
+
+    juce::PopupMenu menu;
+    for (int i = 0; i < names.size(); ++i)
+        menu.addItem (i + 1, names[i], true, i == index);
+    juce::Component::SafePointer<CCBSelector> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                        [safe] (int r) { if (safe != nullptr && r > 0) safe->choose (r - 1); });
+}
+
+void CCBSelector::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    if (std::abs (w.deltaY) > 0.0f)
+        step (w.deltaY > 0.0f ? -1 : 1);
 }
 
 } // namespace ccb

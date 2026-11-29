@@ -1,7 +1,16 @@
 # Executable de tests DSP (console, sans interface graphique).
 juce_add_console_app(CCBTests PRODUCT_NAME "CCB Tests")
 
-target_sources(CCBTests PRIVATE TapeTests.cpp)
+target_sources(CCBTests PRIVATE
+    Main.cpp
+    TapeTests.cpp
+    DistortionTests.cpp
+    CompTests.cpp
+    NoiseTests.cpp
+    DelayTests.cpp
+    CrushTests.cpp
+    FilterTests.cpp
+    ReverbTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -17,23 +26,48 @@ target_link_libraries(CCBTests
 
 add_test(NAME CCBTests COMMAND CCBTests)
 
-# Outil de capture de l'interface (et test "s'ouvre, se rouvre, garde sa taille").
-juce_add_console_app(CCBTapeSnapshot PRODUCT_NAME "CCB Tape Snapshot")
-target_sources(CCBTapeSnapshot PRIVATE
-    Snapshot.cpp
-    ${CMAKE_SOURCE_DIR}/plugins/CCBTape/src/PluginProcessor.cpp
-    ${CMAKE_SOURCE_DIR}/plugins/CCBTape/src/PluginEditor.cpp)
-target_include_directories(CCBTapeSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBTape/src)
-target_compile_definitions(CCBTapeSnapshot PRIVATE
-    JUCE_WEB_BROWSER=0
-    JUCE_USE_CURL=0
-    JucePlugin_Name="CCB Tape"
-    JucePlugin_VersionString="${PROJECT_VERSION}")
-target_link_libraries(CCBTapeSnapshot
-    PRIVATE
-        ccb::dsp
-        ccb::ui
-        ccb::util
-        juce::juce_audio_utils
-    PUBLIC
-        juce::juce_recommended_config_flags)
+# Outil de capture et de verification de l'interface, un executable par plugin :
+# CCB<Nom>Snapshot. Le meme code pour tous (gabarit commun CCBModuleLayout) :
+# captures (taille de base, minimale, maximale, tiroir ouvert, chaque mode),
+# controle des chevauchements, reouverture, taille retrouvee, etat corrompu,
+# et rechargement d'un etat sauvegarde avant la refonte (--etat).
+function(ccb_add_snapshot name processorClass filePrefix modeParam)
+    set(target CCB${name}Snapshot)
+    string(TOLOWER ${name} lower)
+    juce_add_console_app(${target} PRODUCT_NAME "CCB ${name} Snapshot")
+    target_sources(${target} PRIVATE
+        Snapshot.cpp
+        ${CMAKE_SOURCE_DIR}/plugins/CCB${name}/src/PluginProcessor.cpp
+        ${CMAKE_SOURCE_DIR}/plugins/CCB${name}/src/PluginEditor.cpp)
+    target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCB${name}/src)
+    target_compile_definitions(${target} PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JucePlugin_Name="CCB ${name}"
+        JucePlugin_VersionString="${PROJECT_VERSION}"
+        CCB_SNAP_PROCESSOR=${processorClass}Processor
+        CCB_SNAP_EDITOR=${processorClass}Editor
+        CCB_SNAP_PREFIX="${filePrefix}"
+        CCB_SNAP_MODE="${modeParam}")
+    target_link_libraries(${target}
+        PRIVATE
+            ccb::dsp
+            ccb::ui
+            ccb::util
+            ccb::panel_${lower}
+            juce::juce_audio_utils
+        PUBLIC
+            juce::juce_recommended_config_flags)
+
+    # Rechargement d'un etat sauvegarde avant la refonte de l'interface
+    add_test(NAME Etat_${name} COMMAND ${target} --etat ${CMAKE_SOURCE_DIR}/tests/etats)
+endfunction()
+
+ccb_add_snapshot(Tape       CCBTape       ccb_tape       tape_speed)
+ccb_add_snapshot(Distortion CCBDistortion ccb_distortion dist_mode)
+ccb_add_snapshot(Comp       CCBComp       ccb_comp       comp_mode)
+ccb_add_snapshot(Noise      CCBNoise      ccb_noise      noise_aType)
+ccb_add_snapshot(Delay      CCBDelay      ccb_delay      dly_mode)
+ccb_add_snapshot(Crush      CCBCrush      ccb_crush      crush_mode)
+ccb_add_snapshot(Filter     CCBFilter     ccb_filter     filt_mode)
+ccb_add_snapshot(Reverb     CCBReverb     ccb_reverb     rev_character)
