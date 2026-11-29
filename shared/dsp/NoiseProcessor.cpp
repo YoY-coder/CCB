@@ -20,7 +20,8 @@ namespace
     constexpr float envToToneOctaves   = 4.0f;    // amplitude max de l'Env -> Tone
     constexpr float dcBlockHz          = 6.0f;
     constexpr float meterSeconds       = 0.05f;
-    constexpr float peakReleaseSeconds = 0.03f;   // detecteur de crete rapide
+    constexpr float peakReleaseSeconds = 0.012f;  // detecteur de crete rapide (colle au signal)
+    constexpr float peakHoldSeconds    = 0.02f;   // maintien de crete : pas d'ondulation sur les basses
 
     juce::String dbText (float v, float minDb)
     {
@@ -108,9 +109,9 @@ void NoiseProcessor::addParameters (APVTS::ParameterLayout& layout)
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::detectHpf, 1 }, "Detect HPF",
                                                        freqRange (20.0f, 1000.0f, 150.0f), 80.0f, hz));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::attack, 1 }, "Attack",
-                                                       msRange (0.1f, 200.0f, 15.0f, 0.01f), 10.0f, ms));
+                                                       msRange (0.1f, 200.0f, 15.0f, 0.01f), 2.0f, ms));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::release, 1 }, "Release",
-                                                       msRange (10.0f, 3000.0f, 300.0f, 0.1f), 300.0f, ms));
+                                                       msRange (10.0f, 3000.0f, 300.0f, 0.1f), 80.0f, ms));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::sensitivity, 1 }, "Sensitivity",
                                                        NormalisableRange<float> (-12.0f, 24.0f, 0.1f), 0.0f, db));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::threshold, 1 }, "Threshold",
@@ -285,6 +286,7 @@ void NoiseProcessor::prepare (double newSampleRate, int /*maximumBlockSize*/)
 
     for (auto& f : dcBlock) f.set (dcBlockHz, 0.7071f, fs);
     peakRelease = std::exp (-1.0f / (peakReleaseSeconds * fs));
+    peakHoldSamples = juce::jmax (1, (int) std::round (peakHoldSeconds * fs));
 
     reset();
 }
@@ -309,6 +311,7 @@ void NoiseProcessor::reset()
     for (auto& f : dcBlock) f.reset();
     cachedDetectHpf = -1.0f;
     peak = envSmooth = 0.0f;
+    peakHoldCount = 0;
     lastEnvNorm = 0.0f;
     noiseMeter = 0.0f;
     transportGain = (current.stopWithTransport && transport == Transport::stopped) ? 0.0f : 1.0f;
@@ -367,7 +370,11 @@ float NoiseProcessor::envelopeGainFor (float e) const noexcept
     const float amount = envAmountSm.getCurrentValue();
     const float floorG = floorSm.getCurrentValue();
     const float a = std::abs (amount);
-    const float follow = amount >= 0.0f ? e : 1.0f - e;
+    // Le bruit suit le signal dB pour dB : quand le synthe descend de 12 dB, le
+    // bruit aussi (au lieu d'une pente lineaire qui le laissait trainer puis
+    // tomber d'un coup). Sous le seuil : coupe.
+    const float level = e > 0.0f ? dbToGain (envRangeDb * (e - 1.0f)) : 0.0f;
+    const float follow = amount >= 0.0f ? level : 1.0f - level;
     const float modulated = floorG + (1.0f - floorG) * follow;
     return (1.0f - a) + a * modulated;
 }
@@ -410,12 +417,28 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
         return;
     }
 
-    // 1. Suiveur d'enveloppe
-    //    a) detecteur de crete rapide (montee instantanee, descente ~30 ms),
-    //       echantillon par echantillon, apres le passe-haut de detection ;
+    // 1. Suiveur d'enveloppe, echantillon par echantillon (aucune moyenne par bloc) :
+    //    a) detecteur de crete rapide (montee instantanee, maintien 20 ms puis
+    //       descente ~12 ms), apres le passe-haut de detection ;
+    //    b) niveau en dB -> position au-dessus du seuil (0..1) ;
+    //    c) Attack (montee exponentielle) / Release appliques a cette position.
+    //       Release = temps que met le bruit a s'eteindre completement depuis
+    //       le haut de la plage, a vitesse constante en dB (comme une vraie
+    //       note qui s'eteint) : aucune traine qui moyenne le signal ;
+    //    d) gain du bruit pour chaque echantillon.
     const float sens = dbToGain (sensitivitySm.getNextValue());
     sensitivitySm.skip (n - 1);
+    const float thr = thresholdSm.getNextValue();
+    thresholdSm.skip (n - 1);
+    envAmountSm.skip (n);
+    floorSm.skip (n);
+    const float toneAmt = envToToneSm.getNextValue();
+    envToToneSm.skip (n - 1);
+
     const bool useMax = current.detect == DetectSource::max;
+    const float attCoef = 1.0f - std::exp (-1.0f / (attackSeconds * fs));
+    const float relStep = 1.0f / (releaseSeconds * fs);
+    const float invRange = 1.0f / envRangeDb;
     float blockPeak = 0.0f;
     for (int i = 0; i < n; ++i)
     {
@@ -425,33 +448,24 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
         else
             d = std::abs (detectHp[0].hp (0.5f * (inL[i] + inR[i])));
         d *= sens;
-        peak = d > peak ? d : peak * peakRelease;
+        if (d >= peak)               { peak = d; peakHoldCount = peakHoldSamples; }
+        else if (peakHoldCount > 0)  --peakHoldCount;
+        else                         peak *= peakRelease;
         blockPeak = std::max (blockPeak, peak);
+
+        const float target = clamp01 ((gainToDb (peak) - thr) * invRange);
+        if (target > envSmooth) envSmooth += attCoef * (target - envSmooth);
+        else                    envSmooth = std::max (target, envSmooth - relStep);
+        envGain[i] = envelopeGainFor (envSmooth);
     }
     detectHp[0].sanitize(); detectHp[1].sanitize();
     if (! std::isfinite (peak) || peak < 1.0e-9f) peak = 0.0f;
     if (! std::isfinite (blockPeak)) blockPeak = 0.0f;
+    if (! std::isfinite (envSmooth) || envSmooth < 1.0e-6f) envSmooth = 0.0f;
 
-    const float thr = thresholdSm.getNextValue();
-    thresholdSm.skip (n - 1);
-    envAmountSm.skip (n);
-    floorSm.skip (n);
-    const float toneAmt = envToToneSm.getNextValue();
-    envToToneSm.skip (n - 1);
-
-    //    b) niveau en dB -> position au-dessus du seuil (0..1) ;
-    //    c) Attack / Release appliques a cette position : Release = temps
-    //       que met le bruit a retomber, quel que soit le niveau du synthe.
     const float envDb = gainToDb (blockPeak);
-    const float target = clamp01 ((envDb - thr) / envRangeDb);
-    const float blockTime = (float) n / fs;
-    const float coef = 1.0f - std::exp (-blockTime / (target > envSmooth ? attackSeconds : releaseSeconds));
-    envSmooth += coef * (target - envSmooth);
-    if (envSmooth < 1.0e-6f) envSmooth = 0.0f;
     const float e = envSmooth;
-
-    const float gainStart = lastEnvGain;
-    const float gainEnd = envelopeGainFor (e);
+    const float gainEnd = envGain[n - 1];
     lastEnvGain = gainEnd;
     lastEnvNorm = e;
 
@@ -485,7 +499,7 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
             slotActivity[(size_t) s].store (slot.activity, std::memory_order_relaxed);
             continue;
         }
-        renderSlot (slot, s, n, gainStart, gainEnd, lpMul);
+        renderSlot (slot, s, n, lpMul);
     }
 
     // 4. Somme : anti-DC, fondu transport, mesure
@@ -548,6 +562,7 @@ void NoiseProcessor::processChunk (const float* inL, const float* inR, float* ou
         }
         for (auto& f : dcBlock) f.reset();
         peak = envSmooth = 0.0f;
+    peakHoldCount = 0;
         noiseMeter = 0.0f;
     }
 }
@@ -570,7 +585,7 @@ void NoiseProcessor::renderGenerator (Slot& slot, int type, float* l, float* r, 
     }
 }
 
-void NoiseProcessor::renderSlot (Slot& slot, int index, int n, float envGainStart, float envGainEnd, float lpMul) noexcept
+void NoiseProcessor::renderSlot (Slot& slot, int index, int n, float lpMul) noexcept
 {
     // Changement de type : crossfade court a puissance constante.
     const int wanted = (int) current.slot[index].type;
@@ -615,11 +630,10 @@ void NoiseProcessor::renderSlot (Slot& slot, int index, int n, float envGainStar
 
     // Tone, niveau, enveloppe
     const bool follow = slot.envFollow;
-    const float inv = 1.0f / (float) n;
     float act = 0.0f;
     for (int i = 0; i < n; ++i)
     {
-        const float eg = follow ? envGainStart + (envGainEnd - envGainStart) * (float) (i + 1) * inv : 1.0f;
+        const float eg = follow ? envGain[i] : 1.0f;
         const float g = slot.levelSm.getNextValue() * slot.onSm.getNextValue() * eg;
         const float yl = slot.lp[0].lp (slot.hp[0].hp (tmpL[i])) * g;
         const float yr = slot.lp[1].lp (slot.hp[1].hp (tmpR[i])) * g;

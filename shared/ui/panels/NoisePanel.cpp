@@ -22,7 +22,7 @@ NoisePanel::NoisePanel (const Context& ctx, const NoiseProcessor& n, const juce:
       envAmount   (ctx.state, IDs::envAmount,   "Env Amount", fr ("+100 % : le bruit suit le synthé. 0 % : bruit constant. "
                                                                   "-100 % : le bruit remplit les silences et s'efface quand le synthé joue."), accent, true),
       attack      (ctx.state, IDs::attack,      "Attack",     fr ("Vitesse à laquelle l'enveloppe monte (0.1 à 200 ms)."), accent),
-      release     (ctx.state, IDs::release,     "Release",    fr ("Vitesse à laquelle l'enveloppe redescend (10 ms à 3 s)."), accent),
+      release     (ctx.state, IDs::release,     "Release",    fr ("Temps que met le bruit à s'éteindre quand le synthé s'arrête (10 ms à 3 s)."), accent),
       floor       (ctx.state, IDs::floor,       "Floor",      fr ("Niveau minimal du bruit modulé (relatif). -inf = il peut disparaître complètement."), accent),
       mix         (ctx.state, IDs::mix,         "Mix",        fr ("Quantité de couche de bruit ajoutée. Le son d'origine garde son niveau."), col::cyan),
       detectHpf   (ctx.state, IDs::detectHpf,   "Det. HPF",   fr ("Passe-haut de détection (20 Hz à 1 kHz) : évite que la basse pilote seule l'enveloppe."), accent),

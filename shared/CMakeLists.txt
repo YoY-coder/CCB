@@ -47,6 +47,7 @@ target_sources(ccb_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseScope.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBNoiseIcon.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBCrushPad.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBTapeReels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/CCBSections.cpp)
 target_include_directories(ccb_ui INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_ui INTERFACE
@@ -78,7 +79,7 @@ function(ccb_add_panel name)
     target_link_libraries(ccb_panel_${lower} INTERFACE ccb_ui ccb_dsp ccb_util juce::juce_dsp)
 endfunction()
 
-ccb_add_panel(Tape       TapeScreen)
+ccb_add_panel(Tape)
 ccb_add_panel(Distortion DistortionScreen)
 ccb_add_panel(Comp       CompScreen)
 ccb_add_panel(Noise      NoiseScreen)

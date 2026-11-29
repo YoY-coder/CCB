@@ -293,6 +293,58 @@ void testEnvelope()
     }
 }
 
+/** Suiveur d'enveloppe precis : le bruit colle au signal (niveau dB pour dB, attaque rapide). */
+void testTracking()
+{
+    std::printf ("\nSuiveur d'enveloppe : le bruit colle au signal\n");
+    const double fs = 48000.0;
+    auto s = base (NType::white);
+    s.envAmount = 1.0f;
+    s.thresholdDb = -48.0f;
+    s.attackMs = 2.0f;
+    s.releaseMs = 80.0f;
+
+    // Sinus a -20 dB pendant 1 s, puis a -32 dB pendant 1 s : le bruit doit baisser de 12 dB aussi.
+    const int len = (int) (fs * 2.0);
+    juce::AudioBuffer<float> in (2, len);
+    for (int i = 0; i < len; ++i)
+    {
+        const float a = i < len / 2 ? 0.1f : 0.025f;
+        const float v = a * std::sin (juce::MathConstants<float>::twoPi * 220.0f * (float) i / (float) fs);
+        in.setSample (0, i, v);
+        in.setSample (1, i, v);
+    }
+    const auto nz = noiseOf (run (s, in, fs), in);
+    const int win = (int) (fs * 0.4);
+    const double hi = toDb (rms (nz, len / 2 - win, win)), lo = toDb (rms (nz, len - win, win));
+    check (std::abs ((hi - lo) - 12.0) < 1.5, "signal -12 dB -> bruit " + juce::String (lo - hi, 1) + " dB (suivi dB pour dB)");
+
+    // Attaque : 5 a 10 ms apres le debut d'une note, le bruit est deja a son niveau.
+    const int len2 = (int) (fs * 1.0), onset = len2 / 2;
+    juce::AudioBuffer<float> in2 (2, len2);
+    in2.clear();
+    for (int i = onset; i < len2; ++i)
+    {
+        const float v = 0.3f * std::sin (juce::MathConstants<float>::twoPi * 220.0f * (float) (i - onset) / (float) fs);
+        in2.setSample (0, i, v);
+        in2.setSample (1, i, v);
+    }
+    const auto nz2 = noiseOf (run (s, in2, fs), in2);
+    const double early = toDb (rms (nz2, onset + (int) (fs * 0.005), (int) (fs * 0.005)));
+    const double steady = toDb (rms (nz2, len2 - (int) (fs * 0.2), (int) (fs * 0.2)));
+    check (steady - early < 3.0, "attaque : " + juce::String (early - steady, 1) + " dB 5 ms apres la note");
+
+    // Fin de note : 150 ms apres, le bruit est tombe d'au moins 30 dB (Release 80 ms).
+    {
+        const auto in3 = makeSignal (Sig::loudThenSilence, fs, (int) (fs * 2.0));
+        const auto nz3 = noiseOf (run (s, in3, fs), in3);
+        const int stop = (int) fs;
+        const double before = toDb (rms (nz3, stop - (int) (fs * 0.1), (int) (fs * 0.1)));
+        const double after  = toDb (rms (nz3, stop + (int) (fs * 0.15), (int) (fs * 0.02)));
+        check (before - after > 30.0, "fin de note : -" + juce::String (before - after, 1) + " dB 150 ms apres");
+    }
+}
+
 void testWidth()
 {
     std::printf ("\nWidth 0 %% : bruit identique a gauche et a droite\n");
@@ -540,6 +592,7 @@ int runNoiseTests()
     testNominalLevels();
     testMixZero();
     testEnvelope();
+    testTracking();
     testWidth();
     testTransport();
     testDc();

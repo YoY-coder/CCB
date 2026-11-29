@@ -311,17 +311,17 @@ CCB Noise ajoute une couche de bruit « vivant » (vinyle, bande, secteur, radio
 
 Regarde l'écran du haut : la courbe cyan est le volume de ton synthé, la courbe verte celle du bruit, la ligne rose pointillée le seuil (**Threshold**).
 
-1. **Env Amount à +100 %** : le bruit n'existe que quand le synthé joue, il « respire » avec lui. Dans les silences, il disparaît.
+1. **Env Amount à +100 %** : le bruit n'existe que quand le synthé joue et colle à son volume, dB pour dB (une note qui s'éteint emporte le bruit avec elle). Dans les silences, il disparaît. À +50 % (défaut), la moitié du bruit reste constante.
 2. **Env Amount à -100 %** : l'inverse. Le bruit remplit les silences (comme un vieux disque entre deux morceaux) et s'efface quand le synthé joue.
 3. **Env Amount à 0 %** : bruit constant.
 4. **Floor** : remonte-le (par exemple -20 dB) pour que le bruit ne disparaisse jamais complètement.
 5. Si le bruit ne réagit pas assez, descends la ligne rose du seuil avec la souris (ou monte **Sensitivity**). S'il réagit trop, monte-la.
-6. **Release** : temps que met le bruit à retomber (ou à revenir) après une note. 300 ms = naturel, 1 à 3 s = très lent.
+6. **Attack** / **Release** : par défaut 2 ms / 80 ms, le bruit colle au synthé. **Release** = temps que met le bruit à s'éteindre (ou à revenir) après une note : 300 ms = plus lâche, 1 à 3 s = très lent.
 7. **Env > Tone** à +60 % : le bruit s'éclaircit quand le synthé joue et s'assombrit dans les silences.
 
 **Superposer deux bruits**
 
-Allume le slot B (bouton **ON**), choisis **Hum** à -40 dB et éteins son **ENV FOLLOW** : le ronflement reste constant pendant que le vinyle du slot A suit le synthé.
+Allume le slot B (petit interrupteur en haut à droite de la carte), choisis **Hum** à -40 dB, puis ouvre ses **RÉGLAGES** et éteins **ENV FOLLOW** : le ronflement reste constant pendant que le vinyle du slot A suit le synthé.
 
 **Bon à savoir**
 

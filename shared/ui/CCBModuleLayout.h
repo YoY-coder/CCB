@@ -114,6 +114,8 @@ public:
 protected:
     /** Titre "CCB // NOM" (surchargeable : franges RVB de Crush...). */
     virtual void paintTitle (juce::Graphics&, juce::Rectangle<float> ccbArea, juce::Rectangle<float> nameArea);
+    /** Texte courant du pied de page (pour un panneau qui dessine sa propre facade). */
+    const juce::String& getFooter() const noexcept { return footer; }
 
     Info info;
     Context context;

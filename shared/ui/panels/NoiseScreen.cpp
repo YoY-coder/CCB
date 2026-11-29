@@ -19,6 +19,88 @@ namespace
 }
 
 //==============================================================================
+/** Petit interrupteur marche / arret d'un slot (en haut a droite de la carte). */
+struct SlotSwitch : public juce::Component, public juce::SettableTooltipClient
+{
+    SlotSwitch (juce::AudioProcessorValueTreeState& st, const char* paramID, juce::Colour a)
+        : state (st), id (paramID), accent (a)
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    }
+
+    bool isOn() const { return state.getRawParameterValue (id)->load() > 0.5f; }
+
+    void paint (juce::Graphics& g) override
+    {
+        const bool on = isOn();
+        auto r = getLocalBounds().toFloat();
+        auto pill = r.removeFromRight (36.0f).withSizeKeepingCentre (36.0f, 18.0f);
+        g.setFont (CCBLookAndFeel::monoFont (11.0f));
+        g.setColour (on ? accent : col::dim);
+        g.drawText (on ? "ON" : "OFF", r.withTrimmedRight (6.0f), juce::Justification::centredRight);
+
+        const float rad = pill.getHeight() * 0.5f;
+        g.setColour (on ? accent.withAlpha (hovered ? 0.4f : 0.28f) : juce::Colours::black.withAlpha (0.5f));
+        g.fillRoundedRectangle (pill, rad);
+        g.setColour (on ? accent : (hovered ? col::text.withAlpha (0.6f) : col::panelEdge.brighter (0.4f)));
+        g.drawRoundedRectangle (pill.reduced (0.5f), rad, 1.2f);
+        const auto knob = juce::Rectangle<float> (pill.getHeight() - 6.0f, pill.getHeight() - 6.0f)
+                              .withCentre ({ on ? pill.getRight() - rad : pill.getX() + rad, pill.getCentreY() });
+        g.setColour (on ? accent : col::dim);
+        g.fillEllipse (knob);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! getLocalBounds().contains (e.getPosition())) return;
+        auto* p = state.getParameter (id);
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (isOn() ? 0.0f : 1.0f);
+        p->endChangeGesture();
+        if (auto* parent = getParentComponent()) parent->repaint();
+    }
+    void mouseDoubleClick (const juce::MouseEvent&) override {}
+
+    void mouseEnter (const juce::MouseEvent&) override { hovered = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { hovered = false; repaint(); }
+
+    juce::AudioProcessorValueTreeState& state;
+    const char* id;
+    juce::Colour accent;
+    bool hovered = false;
+};
+
+/** Petit bouton "REGLAGES" (en bas a droite de la carte) : ouvre le panneau detaille. */
+struct SettingsTab : public juce::Component, public juce::SettableTooltipClient
+{
+    explicit SettingsTab (juce::Colour a) : accent (a) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+
+    void paint (juce::Graphics& g) override
+    {
+        auto r = getLocalBounds().toFloat().reduced (0.5f);
+        const bool hot = open || hovered;
+        g.setColour (accent.withAlpha (open ? 0.25f : (hovered ? 0.14f : 0.06f)));
+        g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (hot ? accent : accent.withAlpha (0.55f));
+        g.drawRoundedRectangle (r, 4.0f, 1.0f);
+        g.setFont (CCBLookAndFeel::monoFont (11.0f));
+        g.setColour (hot ? col::text : col::text.withAlpha (0.75f));
+        g.drawText (open ? fr ("RÉGLAGES ◂") : fr ("RÉGLAGES ▸"), r, juce::Justification::centred);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (getLocalBounds().contains (e.getPosition()) && onClick) onClick();
+    }
+    void mouseEnter (const juce::MouseEvent&) override { hovered = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { hovered = false; repaint(); }
+
+    juce::Colour accent;
+    bool open = false, hovered = false;
+    std::function<void()> onClick;
+};
+
+//==============================================================================
 /** Carte d'un slot. */
 struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipClient
 {
@@ -28,17 +110,24 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
                   [this] { return owner.noise.getSlotActivity (slot); },
                   [this] { return isOn() && owner.state.getRawParameterValue (IDs::bypass)->load() < 0.5f
                                   && ! owner.noise.isMutedByTransport(); } }, a),
-          level (o.state, Noise::slotIDs (s).level, {}, a)
+          level (o.state, Noise::slotIDs (s).level, {}, a),
+          power (o.state, Noise::slotIDs (s).on, a),
+          settings (a)
     {
         icon.setInterceptsMouseClicks (false, false);
         addAndMakeVisible (icon);
+        power.setTooltip (fr ("Marche / arrêt du slot ") + (s == 0 ? "A" : "B") + ".");
+        addAndMakeVisible (power);
+        settings.setTooltip (fr ("Ouvre les réglages détaillés du slot : Texture, Age, HP, LP, Width, Env Follow."));
+        settings.onClick = [this] { owner.showDetails (owner.openDetails == slot ? -1 : slot); };
+        addAndMakeVisible (settings);
         level.fontHeight = 24.0f;
         level.setTooltip (fr ("Niveau du slot : cliquer pour le taper, glisser pour le régler."));
         addAndMakeVisible (level);
         names = typeNames (o.state, s);
         setTooltip (fr ("Slot ") + (s == 0 ? "A" : "B")
-                    + fr (" : glisser verticalement = niveau, flèches / molette / clic sur l'icône = type, "
-                          "clic droit = marche / arrêt, clic = réglages détaillés (Texture, Age, HP, LP, Width, Env Follow)."));
+                    + fr (" : glisser verticalement = niveau, flèches / molette / clic sur l'icône = type. "
+                          "Interrupteur en haut = marche / arrêt, bouton RÉGLAGES = réglages détaillés."));
         setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
     }
 
@@ -53,6 +142,8 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
     void resized() override
     {
         icon.setBounds (iconArea().toNearestInt());
+        power.setBounds (getWidth() - 12 - 70, 4, 70, 20);
+        settings.setBounds (getWidth() - 12 - 100, getHeight() - 8 - 22, 100, 22);
         level.setBounds (getLocalBounds().withTrimmedLeft (96).withTrimmedTop (66).withHeight (40).reduced (6, 0));
     }
 
@@ -71,9 +162,6 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
         g.setColour (on ? accent : col::dim);
         g.drawText (juce::String ("SLOT ") + (slot == 0 ? "A" : "B"), r.reduced (12.0f, 6.0f).removeFromTop (16.0f),
                     juce::Justification::centredLeft);
-        g.setColour (on ? col::text.withAlpha (0.6f) : col::dim);
-        g.setFont (CCBLookAndFeel::monoFont (11.0f));
-        g.drawText (on ? "ON" : fr ("COUPÉ (clic droit)"), r.reduced (12.0f, 6.0f).removeFromTop (16.0f), juce::Justification::centredRight);
 
         // Type, entre deux fleches
         const int t = juce::jlimit (0, juce::jmax (0, names.size() - 1), (int) owner.state.getRawParameterValue (ids().type)->load());
@@ -91,9 +179,6 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
             g.setColour (on ? accent.withAlpha (0.8f) : col::dim);
             g.fillPath (tri);
         }
-        g.setColour (col::dim);
-        g.setFont (CCBLookAndFeel::monoFont (11.0f));
-        g.drawText (fr ("clic = réglages ▸"), r.reduced (12.0f, 6.0f).removeFromBottom (14.0f), juce::Justification::centredRight);
     }
 
     void stepType (int delta)
@@ -111,15 +196,7 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
     void mouseDown (const juce::MouseEvent& e) override
     {
         dragged = false;
-        if (e.mods.isPopupMenu())
-        {
-            auto* onp = p (ids().on);
-            onp->beginChangeGesture();
-            onp->setValueNotifyingHost (isOn() ? 0.0f : 1.0f);
-            onp->endChangeGesture();
-            repaint();
-            return;
-        }
+        if (e.mods.isPopupMenu()) return;
         accum = p (ids().level)->getValue();
         lastY = e.position.y;
     }
@@ -168,6 +245,8 @@ struct NoiseScreen::Card : public juce::Component, public juce::SettableTooltipC
     juce::Colour accent;
     CCBNoiseIcon icon;
     CCBValueReadout level;
+    SlotSwitch power;
+    SettingsTab settings;
     juce::StringArray names;
     float accum = 0.0f, lastY = 0.0f;
     bool dragged = false, hovered = false;
@@ -285,6 +364,7 @@ void NoiseScreen::showDetails (int slot)
     {
         details[i]->setVisible (i == slot);
         if (i == slot) details[i]->toFront (false);
+        cards[i]->settings.open = i == slot;
         cards[i]->repaint();
     }
 }

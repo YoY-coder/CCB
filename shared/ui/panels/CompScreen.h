@@ -11,9 +11,9 @@ namespace ccb
 /** Ecran de CCB Comp.
     A gauche : le grand vu-metre a aiguille (GR / IN / OUT).
     A droite : la courbe de transfert entree -> sortie, interactive :
-      - le point de seuil se glisse horizontalement = Threshold ;
-      - la partie au-dessus du seuil se glisse verticalement = Ratio
-        (cranté 4 / 8 / 12 / 20 en FET) ;
+      - une seule poignee, le point de seuil : glisser a l'horizontale = Threshold,
+        a la verticale = Ratio (vers le bas = plus de compression, cranté
+        4 / 8 / 12 / 20 en FET) ;
       - un point lumineux montre le niveau courant sur la courbe ;
       - l'historique de la reduction de gain defile en fond. */
 class CompScreen : public CCBScreen
@@ -43,7 +43,7 @@ private:
         void mouseMove (const juce::MouseEvent&) override;
         void mouseExit (const juce::MouseEvent&) override { hover = Target::none; repaint(); }
 
-        enum class Target { none, threshold, ratio };
+        enum class Target { none, handle };
         Target hitTest (juce::Point<float>) const;
         juce::Rectangle<float> plot() const { return getLocalBounds().toFloat().reduced (36.0f, 18.0f).withTrimmedTop (6.0f); }
         float dbToX (float db) const;
@@ -52,7 +52,7 @@ private:
         CompScreen& owner;
         Target hover = Target::none, dragging = Target::none;
         juce::Point<float> last;
-        float accum = 0.0f;
+        float accumThr = 0.0f, accumRatio = 0.0f;
     };
 
     float param (const char* id) const;

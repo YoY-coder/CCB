@@ -114,8 +114,8 @@ public:
         float humHz          = 50.0f;
         DetectSource detect  = DetectSource::sum;
         float detectHpfHz    = 80.0f;
-        float attackMs       = 10.0f;
-        float releaseMs      = 300.0f;
+        float attackMs       = 2.0f;
+        float releaseMs      = 80.0f;
         float sensitivityDb  = 0.0f;
         float thresholdDb    = -48.0f;
         float envAmount      = 0.5f;     // -1..+1
@@ -193,7 +193,7 @@ private:
     Settings readSettings() const noexcept;
     void setTargets (const Settings& s, bool immediate) noexcept;
     void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n) noexcept;
-    void renderSlot (Slot& slot, int index, int n, float envGainStart, float envGainEnd, float lpMul) noexcept;
+    void renderSlot (Slot& slot, int index, int n, float lpMul) noexcept;
     void renderGenerator (Slot& slot, int type, float* l, float* r, int n, const noise::GenParams& gp, float width) noexcept;
     float envelopeGainFor (float env) const noexcept;
 
@@ -245,8 +245,9 @@ private:
     float cachedDetectHpf = -1.0f;
     float peak = 0.0f;                // crete rapide (amplitude lineaire)
     float peakRelease = 0.0f;
+    int peakHoldSamples = 1, peakHoldCount = 0;
     float envSmooth = 0.0f;           // enveloppe normalisee lissee (attack / release)
-    float attackSeconds = 0.01f, releaseSeconds = 0.3f;
+    float attackSeconds = 0.002f, releaseSeconds = 0.08f;
     float lastEnvNorm = 0.0f, lastEnvGain = 1.0f;
     Smoother sensitivitySm, thresholdSm, envAmountSm, floorSm, envToToneSm;
 
@@ -257,7 +258,7 @@ private:
     float noiseMeter = 0.0f;
 
     // Tampons de travail (taille fixe : aucune allocation)
-    float busL[subBlock] {}, busR[subBlock] {};
+    float busL[subBlock] {}, busR[subBlock] {}, envGain[subBlock] {};
     float tmpL[subBlock] {}, tmpR[subBlock] {}, genL[subBlock] {}, genR[subBlock] {};
 
     std::atomic<float> inputEnvDb { -100.0f }, envNorm { 0.0f }, envGainMeter { 1.0f }, noiseDb { -100.0f };

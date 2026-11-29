@@ -16,9 +16,9 @@ namespace ccb
     Par-dessus : les deux slots A et B en grandes cartes :
       - fleches / molette / clic sur l'icone : type de bruit ;
       - glisser verticalement sur la carte : niveau (Maj = fin, double-clic = defaut) ;
-      - clic droit : active / coupe le slot ;
-      - clic : ouvre les reglages detailles (Texture, Age, HP, LP, Width, Env Follow)
-        dans un petit panneau flottant. */
+      - petit interrupteur en haut a droite : marche / arret du slot ;
+      - bouton REGLAGES (ou clic sur la carte) : ouvre les reglages detailles
+        (Texture, Age, HP, LP, Width, Env Follow) dans un petit panneau flottant. */
 class NoiseScreen : public CCBScreen
 {
 public:
