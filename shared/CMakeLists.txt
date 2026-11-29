@@ -28,6 +28,16 @@ target_link_libraries(ccb_dsp INTERFACE
     juce::juce_dsp
     juce::juce_audio_processors)
 
+# --- CCB Rack : moteur (chaine reordonnable, presets) ------------------------
+add_library(ccb_rack INTERFACE)
+add_library(ccb::rack ALIAS ccb_rack)
+target_sources(ccb_rack INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackController.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackPresets.cpp)
+target_include_directories(ccb_rack INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ccb_rack INTERFACE ccb_dsp ccb_util)
+
 # --- Utilitaires (randomisation...) ------------------------------------------
 add_library(ccb_util INTERFACE)
 add_library(ccb::util ALIAS ccb_util)

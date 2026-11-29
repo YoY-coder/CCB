@@ -232,6 +232,8 @@ void testXy()
 }
 } // namespace
 
+int runRackEngineTests();
+
 int runRackTests()
 {
     failures = 0;
@@ -240,5 +242,263 @@ int runRackTests()
     testMultiband();
     testXy();
     std::printf ("[Rack] %d echec%s\n", failures, failures > 1 ? "s" : "");
-    return failures;
+    return failures + runRackEngineTests();
+}
+
+//==============================================================================
+// Moteur du rack : ordre, cadenas, RND global, presets, latence
+#include "RackHost.h"
+
+namespace
+{
+int rackFailures = 0;
+void rcheck (bool ok, const juce::String& what)
+{
+    std::printf ("  [%s] %s\n", ok ? "OK " : "ECHEC", what.toRawUTF8());
+    if (! ok) ++rackFailures;
+}
+
+using ccb::RackSlot;
+using ccb::RackEngine;
+
+/** Petit synthe : accords en dents de scie avec enveloppe, pour faire vivre toutes les briques. */
+juce::AudioBuffer<float> synth (double fs, double seconds)
+{
+    const int len = (int) (fs * seconds);
+    juce::AudioBuffer<float> b (2, len);
+    double ph[3] {};
+    const double f[3] = { 110.0, 164.8, 220.0 };
+    for (int i = 0; i < len; ++i)
+    {
+        const double t = (double) i / fs;
+        const double env = std::exp (-std::fmod (t, 0.5) * 5.0);
+        double v = 0.0;
+        for (int k = 0; k < 3; ++k) { ph[k] = std::fmod (ph[k] + f[k] / fs, 1.0); v += 2.0 * ph[k] - 1.0; }
+        const float s = (float) (0.15 * env * v);
+        b.setSample (0, i, s); b.setSample (1, i, s);
+    }
+    return b;
+}
+
+void runRack (ccbtest::RackHost& h, juce::AudioBuffer<float>& b, int block = 512)
+{
+    for (int pos = 0; pos < b.getNumSamples(); pos += block)
+    {
+        juce::AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, pos, juce::jmin (block, b.getNumSamples() - pos));
+        h.engine.process (view, 120.0, ccb::NoiseProcessor::Transport::playing);
+    }
+}
+
+float paramValue (ccbtest::RackHost& h, const juce::String& id)
+{
+    auto* p = h.state.getParameter (id);
+    return p != nullptr ? p->convertFrom0to1 (p->getValue()) : -12345.0f;
+}
+
+void testOrder()
+{
+    std::printf ("\nChaine : ordre et cadenas\n");
+    const auto def = RackEngine::defaultOrder();
+    rcheck (RackEngine::isValidOrder (def), "ordre par defaut valide (11 emplacements, aucun en double)");
+    rcheck (RackEngine::orderToString (def) == "filter,eq1,distortion,tape,comp,crush,eq2,noise,delay,reverb,multiband",
+            "ordre par defaut : " + RackEngine::orderToString (def));
+    const auto junk = RackEngine::orderFromString ("reverb,reverb,bidule,,tape");
+    rcheck (RackEngine::isValidOrder (junk) && junk[0] == RackSlot::reverb && junk[1] == RackSlot::tape,
+            "ordre corrompu repare : " + RackEngine::orderToString (junk));
+
+    ccbtest::RackHost h;
+    h.controller.moveSlot (RackSlot::reverb, 0);
+    rcheck (h.controller.getOrder()[0] == RackSlot::reverb, "glisser-deposer : Reverb en tete");
+    h.controller.setLocked (RackSlot::reverb, true);
+    rcheck (! h.controller.moveSlot (RackSlot::reverb, 5) && h.controller.getOrder()[0] == RackSlot::reverb,
+            "module verrouille : ne bouge pas");
+    h.controller.moveSlot (RackSlot::tape, 0);
+    rcheck (h.controller.getOrder()[0] == RackSlot::reverb, "un autre module ne peut pas prendre la place d'un module verrouille");
+}
+
+void testRandom()
+{
+    std::printf ("\nRND global\n");
+    ccbtest::RackHost h;
+    h.controller.setLocked (RackSlot::comp, true);
+    const auto before = h.controller.getOrder();
+    const float compThr = paramValue (h, "comp_threshold"), eqGain = paramValue (h, "eq1_b1Gain");
+    const float mbStyle = paramValue (h, "mb_style"), xyX = paramValue (h, "xy_x");
+    const float tapeDrive = paramValue (h, "tape_drive");
+    bool onStable = true;
+    juce::Random rng (42);
+    for (int k = 0; k < 10; ++k)
+    {
+        h.controller.randomize (1.0f, rng);
+        for (int i = 0; i < ccb::numRackModules; ++i)
+            onStable &= h.controller.isSlotOn ((RackSlot) i);
+    }
+    const auto after = h.controller.getOrder();
+    int compPosB = 0, compPosA = 0;
+    bool utilsStay = true;
+    for (int i = 0; i < ccb::numRackSlots; ++i)
+    {
+        if (before[(size_t) i] == RackSlot::comp) compPosB = i;
+        if (after[(size_t) i] == RackSlot::comp) compPosA = i;
+        if (! ccb::isModule (before[(size_t) i])) utilsStay &= after[(size_t) i] == before[(size_t) i];
+    }
+    rcheck (juce::exactlyEqual (compThr, paramValue (h, "comp_threshold")) && compPosA == compPosB,
+            "module verrouille : ni ses reglages ni sa place ne changent");
+    rcheck (! juce::exactlyEqual (tapeDrive, paramValue (h, "tape_drive")), "module libre : ses reglages changent");
+    rcheck (after != before, "l'ordre des modules libres est melange");
+    rcheck (utilsStay, "EQ et Multiband restent a leur place");
+    rcheck (juce::exactlyEqual (eqGain, paramValue (h, "eq1_b1Gain")) && juce::exactlyEqual (mbStyle, paramValue (h, "mb_style"))
+                && juce::exactlyEqual (xyX, paramValue (h, "xy_x")),
+            "EQ, Multiband et pad XY jamais randomises");
+    rcheck (onStable, "ON / OFF des modules jamais touche");
+}
+
+void testPresets()
+{
+    std::printf ("\nPresets\n");
+    const auto& list = ccb::RackController::factoryPresets();
+    rcheck (list.size() == 50, "50 presets d'usine (" + juce::String ((int) list.size()) + ")");
+    bool perCat = true;
+    for (const auto& c : ccb::RackController::categories())
+    {
+        int n = 0;
+        for (const auto& p : list) n += p.category == c ? 1 : 0;
+        perCat &= n == 10;
+    }
+    rcheck (perCat, "10 presets par categorie (Pad, Keys, Drums, Percussion, Basse)");
+
+    ccbtest::RackHost h;
+    juce::StringArray unknown, names;
+    bool unique = true;
+    for (const auto& p : list)
+    {
+        unique &= ! names.contains (p.name);
+        names.add (p.name);
+        for (const auto& [id, v] : p.values)
+            if (h.state.getParameter (id) == nullptr) unknown.add (p.name + ":" + id);
+    }
+    for (const auto& [id, v] : ccb::RackController::initPreset().values)
+        if (h.state.getParameter (id) == nullptr) unknown.add ("Init:" + id);
+    rcheck (unique, "noms de presets uniques");
+    rcheck (unknown.isEmpty(), "tous les parametres des presets existent " + unknown.joinIntoString (" "));
+
+    // Chaque preset sonne : sortie finie, niveau raisonnable
+    const double fs = 48000.0;
+    const auto in = synth (fs, 2.0);
+    const double inDb = rmsDb (in, (int) fs);
+    juce::StringArray bad;
+    double lo = 100.0, hi = -100.0;
+    for (const auto& p : list)
+    {
+        ccbtest::RackHost r;
+        r.controller.applyPreset (p);
+        r.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (r, b);
+        const double d = rmsDb (b, (int) fs) - inDb;
+        lo = std::min (lo, d); hi = std::max (hi, d);
+        if (! allFinite (b, 8.0f) || d < -15.0 || d > 9.0)
+            bad.add (p.name + " (" + juce::String (d, 1) + " dB)");
+    }
+    rcheck (bad.isEmpty(), "50 presets : sortie finie, niveau entre -15 et +9 dB (de " + juce::String (lo, 1) + " a "
+                               + juce::String (hi, 1) + " dB) " + bad.joinIntoString (", "));
+
+    // Sauvegarde / relecture d'un preset (format fichier)
+    ccbtest::RackHost a;
+    a.controller.applyPreset (list[3]);
+    a.controller.setLocked (RackSlot::delay, true);
+    a.controller.moveSlot (RackSlot::reverb, 1);
+    const auto cap = a.controller.capturePreset ("User", "Test");
+    const auto back = ccb::RackController::presetFromTree (ccb::RackController::presetToTree (cap));
+    ccbtest::RackHost b2;
+    b2.controller.applyPreset (back);
+    bool same = b2.controller.getOrder() == a.controller.getOrder() && b2.controller.isLocked (RackSlot::delay);
+    for (auto* prm : a.state.processor.getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
+            if (rp->getParameterID() != RackEngine::IDs::rndAmount && rp->getParameterID() != RackEngine::IDs::moduleRndAmount)
+                same &= std::abs (rp->getValue() - b2.state.getParameter (rp->getParameterID())->getValue()) < 1.0e-4f;
+    rcheck (same, "preset sauvegarde puis relu : reglages, ordre et cadenas identiques");
+}
+
+void testEngine()
+{
+    std::printf ("\nMoteur : latence, Mix et Bypass generaux, changement d'ordre\n");
+    const double fs = 48000.0;
+    const auto in = synth (fs, 1.0);
+
+    // Bypass general : la sortie est l'entree, retardee exactement de la latence annoncee
+    {
+        ccbtest::RackHost h;
+        h.state.getParameter (RackEngine::IDs::bypass)->setValueNotifyingHost (1.0f);
+        h.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (h, b);
+        const int lat = h.engine.getLatencySamples();
+        float diff = 0.0f;
+        for (int i = lat + 2048; i < b.getNumSamples(); ++i)
+            diff = std::max (diff, std::abs (b.getSample (0, i) - in.getSample (0, i - lat)));
+        rcheck (lat > 0 && diff < 1.0e-6f, "Bypass general : entree retardee de " + juce::String (lat) + " ech. (ecart " + juce::String (diff, 9) + ")");
+    }
+    // Mix general a 0 : idem (le sec est compense en latence)
+    {
+        ccbtest::RackHost h;
+        h.state.getParameter (RackEngine::IDs::mix)->setValueNotifyingHost (0.0f);
+        h.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (h, b);
+        const int lat = h.engine.getLatencySamples();
+        float diff = 0.0f;
+        for (int i = lat + 2048; i < b.getNumSamples(); ++i)
+            diff = std::max (diff, std::abs (b.getSample (0, i) - in.getSample (0, i - lat)));
+        rcheck (diff < 1.0e-6f, "Mix general 0 % : sec aligne sur la latence (ecart " + juce::String (diff, 9) + ")");
+    }
+    // Ambiance par defaut : le son change, sans exploser
+    {
+        ccbtest::RackHost h;
+        h.controller.applyPreset (ccb::RackController::initPreset());
+        h.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (h, b);
+        const double d = rmsDb (b, (int) fs / 2) - rmsDb (in, (int) fs / 2);
+        double diff = 0.0;
+        for (int i = 0; i < b.getNumSamples(); ++i) diff += std::abs (b.getSample (0, i) - in.getSample (0, i));
+        rcheck (allFinite (b, 4.0f) && std::abs (d) < 2.0 && diff > 10.0, "Init (ambiance ~20 %) : colore, niveau " + juce::String (d, 1) + " dB");
+    }
+    // Changements d'ordre en cours de lecture
+    {
+        ccbtest::RackHost h;
+        h.engine.prepare (fs, 256);
+        auto b = synth (fs, 2.0);
+        juce::Random rng (3);
+        int k = 0;
+        for (int pos = 0; pos < b.getNumSamples(); pos += 256, ++k)
+        {
+            if (k % 20 == 0) h.controller.randomize (0.8f, rng);
+            juce::AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, pos, juce::jmin (256, b.getNumSamples() - pos));
+            h.engine.process (view, std::nullopt, ccb::NoiseProcessor::Transport::unknown);
+        }
+        rcheck (allFinite (b, 8.0f), "RND et changements d'ordre en lecture : sortie finie");
+    }
+    // Blocs plus grands qu'annonce
+    {
+        ccbtest::RackHost h;
+        h.engine.prepare (fs, 128);
+        auto b = in;
+        juce::AudioBuffer<float> view (b.getArrayOfWritePointers(), 2, 0, 1000);
+        h.engine.process (view, 120.0, ccb::NoiseProcessor::Transport::playing);
+        rcheck (allFinite (b, 8.0f), "bloc de 1000 ech. pour 128 annonces : traite sans probleme");
+    }
+}
+} // namespace
+
+int runRackEngineTests()
+{
+    rackFailures = 0;
+    std::printf ("\nCCB Tests - Rack (moteur, presets)\n");
+    testOrder();
+    testRandom();
+    testPresets();
+    testEngine();
+    std::printf ("[Rack moteur] %d echec%s\n", rackFailures, rackFailures > 1 ? "s" : "");
+    return rackFailures;
 }

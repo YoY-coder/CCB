@@ -16,6 +16,8 @@ int main (int argc, char** argv)
         return benchNoise();
     if (argc >= 2 && juce::String (argv[1]) == "--bench-reverb")
         return benchReverb();
+    if (argc >= 2 && juce::String (argv[1]) == "--params")
+        return dumpRackParams();
     if (argc >= 2 && juce::String (argv[1]) == "--rack")
         return runRackTests() == 0 ? 0 : 1;
     if (argc >= 2 && juce::String (argv[1]) == "--reverb")

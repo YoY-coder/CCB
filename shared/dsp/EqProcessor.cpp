@@ -51,7 +51,7 @@ void EqProcessor::addParameters (APVTS::ParameterLayout& layout, const juce::Str
     auto hcText = AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
         [] (float v, int) { return v >= hcMax - 1.0f ? String ("OFF") : hzText (v); });
 
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { id.on, 1 }, n + "On", true));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { id.on, 1 }, n + "On", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { id.lcFreq, 1 }, n + "Low Cut", freqRange (lcMin, lcMax, 120.0f), lcMin, lcText));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { id.lcSlope, 1 }, n + "Low Cut Slope", StringArray { "12 dB", "24 dB" }, 0));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { id.b1Freq, 1 }, n + "Bell 1 Freq", freqRange (bellMinHz, 8000.0f, 400.0f), 250.0f, hz));

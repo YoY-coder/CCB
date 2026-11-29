@@ -11,7 +11,8 @@ target_sources(CCBTests PRIVATE
     CrushTests.cpp
     FilterTests.cpp
     ReverbTests.cpp
-    RackTests.cpp)
+    RackTests.cpp
+    RackParamsDump.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -20,6 +21,7 @@ target_compile_definitions(CCBTests PRIVATE
 target_link_libraries(CCBTests
     PRIVATE
         ccb::dsp
+        ccb::rack
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags

@@ -1,0 +1,90 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+CCBRackProcessor::CCBRackProcessor()
+    : AudioProcessor (BusesProperties()
+                          .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      state (*this, nullptr, "CCBRack", createLayout())
+{
+    engine.attach (state);
+    // Un rack tout neuf part de la base "Init" : ambiance ~20 % des l'insertion.
+    controller.applyPreset (ccb::RackController::initPreset());
+    startTimerHz (10);
+}
+
+CCBRackProcessor::~CCBRackProcessor()
+{
+    stopTimer();
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout CCBRackProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    ccb::RackEngine::addParameters (layout);
+    return layout;
+}
+
+void CCBRackProcessor::timerCallback()
+{
+    // La latence change avec le suréchantillonnage des briques : signalee depuis
+    // le fil principal, jamais depuis le fil audio.
+    const int l = engine.getLatencySamples();
+    if (l != getLatencySamples())
+        setLatencySamples (l);
+}
+
+bool CCBRackProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    return layouts.getMainInputChannelSet()  == juce::AudioChannelSet::stereo()
+        && layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+void CCBRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    engine.prepare (sampleRate, samplesPerBlock);
+    setLatencySamples (engine.getLatencySamples());
+}
+
+void CCBRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    auto* ph = getPlayHead();
+    engine.process (buffer, ccb::DelayProcessor::tempoFrom (ph), ccb::NoiseProcessor::transportFrom (ph));
+}
+
+juce::AudioProcessorEditor* CCBRackProcessor::createEditor()
+{
+    return new CCBRackEditor (*this);
+}
+
+void CCBRackProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto copy = state.copyState();
+    copy.setProperty ("version_etat", stateVersion, nullptr);
+    copy.setProperty ("uiWidth", uiWidth.load(), nullptr);
+    copy.setProperty ("uiHeight", uiHeight.load(), nullptr);
+    controller.writeToState (copy);
+    if (auto xml = copy.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void CCBRackProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    // Lecture tolerante : un etat illisible est ignore, jamais de plantage.
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        if (xml->hasTagName (state.state.getType()))
+        {
+            auto tree = juce::ValueTree::fromXml (*xml);
+            const int w = tree.getProperty ("uiWidth", baseWidth);
+            uiWidth  = juce::jlimit (baseWidth * 6 / 10, baseWidth * 2, w);
+            uiHeight = juce::roundToInt ((float) uiWidth.load() * (float) baseHeight / (float) baseWidth);
+            controller.readFromState (tree);
+            state.replaceState (tree);
+        }
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new CCBRackProcessor();
+}
