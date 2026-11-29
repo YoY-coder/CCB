@@ -27,7 +27,7 @@ Note MIDI ──────►├── Lane 2 (idem)                          
 
 - Une note jouée déclenche une **voix**. Chaque voix fait tourner un nuage de grains dans **chacune des trois lanes**.
 - Polyphonie : nombre de voix réglable (valeur par défaut proposée : 8, max 16).
-- Une seule enveloppe **DAHDSR** globale (à points, façon Vital), appliquée au mix des trois lanes, par voix.
+- Une seule enveloppe **AHDSR** globale (à points, façon Vital), appliquée au mix des trois lanes, par voix.
 - Pas de feedback, pas de modulation (LFO, chaos), pas de Randomizer, pas d'effets embarqués autres que le filtre.
   Le reste se fera avec CCB Rack derrière.
 
@@ -129,7 +129,7 @@ Volume, pan, **mute**, **solo**.
 
 | Élément | Détail |
 |---|---|
-| **Enveloppe** | Une seule, sur le mix des lanes. **DAHDSR** : Delay, Attaque, Hold, Decay, Sustain, Release. Réglable **à la main sur un écran, façon Vital** : on tire les points (temps, et niveau de sustain), on tire la poignée au milieu de chaque segment pour le **courber** (exponentiel / logarithmique), double-clic sur une poignée = droite. Zoom automatique de l'écran. Potards en dessous pour le réglage précis |
+| **Enveloppe** | Une seule, sur le mix des lanes. **AHDSR** : Attaque, Hold, Decay, Sustain, Release (pas de Delay). Réglable **à la main sur un écran, façon Vital** : on tire les points (temps, et niveau de sustain), on tire la poignée au milieu de chaque segment pour le **courber** (exponentiel / logarithmique ; la poignée suit exactement la souris et se cache sur un segment trop court ou plat), double-clic sur une poignée = droite. Zoom automatique de l'écran. Potards en dessous pour le réglage précis |
 | **Jeu** | Poly / Mono / Legato, nombre de voix (1 à 16), Glide |
 | **Gamme** | Une seule pour tout l'instrument (les trois lanes jouent dans la même tonalité), dans la barre du haut : **tonique** (Do à Si) + **gamme** dans une liste (Chromatique, Majeure, Mineure, Dorien, Phrygien, Lydien, Mixolydien, Mineure harmonique, Penta majeure, Penta mineure, Blues, Par tons, Accord majeur, Accord mineur, Quintes, Octaves) + un **mini clavier de 12 notes** qui montre les notes retenues : un clic ajoute ou retire une note, la gamme passe alors en **Perso**. Gamme **absolue** : les grains tombent sur les notes de la tonalité quelle que soit la note jouée, ce qui reste juste quand on joue des accords. Suppose que le sample est bien accordé (réglage Accord de la lane) |
 | **Volumes** | Le volume de chaque lane est dans l'en-tête de la lane (fader horizontal à sa couleur), à côté de M / S |
@@ -147,7 +147,7 @@ Avec 14 potards par lane, l'enveloppe et le filtre complet, l'interface est la p
 ```
 ┌ Barre : logo · preset · Jeu (Poly/Mono/Legato, voix, Glide) · tempo · Master ─────────────────────────┐
 ├ LANE 1 : en-tête (sample, accord, Key, Warp, Sync, Nuage, Freeze, Vol, M, S) ┬ ENVELOPPE              │
-│          forme d'onde + pied d'écran (état, aimant, grille)                  │ écran à points + 6      │
+│          forme d'onde + pied d'écran (état, aimant, grille)                  │ écran à points + 5      │
 │          Lecture · Grain · Hauteur · Espace · Grains colorés                 │ potards                 │
 ├ LANE 2 (idem)                                                                ├ FILTRE (CCB Filter)     │
 ├ LANE 3 (idem)                                                                │ modes, écran, 4 potards │
@@ -164,7 +164,7 @@ Avec 14 potards par lane, l'enveloppe et le filtre complet, l'interface est la p
 ### Rendu
 
 - Direction artistique CCB (polices, `CCBLookAndFeel`), poussée vers le **liminal / vaporwave** : fond sombre, lueurs néon, légère brume.
-- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 violet**. Section globale en blanc givré, filtre en vert acide (comme CCB Filter).
+- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 ambre**. Section globale en blanc givré, filtre en **violet** (comme CCB Filter).
 - Grains : lueur dont la taille suit la taille du grain ; teinte décalée pour les grains colorés ; trainée pour les grains à l'envers ;
   petit anneau pour les grains transposés à l'octave.
 
@@ -174,7 +174,7 @@ Maquette interactive : https://claude.ai/artifact/F1q5EL5CPZ81rQewVrWaPR
 
 ### v1 : l'instrument jouable
 - Trois lanes : chargement, accordage, Key, mixage
-- Moteur de grains complet (3.3), polyphonie, enveloppe DAHDSR à points
+- Moteur de grains complet (3.3), polyphonie, enveloppe AHDSR à points
 - Écran : forme d'onde et grains néon, point de lecture attrapable à la souris
 - Filtre global et pad XY
 - Sauvegarde des presets avec les samples
@@ -203,7 +203,7 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 
 ## 8. Décisions prises
 
-- Lane 3 : **violet**.
+- Lane 3 : **ambre** (d'abord violet, échangé avec le filtre). Filtre : **violet**.
 - Key désactivé : **un seul nuage** tant qu'une touche est tenue.
 - Pas de bouton "Play" de lecture normale de la loop warpée.
 - **MP3** accepté en plus de WAV, AIFF et FLAC.
@@ -211,5 +211,5 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 - Aimant des marqueurs de warp avec Alt, sous-division en bas à droite de l'écran.
 - Aléa de pitch en centièmes + potard Octave bipolaire. Quantification gardée : bouton Q par lane, gamme globale (tonique + liste + mini clavier perso) dans la barre du haut.
 - Scan bipolaire avec Arrêt au centre, en libre comme en Sync.
-- Enveloppe DAHDSR à points façon Vital.
+- Enveloppe AHDSR à points façon Vital.
 - Filtre : module CCB Filter complet, mêmes options.
