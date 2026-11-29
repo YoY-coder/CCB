@@ -49,9 +49,11 @@ void ParamKnob::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat();
     const bool active = slider.isMouseOverOrDragging();
-    g.setFont (CCBLookAndFeel::monoFont (14.0f));
+    g.setFont (CCBLookAndFeel::monoFont (13.5f));
     g.setColour (active ? accent : colours::text);
-    g.drawText (paramText (param), area.removeFromBottom (34.0f).removeFromTop (17.0f), juce::Justification::centred);
+    const auto custom = textOverride ? textOverride() : juce::String();
+    g.drawFittedText (custom.isNotEmpty() ? custom : paramText (param), area.removeFromBottom (34.0f).removeFromTop (17.0f).toNearestInt(),
+                      juce::Justification::centred, 1, 0.75f);
     g.setFont (CCBLookAndFeel::titleFont (11.5f));
     g.setColour (colours::dim);
     g.drawText (CCBLookAndFeel::upper (label), getLocalBounds().toFloat().removeFromBottom (16.0f), juce::Justification::centred);

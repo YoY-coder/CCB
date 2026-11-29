@@ -95,8 +95,38 @@ int main (int argc, char** argv)
 
     // Trois samples et des reglages varies (comme la maquette)
     auto& st = proc->getState();
+    // Samples ecrits en WAV puis charges comme depuis l'interface (decodage + analyse du tempo)
+    const auto tmp = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ccb_granular_snapshot");
+    tmp.createDirectory();
     for (int i = 0; i < numLanes; ++i)
-        proc->getEngine().getBank().set (i, makeDemo (i, fs));
+    {
+        auto demo = makeDemo (i, fs);
+        const auto f = tmp.getChildFile (demo->name);
+        f.deleteFile();
+        {
+            std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::FileOutputStream> (f);
+            juce::WavAudioFormat wav;
+            auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (fs).withNumChannels (2).withBitsPerSample (24));
+            w->writeFromAudioSampleBuffer (demo->audio, 0, demo->numFrames());
+        }
+        proc->loadSampleAsync (i, f);
+    }
+    auto waitIdle = [&]
+    {
+        for (int k = 0; k < 400; ++k)
+        {
+            proc->pollBackgroundWork();
+            bool busy = false;
+            for (int i = 0; i < numLanes; ++i) busy |= proc->isLoading (i);
+            for (int i = 0; i < numLanes; ++i) busy |= proc->getState().getRawParameterValue (ids::lane (i, ids::warp))->load() > 0.5f && proc->isWarpPending (i);
+            if (! busy) return true;
+            juce::Thread::sleep (25);
+        }
+        return false;
+    };
+    check (waitIdle(), "Chargement des trois samples (WAV)");
+    const float loopBpm = proc->getState().getRawParameterValue (ids::lane (1, ids::bpm))->load();
+    check (std::abs (loopBpm - 120.0f) < 1.0f, "Tempo de la boucle detecte au chargement (" + juce::String (loopBpm, 2) + " BPM)");
     setValue (st, ids::lane (0, ids::position), 32.0f);  setValue (st, ids::lane (0, ids::scan), 0.25f);
     setValue (st, ids::lane (0, ids::spray), 30.0f);     setValue (st, ids::lane (0, ids::size), 260.0f);
     setValue (st, ids::lane (0, ids::random), 35.0f);    setValue (st, ids::lane (0, ids::reverse), 20.0f);
@@ -109,9 +139,28 @@ int main (int argc, char** argv)
     setValue (st, ids::lane (2, ids::spray), 45.0f);     setValue (st, ids::lane (2, ids::octave), 0.7f);
     setValue (st, ids::lane (2, ids::quant), 1.0f);      setValue (st, ids::lane (2, ids::random), 700.0f);
     setValue (st, ids::lane (2, ids::tuneSt), -6.0f);    setValue (st, ids::lane (2, ids::tuneCt), 12.0f);
+    setValue (st, ids::lane (0, ids::colorDose), 45.0f);  setValue (st, ids::lane (0, ids::colorCrush), 1.0f);
+    setValue (st, ids::lane (1, ids::warp), 1.0f);       setValue (st, ids::lane (1, ids::warpMode), 0.0f);
+    setValue (st, ids::lane (1, ids::sync), 1.0f);       setValue (st, ids::lane (1, ids::sizeDiv), 3.0f);
+    setValue (st, ids::lane (1, ids::densDiv), 5.0f);    setValue (st, ids::lane (1, ids::scan), 0.7f);
+    setValue (st, ids::lane (2, ids::zoneStart), 22.0f); setValue (st, ids::lane (2, ids::zoneEnd), 64.0f);
     setValue (st, ids::scaleRoot, 9.0f);                 setValue (st, ids::scaleType, 2.0f);
     setValue (st, ccb::FilterProcessor::IDs::lpFreq, 2400.0f);  setValue (st, ccb::FilterProcessor::IDs::lpRes, 40.0f);
     setValue (st, ccb::FilterProcessor::IDs::hpFreq, 60.0f);
+
+    // Un marqueur deplace sur la boucle (warp), puis calcul de la version warpee
+    {
+        auto m = proc->getMarkers (1);
+        const auto tr = proc->getTransients (1);
+        if (tr.size() > 3)
+        {
+            m.push_back ({ tr[3], WarpMap (m).beatAtSrc (tr[3]) + 0.25 });
+            proc->setMarkers (1, m);
+        }
+        check (proc->getMarkers (1).size() >= 3, "Warp : marqueur ajoute sur une attaque");
+    }
+    check (waitIdle(), "Warp : version calculee en arriere-plan");
+    check (proc->getEngine().getBank().getSharedWarped (1) != nullptr, "Warp : version warpee installee");
 
     juce::AudioBuffer<float> buf (2, 512);
     juce::MidiBuffer midi;
@@ -190,6 +239,7 @@ int main (int argc, char** argv)
     check (std::abs (proc2->getState().getParameter (ids::lane (2, ids::tuneSt))->getValue()
                      - proc->getState().getParameter (ids::lane (2, ids::tuneSt))->getValue()) < 1.0e-6f, "Rechargement : reglages retrouves");
     check (proc2->uiWidth.load() == 1110, "Rechargement : taille de fenetre retrouvee");
+    check (proc2->getMarkers (1).size() == proc->getMarkers (1).size(), "Rechargement : marqueurs de warp retrouves");
 
     std::unique_ptr<juce::AudioProcessorEditor> ed2 (proc2->createEditor());
     check (ed2 != nullptr && ed2->getWidth() == 1110, "Reouverture a la taille memorisee");

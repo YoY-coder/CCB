@@ -8,7 +8,15 @@ namespace ccbgran
 {
 
 /** Ecran d'une lane : forme d'onde, grains en lueurs neon, tete de lecture
-    qu'on attrape a la souris. Un clic sur un ecran vide ouvre le choix de fichier. */
+    qu'on attrape a la souris, zone de grains (crochets en bas) et, en Warp,
+    grille des temps et marqueurs.
+
+    Souris :
+      - glisser sur la forme d'onde : la tete de lecture suit (Position) ;
+      - crochets du bas : debut / fin de la zone (double-clic : tout le sample) ;
+      - Warp : triangles du haut = marqueurs (glisser, Alt = aimant sur la grille,
+        clic droit = retirer), double-clic sur la forme d'onde = nouveau marqueur
+        (cale sur l'attaque la plus proche). */
 class LaneScreen : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -19,19 +27,30 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
     void addGrain (const ccb::granular::GranularEngine::GrainEvent&);
     void advance (float seconds);
 
+    /** Zone du pied d'ecran ou ecrire l'etat (entre les boutons). */
+    void setStateTextArea (juce::Rectangle<int> r) { stateArea = r; }
+
     std::function<void()> onEmptyClick;
     bool dragHover = false;   // un fichier survole la lane
 
+    static constexpr int footH = 32;
+
 private:
-    struct VisualGrain { float pos, age, dur, speed, amp, pan; int oct; };
+    struct VisualGrain { float pos, age, dur, speed, amp, pan; int oct, colour; };
+    enum class Drag { none, head, zoneStart, zoneEnd, marker };
 
     juce::Rectangle<float> waveArea() const;
+    bool warpOn() const;
+    double gridBeats() const;
+    float xOfBeat (double beat, double total) const;
     void setPositionFromX (float x);
     juce::String stateText() const;
+    int markerAt (juce::Point<float>, const std::vector<ccb::granular::WarpMarker>&) const;
 
     CCBGranularProcessor& proc;
     ccb::granular::GranularEngine& engine;
@@ -39,13 +58,19 @@ private:
     juce::Colour colour, alt;
     juce::Image glow, glowAlt;
     std::vector<VisualGrain> grains;
-    juce::RangedAudioParameter *position, *freeze, *scan, *key, *window, *shape;
-    bool holding = false;
-    float scrubFlash = 0.0f;
+    juce::RangedAudioParameter *position, *freeze, *scan, *key, *window, *shape, *sync,
+                               *zoneStart, *zoneEnd, *warp, *warpMode, *bpm, *grid;
+    juce::Rectangle<int> stateArea;
+
+    Drag drag = Drag::none;
+    int dragMarker = -1;
+    bool snapping = false;
+    std::vector<ccb::granular::WarpMarker> dragMarkers;
 };
 
-/** Une lane complete : en-tete (sample, accord, interrupteurs, volume),
-    ecran, puis la rangee de potards (Lecture, Grain, Hauteur, Espace). */
+/** Une lane complete : en-tete (sample, accord, volume, M / S), ecran avec son
+    pied (Key, Sync, Nuage, Freeze / Warp, algorithme, tempo, grille), puis la
+    rangee de potards (Lecture, Grain, Hauteur, Espace, Grains colores). */
 class LaneView : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
@@ -65,21 +90,29 @@ public:
 private:
     void chooseFile();
     void updateFileButton();
+    void updateVisibility();
 
     CCBGranularProcessor& proc;
     int lane;
     juce::Colour colour;
     std::unique_ptr<juce::FileChooser> chooser;
     int shownVersion = -1;
+    bool shownSync = false, shownWarp = false;
 
     juce::TextButton fileButton, clearButton { juce::CharPointer_UTF8 ("\xc3\x97") };
     ParamNumber tuneSt, tuneCt;
-    ccb::CCBToggle key, freeze, mute, solo;
-    ParamTwoState cloud;
+    ccb::CCBToggle mute, solo;
     ParamSlider volume;
 
-    ParamKnob position, scan, spray, size, density, window, shape, pitch, random, octave, reverse, spread, pan;
-    ccb::CCBToggle quant;
+    // Pied de l'ecran
+    ccb::CCBToggle key, sync, freeze, warp;
+    ParamTwoState cloud;
+    ccb::CCBSelector warpMode, grid;
+    ParamNumber bpm;
+
+    ParamKnob position, scan, spray, size, sizeDiv, density, densDiv, window, shape,
+              pitch, random, octave, reverse, spread, pan, colorDose, colorInt;
+    ccb::CCBToggle quant, colorTape, colorCrush, colorDrive, colorFilter;
 
     struct Group { juce::String name; std::vector<juce::Component*> items; };
     std::vector<Group> groups;

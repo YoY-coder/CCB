@@ -59,6 +59,22 @@ const std::array<ScaleDef, 17>& scales()
     return list;
 }
 
+const std::array<Division, 10>& divisions()
+{
+    static const std::array<Division, 10> d { {
+        { "1/64", 1.0 / 16.0 }, { "1/32", 1.0 / 8.0 }, { "1/16 T", 1.0 / 6.0 }, { "1/16", 0.25 }, { "1/8 T", 1.0 / 3.0 },
+        { "1/8", 0.5 }, { "1/4 T", 2.0 / 3.0 }, { "1/4", 1.0 }, { "1/2", 2.0 }, { "1 mes", 4.0 } } };
+    return d;
+}
+
+const std::array<Division, 8>& gridDivisions()
+{
+    static const std::array<Division, 8> d { {
+        { "1 mes", 4.0 }, { "1/2", 2.0 }, { "1/4", 1.0 }, { "1/8", 0.5 }, { "1/16", 0.25 }, { "1/32", 0.125 },
+        { "1/8 T", 1.0 / 3.0 }, { "1/16 T", 1.0 / 6.0 } } };
+    return d;
+}
+
 juce::StringArray scaleNames()
 {
     juce::StringArray s;
@@ -192,6 +208,36 @@ void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
         layout.add (std::make_unique<Float> (id (ids::spread), nm ("Spread"),
                                              juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f, pctAttr));
         layout.add (std::make_unique<Bool> (id (ids::freeze), nm ("Freeze"), false));
+
+        // --- v2 ---
+        juce::StringArray divNames;
+        for (auto& d : divisions()) divNames.add (d.name);
+        layout.add (std::make_unique<Bool> (id (ids::sync), nm ("Sync"), false));
+        layout.add (std::make_unique<Choice> (id (ids::sizeDiv), nm ("Size Sync"), divNames, 3));
+        layout.add (std::make_unique<Choice> (id (ids::densDiv), nm ("Density Sync"), divNames, 3));
+        layout.add (std::make_unique<Float> (id (ids::zoneStart), nm ("Zone Start"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.01f), 0.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::zoneEnd), nm ("Zone End"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.01f), 100.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::colorDose), nm ("Colour Dose"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::colorInt), nm ("Colour Intensity"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, pctAttr));
+        layout.add (std::make_unique<Bool> (id (ids::colorTape), nm ("Colour Tape"), true));
+        layout.add (std::make_unique<Bool> (id (ids::colorCrush), nm ("Colour Crush"), false));
+        layout.add (std::make_unique<Bool> (id (ids::colorDrive), nm ("Colour Drive"), false));
+        layout.add (std::make_unique<Bool> (id (ids::colorFilter), nm ("Colour Filter"), true));
+
+        // --- v3 ---
+        juce::StringArray gridNames;
+        for (auto& d : gridDivisions()) gridNames.add (d.name);
+        layout.add (std::make_unique<Bool> (id (ids::warp), nm ("Warp"), false));
+        layout.add (std::make_unique<Choice> (id (ids::warpMode), nm ("Warp Mode"),
+                                              juce::StringArray { "Beats", "Tones", "Texture", "Complex" }, 2));
+        layout.add (std::make_unique<Float> (id (ids::bpm), nm ("Sample BPM"), juce::NormalisableRange<float> (40.0f, 300.0f, 0.01f), 120.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2) + " BPM"; })));
+        layout.add (std::make_unique<Choice> (id (ids::grid), nm ("Grid"), gridNames, 4,
+                                              juce::AudioParameterChoiceAttributes().withAutomatable (false)));
     }
 }
 

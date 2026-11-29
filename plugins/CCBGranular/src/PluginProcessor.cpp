@@ -11,7 +11,7 @@ CCBGranularProcessor::CCBGranularProcessor()
     filter.attach (state);
     masterParam = state.getRawParameterValue (ids::master);
     for (auto& l : loading) l.store (0);
-    startTimerHz (4);
+    startTimerHz (10);
 }
 
 CCBGranularProcessor::~CCBGranularProcessor()
@@ -34,6 +34,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout CCBGranularProcessor::create
 void CCBGranularProcessor::timerCallback()
 {
     engine.getBank().collectGarbage();
+    for (int i = 0; i < numLanes; ++i)
+        updateWarp (i);
     // Latence du filtre (suréchantillonnage) : signalee depuis le fil principal
     const int l = filter.getLatencySamples();
     if (l != getLatencySamples())
@@ -58,6 +60,16 @@ void CCBGranularProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 void CCBGranularProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    double bpm = 120.0, ppq = 0.0;
+    bool playing = false;
+    if (auto* ph = getPlayHead())
+        if (const auto pos = ph->getPosition())
+        {
+            if (const auto b = pos->getBpm()) bpm = *b;
+            if (const auto q = pos->getPpqPosition()) ppq = *q;
+            playing = pos->getIsPlaying();
+        }
+    engine.setTransport (bpm, ppq, playing);
     engine.process (buffer, midi);
     filter.process (buffer);
 
@@ -84,7 +96,20 @@ void CCBGranularProcessor::loadSampleAsync (int lane, const juce::File& file)
         juce::String error;
         auto s = loadSample (file, &error);
         if (s != nullptr)
+        {
+            const auto analysis = analyseSample (*s);
+            {
+                const juce::ScopedLock sl (warpLock);
+                auto& w = warpStates[(size_t) lane];
+                w.transients = analysis.transients;
+                w.detectedBpm = analysis.bpm;
+                w.markers = WarpMap::defaults (s->lengthSeconds(), analysis.bpm);
+                w.markerBpm = analysis.bpm;
+                ++w.markerVersion;
+                w.resetPending = true;   // le tempo detecte sera pose sur le parametre (fil principal)
+            }
             engine.getBank().set (lane, s);
+        }
         {
             const juce::ScopedLock sl (errorLock);
             loadErrors[(size_t) lane] = error;
@@ -96,8 +121,109 @@ void CCBGranularProcessor::loadSampleAsync (int lane, const juce::File& file)
 void CCBGranularProcessor::clearSample (int lane)
 {
     engine.getBank().set (lane, nullptr);
+    {
+        const juce::ScopedLock sl (warpLock);
+        warpStates[(size_t) lane] = WarpState();
+    }
     const juce::ScopedLock sl (errorLock);
     loadErrors[(size_t) lane].clear();
+}
+
+//==============================================================================
+// Warp
+
+std::vector<WarpMarker> CCBGranularProcessor::getMarkers (int lane) const
+{
+    const juce::ScopedLock sl (warpLock);
+    return warpStates[(size_t) lane].markers;
+}
+
+void CCBGranularProcessor::setMarkers (int lane, std::vector<WarpMarker> m)
+{
+    auto s = engine.getBank().getShared (lane);
+    if (s == nullptr)
+        return;
+    const juce::ScopedLock sl (warpLock);
+    auto& w = warpStates[(size_t) lane];
+    w.markers = WarpMap::sanitise (std::move (m), s->lengthSeconds());
+    ++w.markerVersion;
+}
+
+std::vector<double> CCBGranularProcessor::getTransients (int lane) const
+{
+    const juce::ScopedLock sl (warpLock);
+    return warpStates[(size_t) lane].transients;
+}
+
+juce::String CCBGranularProcessor::warpKey (int lane) const
+{
+    auto& st = state;
+    const auto mode = (int) st.getRawParameterValue (ids::lane (lane, ids::warpMode))->load();
+    const auto& w = warpStates[(size_t) lane];
+    return juce::String (engine.getBank().getVersion (lane)) + "|" + juce::String (w.markerVersion) + "|"
+         + juce::String (mode) + "|" + juce::String (juce::roundToInt (engine.getHostBpm() * 100.0));
+}
+
+bool CCBGranularProcessor::isWarpPending (int lane) const
+{
+    const juce::ScopedLock sl (warpLock);
+    return warpStates[(size_t) lane].rendering || warpStates[(size_t) lane].renderedKey != warpKey (lane);
+}
+
+void CCBGranularProcessor::updateWarp (int lane)
+{
+    auto sample = engine.getBank().getShared (lane);
+    auto* bpmParam = state.getParameter (ids::lane (lane, ids::bpm));
+    const juce::ScopedLock sl (warpLock);
+    auto& w = warpStates[(size_t) lane];
+    if (sample == nullptr)
+        return;
+
+    // Sample tout juste charge : on pose le tempo detecte
+    if (w.resetPending)
+    {
+        w.resetPending = false;
+        bpmParam->setValueNotifyingHost (bpmParam->convertTo0to1 ((float) w.detectedBpm));
+        w.markerBpm = bpmParam->convertFrom0to1 (bpmParam->getValue());
+    }
+    if (w.markers.size() < 2)
+    {
+        w.markers = WarpMap::defaults (sample->lengthSeconds(), w.markerBpm);
+        ++w.markerVersion;
+    }
+
+    // Tempo d'origine change a la main : les marqueurs suivent
+    const double bpm = bpmParam->convertFrom0to1 (bpmParam->getValue());
+    if (std::abs (bpm - w.markerBpm) > 1.0e-3)
+    {
+        for (auto& m : w.markers)
+            m.beat *= bpm / w.markerBpm;
+        w.markerBpm = bpm;
+        ++w.markerVersion;
+    }
+
+    if (state.getRawParameterValue (ids::lane (lane, ids::warp))->load() < 0.5f || w.rendering)
+        return;
+    const auto key = warpKey (lane);
+    if (key == w.renderedKey)
+        return;
+
+    // Calcul de la version warpee en arriere-plan
+    w.rendering = true;
+    const WarpMap map (w.markers);
+    const auto transients = w.transients;
+    const auto mode = (WarpMode) juce::jlimit (0, 3, (int) state.getRawParameterValue (ids::lane (lane, ids::warpMode))->load());
+    const double host = engine.getHostBpm();
+    const int version = engine.getBank().getVersion (lane);
+    loader.addJob ([this, lane, sample, map, transients, mode, host, version, key]
+    {
+        auto result = renderWarp (*sample, map, mode, host, transients);
+        if (result != nullptr)
+            engine.getBank().setWarped (lane, result, version);
+        const juce::ScopedLock l2 (warpLock);
+        warpStates[(size_t) lane].renderedKey = key;
+        warpStates[(size_t) lane].rendering = false;
+    });
 }
 
 juce::String CCBGranularProcessor::getLoadError (int lane) const
@@ -133,6 +259,27 @@ void CCBGranularProcessor::getStateInformation (juce::MemoryBlock& destData)
     copy.removeChild (copy.getChildWithName ("SAMPLES"), nullptr);
     copy.addChild (samples, -1, nullptr);
 
+    juce::ValueTree warpTree ("WARP");
+    {
+        const juce::ScopedLock sl (warpLock);
+        for (int i = 0; i < numLanes; ++i)
+        {
+            juce::ValueTree l ("LANE");
+            l.setProperty ("lane", i, nullptr);
+            l.setProperty ("bpm", warpStates[(size_t) i].markerBpm, nullptr);
+            for (auto& m : warpStates[(size_t) i].markers)
+            {
+                juce::ValueTree mk ("M");
+                mk.setProperty ("src", m.src, nullptr);
+                mk.setProperty ("beat", m.beat, nullptr);
+                l.addChild (mk, -1, nullptr);
+            }
+            warpTree.addChild (l, -1, nullptr);
+        }
+    }
+    copy.removeChild (copy.getChildWithName ("WARP"), nullptr);
+    copy.addChild (warpTree, -1, nullptr);
+
     if (auto xml = copy.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -153,6 +300,8 @@ void CCBGranularProcessor::setStateInformation (const void* data, int sizeInByte
 
     const auto samples = tree.getChildWithName ("SAMPLES");
     tree.removeChild (samples, nullptr);
+    const auto warpTree = tree.getChildWithName ("WARP");
+    tree.removeChild (warpTree, nullptr);
     state.replaceState (tree);
 
     std::array<bool, numLanes> found {};
@@ -179,6 +328,30 @@ void CCBGranularProcessor::setStateInformation (const void* data, int sizeInByte
     for (int i = 0; i < numLanes; ++i)
         if (! found[(size_t) i])
             engine.getBank().set (i, nullptr);
+
+    // Warp : marqueurs du projet, attaques recalculees
+    for (int i = 0; i < numLanes; ++i)
+    {
+        auto s = engine.getBank().getShared (i);
+        WarpState ws;
+        if (s != nullptr)
+        {
+            ws.transients = analyseSample (*s).transients;
+            const auto l = warpTree.getChildWithProperty ("lane", i);
+            std::vector<WarpMarker> m;
+            for (const auto& mk : l)
+                m.push_back ({ (double) mk.getProperty ("src", 0.0), (double) mk.getProperty ("beat", 0.0) });
+            const double bpm = state.getRawParameterValue (ids::lane (i, ids::bpm))->load();
+            ws.markerBpm = (double) l.getProperty ("bpm", bpm);
+            ws.markers = m.size() >= 2 ? WarpMap::sanitise (m, s->lengthSeconds()) : WarpMap::defaults (s->lengthSeconds(), bpm);
+            if (m.size() < 2) ws.markerBpm = bpm;
+            ws.markerVersion = 1;
+        }
+        const juce::ScopedLock sl (warpLock);
+        const bool busy = warpStates[(size_t) i].rendering;
+        warpStates[(size_t) i] = ws;
+        warpStates[(size_t) i].rendering = busy;
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

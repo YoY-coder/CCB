@@ -22,6 +22,8 @@ struct SampleData : public juce::ReferenceCountedObject
     juce::String name;          // nom du fichier
     juce::String path;          // chemin d'origine (peut ne plus exister)
     std::vector<float> peaks;   // numPeaks paires (min, max), canaux melanges
+    /** Version warpee : tempo auquel elle a ete calculee (0 = sample d'origine). */
+    double warpTempo = 0.0;
 
     static constexpr int numPeaks = 2048;
 
@@ -66,9 +68,15 @@ public:
 
     /** Fil audio : sample courant d'une lane (ou nullptr). */
     const SampleData* get (int lane) const noexcept { return current[(size_t) lane].load (std::memory_order_acquire); }
+    /** Fil audio : version warpee du sample courant (ou nullptr si pas encore calculee). */
+    const SampleData* getWarped (int lane) const noexcept { return warped[(size_t) lane].load (std::memory_order_acquire); }
 
-    /** Fil interface / chargement : installe un sample (nullptr = vider la lane). */
+    /** Fil interface / chargement : installe un sample (nullptr = vider la lane).
+        La version warpee est effacee (elle sera recalculee). */
     void set (int lane, SampleData::Ptr sample);
+    /** Installe la version warpee, si elle correspond toujours au sample courant. */
+    void setWarped (int lane, SampleData::Ptr warpedSample, int forVersion);
+    SampleData::Ptr getSharedWarped (int lane) const;
     /** Copie partagee du sample courant (interface, sauvegarde). */
     SampleData::Ptr getShared (int lane) const;
 
@@ -81,8 +89,10 @@ public:
 private:
     struct Retired { SampleData::Ptr sample; juce::uint32 time; };
 
-    std::array<std::atomic<SampleData*>, 3> current {};
-    std::array<SampleData::Ptr, 3> owned;
+    void retire (SampleData::Ptr& slot);
+
+    std::array<std::atomic<SampleData*>, 3> current {}, warped {};
+    std::array<SampleData::Ptr, 3> owned, ownedWarped;
     std::array<std::atomic<int>, 3> versions {};
     std::vector<Retired> retired;
     juce::CriticalSection lock;

@@ -21,7 +21,8 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularParams.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util

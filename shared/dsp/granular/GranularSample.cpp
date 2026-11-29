@@ -120,8 +120,31 @@ bool encodeEmbedded (const SampleData& s, juce::MemoryBlock& out)
 //==============================================================================
 SampleBank::SampleBank()
 {
-    for (auto& c : current)
-        c.store (nullptr);
+    for (auto& c : current) c.store (nullptr);
+    for (auto& w : warped) w.store (nullptr);
+}
+
+void SampleBank::retire (SampleData::Ptr& slot)
+{
+    if (slot != nullptr)
+        retired.push_back ({ slot, juce::Time::getMillisecondCounter() });
+    slot = nullptr;
+}
+
+void SampleBank::setWarped (int lane, SampleData::Ptr w, int forVersion)
+{
+    const juce::ScopedLock sl (lock);
+    if (forVersion != versions[(size_t) lane].load())
+        return;   // le sample a change entre-temps
+    warped[(size_t) lane].store (w.get(), std::memory_order_release);
+    retire (ownedWarped[(size_t) lane]);
+    ownedWarped[(size_t) lane] = w;
+}
+
+SampleData::Ptr SampleBank::getSharedWarped (int lane) const
+{
+    const juce::ScopedLock sl (lock);
+    return ownedWarped[(size_t) lane];
 }
 
 SampleBank::~SampleBank() = default;
@@ -129,11 +152,11 @@ SampleBank::~SampleBank() = default;
 void SampleBank::set (int lane, SampleData::Ptr sample)
 {
     const juce::ScopedLock sl (lock);
-    auto& slot = owned[(size_t) lane];
-    if (slot != nullptr)
-        retired.push_back ({ slot, juce::Time::getMillisecondCounter() });
-    slot = sample;
+    warped[(size_t) lane].store (nullptr, std::memory_order_release);
     current[(size_t) lane].store (sample.get(), std::memory_order_release);
+    retire (ownedWarped[(size_t) lane]);
+    retire (owned[(size_t) lane]);
+    owned[(size_t) lane] = sample;
     ++versions[(size_t) lane];
 }
 

@@ -215,28 +215,43 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 
 ---
 
-## 9. Ce que contient la v1 (code)
+## 9. Ce qui est codé (v1 + v2 + v3)
 
-Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples), `plugins/CCBGranular/` (plugin et interface),
+Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples, warp), `plugins/CCBGranular/` (plugin et interface),
 `tests/GranularTests.cpp` (tests DSP) et `tests/GranularSnapshot.cpp` (captures et vérifications de l'interface).
 
-**Fait :**
+**v1 :**
 - Instrument VST3 / AU (type instrument), stéréo, 1 à 16 voix, Poly / Mono / Legato, Glide (Mono et Legato), pédale de sustain.
 - Trois lanes : chargement par bouton ou glisser-déposer (WAV, AIFF, FLAC, Ogg, MP3), décodage en arrière-plan,
   accord (demi-tons + centièmes), Key (un seul nuage partagé quand Key est coupé), Nuage / Synchrone, Freeze, volume, pan, mute, solo.
 - Granulation : Position, Scan (bipolaire, Arrêt au centre), Spray, Taille, Densité, Fenêtre (5 formes) + Forme,
   Pitch, Aléa en centièmes + Q sur la gamme, Octave bipolaire, Reverse, Spread.
 - Gamme globale : tonique, liste de gammes, mini clavier pour une gamme Perso.
-- Enveloppe AHDSR à points façon Vital (points, poignées de courbe, zoom automatique) + potards.
-- Module CCB Filter complet (même DSP et même écran que le plugin CCB Filter), Master.
-- Écran de chaque lane : forme d'onde, grains en lueurs néon (taille = durée, anneau = octave), tête de lecture
-  attrapable à la souris (le geste écrit le paramètre Position, donc s'enregistre en automation).
-- Projet : les samples sont **embarqués** (FLAC) jusqu'à 90 s par lane ; au-delà, seul le chemin du fichier est gardé.
-- Fenêtre redimensionnable de 50 % à 200 % (base 1480 × 1000), taille mémorisée avec le projet.
+- Enveloppe AHDSR à points façon Vital, module CCB Filter complet, Master.
+- Écran : forme d'onde, grains néon, tête de lecture attrapable (écrit Position, donc automatisable).
+- Projet : samples embarqués (FLAC) jusqu'à 90 s par lane ; au-delà, seul le chemin est gardé.
 
-**Limites connues de la v1 :**
+**v2 :**
+- **Grains colorés** par lane : Dose, Intensité, couleurs Tape (pleurage, saturation douce, aigus émoussés),
+  Crush (bits + fréquence réduits), Drive (saturation), Filter (passe-bas résonant tiré au sort). Teinte décalée à l'écran.
+- **Zone de grains** : crochets en bas de l'écran (double-clic = tout le sample) ; la tête, le Scan et le Spray restent dedans.
+  Une seule plage par lane (paramètres Zone Start / Zone End, automatisables).
+- **Sync** (pied de l'écran) : Taille et Densité en divisions (1/64 à 1 mesure, triolets), Scan en multiples du tempo
+  (×1/8 à ×4, Arrêt au centre). En mode Synchrone et transport en marche, les grains tombent sur la grille de l'hôte.
+
+**v3 : warp**
+- Bouton **Warp**, algorithme (**Beats**, **Tones**, **Texture**, **Complex**), **BPM** d'origine (détecté au chargement ;
+  une boucle est calée sur un nombre entier de temps), **Grille** (1 mesure à 1/32, triolets).
+- Écran en warp : grille des temps, numéros de mesure, attaques détectées (petits traits), marqueurs (triangles du haut).
+  Glisser un marqueur ; **Alt** = aimant sur la grille ; double-clic = nouveau marqueur (calé sur l'attaque la plus proche) ;
+  clic droit = retirer. Changer le BPM d'origine déplace les marqueurs avec lui.
+- La version warpée est calculée en arrière-plan (au tempo du projet), recalculée quand on bouge un marqueur, change
+  d'algorithme ou de tempo. Les marqueurs sont sauvegardés avec le projet.
+- Algorithmes : Beats = tranches aux attaques jouées à vitesse normale ; Tones = WSOLA ; Texture = grains superposés
+  un peu flous ; Complex = vocodeur de phase.
+
+**Limites connues :**
 - 40 grains simultanés au plus par lane et par voix (au-delà, des grains sont sautés).
 - Un sample est tronqué à 10 minutes.
-
-**Reste à faire :** v2 (grains colorés, zone de grains dessinable, synchro au tempo), v3 (warp avec marqueurs,
-aimant Alt, algorithmes Beats / Tones / Texture / Complex).
+- Complex adoucit les attaques (pas encore de verrouillage de phase) ; Texture et Complex sortent un peu moins fort que l'original.
+- Pas de presets nommés, pas de séquenceur de probabilité (prévu « plus tard »).

@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/FilterProcessor.h"
 #include "dsp/granular/GranularEngine.h"
+#include "dsp/granular/GranularWarp.h"
 
 /** CCB Granular : instrument granulaire a trois lanes de samples.
     Chaine : moteur de grains (voix + enveloppe) -> CCB Filter -> Master. */
@@ -51,6 +52,19 @@ public:
     juce::String getLoadError (int lane) const;
     bool isLoading (int lane) const noexcept { return loading[(size_t) lane].load() > 0; }
 
+    //==========================================================================
+    // Warp (fil de l'interface)
+
+    std::vector<ccb::granular::WarpMarker> getMarkers (int lane) const;
+    /** Remplace les marqueurs (remis en ordre) ; le warp est recalcule en arriere-plan. */
+    void setMarkers (int lane, std::vector<ccb::granular::WarpMarker> markers);
+    std::vector<double> getTransients (int lane) const;
+    /** Vrai tant que la version warpee n'est pas a jour. */
+    bool isWarpPending (int lane) const;
+    /** Travail de fond du fil principal (corbeille, tempo detecte, warp) : appele par
+        le timer, ou directement par les outils de test sans boucle de messages. */
+    void pollBackgroundWork() { timerCallback(); }
+
     /** Reglage propre au plugin (non automatisable). */
     static constexpr const char* analyzerID = "ccb_analyzer";
 
@@ -62,6 +76,8 @@ public:
 
 private:
     void timerCallback() override;
+    void updateWarp (int lane);
+    juce::String warpKey (int lane) const;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
     juce::AudioProcessorValueTreeState state;
@@ -73,6 +89,20 @@ private:
     juce::ThreadPool loader { 1 };
     std::array<std::atomic<int>, ccb::granular::numLanes> loading {};
     std::array<juce::String, ccb::granular::numLanes> loadErrors;
+
+    struct WarpState
+    {
+        std::vector<ccb::granular::WarpMarker> markers;
+        std::vector<double> transients;
+        double markerBpm = 120.0;      // tempo d'origine pour lequel les marqueurs sont poses
+        int markerVersion = 0;
+        bool resetPending = false;     // sample tout juste charge : tempo detecte + marqueurs par defaut
+        double detectedBpm = 120.0;
+        juce::String renderedKey;
+        bool rendering = false;
+    };
+    std::array<WarpState, ccb::granular::numLanes> warpStates;
+    mutable juce::CriticalSection warpLock;
     mutable juce::CriticalSection errorLock;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBGranularProcessor)

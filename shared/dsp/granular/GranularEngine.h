@@ -39,6 +39,17 @@ public:
         float randomCt = 0.0f;
         float octave = 0.0f;      // -1..+1
         float reverse = 0.0f, spread = 0.4f;   // 0..1
+
+        // v2
+        bool  sync = false;
+        int   sizeDiv = 3, densDiv = 3;          // index dans divisions()
+        float zoneStart = 0.0f, zoneEnd = 1.0f;  // 0..1
+        float colorDose = 0.0f, colorInt = 0.5f; // 0..1
+        std::array<bool, 4> colors { true, false, false, true };   // Tape, Crush, Drive, Filter
+
+        // v3
+        bool  warp = false;
+        float bpm = 120.0f;                      // tempo d'origine du sample
     };
 
     struct Envelope
@@ -67,7 +78,16 @@ public:
         float pan;        // -1..+1
         juce::int8 lane;
         juce::int8 octave;   // -1, 0, +1
+        juce::int8 colour;   // -1 = aucun, sinon GrainColour
     };
+
+    /** Tempo et position de l'hote (a donner avant process). */
+    void setTransport (double bpm, double ppq, bool playing) noexcept
+    {
+        hostBpm = bpm > 1.0 ? bpm : 120.0; hostPpq = ppq; hostPlaying = playing;
+        lastHostBpm.store (hostBpm, std::memory_order_relaxed);
+    }
+    double getHostBpm() const noexcept { return lastHostBpm.load (std::memory_order_relaxed); }
 
     GranularEngine();
 
@@ -131,6 +151,16 @@ private:
         float gainL = 0.0f, gainR = 0.0f, invLen = 0.0f, shape = 0.5f;
         int window = 0;
         bool active = false;
+
+        // Grain colore
+        int colour = -1;
+        float ci = 0.0f;                         // intensite
+        float wowPhase = 0.0f, wowInc = 0.0f, wowDepth = 0.0f, lpA = 1.0f;
+        float lp[2] {}, held[2] {};
+        int holdN = 1, holdCount = 0;
+        float quantStep = 0.0f, driveGain = 1.0f, driveNorm = 1.0f;
+        float svfA1 = 0.0f, svfA2 = 0.0f, svfA3 = 0.0f, svfK = 1.0f;
+        float ic1[2] {}, ic2[2] {};
     };
 
     struct Cloud
@@ -169,6 +199,8 @@ private:
     void renderSegment (float* outL, float* outR, int start, int n) noexcept;
     void renderCloud (Cloud& c, int lane, float noteValue, float velGain, bool spawn, int start, int n) noexcept;
     void spawnGrain (Cloud& c, int lane, const SampleData& s, float noteValue, float velGain, int offset) noexcept;
+    void setupColour (Grain& g, const Lane& L) noexcept;
+    static void processColour (Grain& g, float& l, float& r) noexcept;
     float nextRandom() noexcept;   // 0..1
 
     //==========================================================================
@@ -190,6 +222,11 @@ private:
             std::atomic<float>* pitch = nullptr; std::atomic<float>* random = nullptr; std::atomic<float>* quant = nullptr;
             std::atomic<float>* octave = nullptr; std::atomic<float>* reverse = nullptr; std::atomic<float>* spread = nullptr;
             std::atomic<float>* freeze = nullptr;
+            std::atomic<float>* sync = nullptr; std::atomic<float>* sizeDiv = nullptr; std::atomic<float>* densDiv = nullptr;
+            std::atomic<float>* zoneStart = nullptr; std::atomic<float>* zoneEnd = nullptr;
+            std::atomic<float>* colorDose = nullptr; std::atomic<float>* colorInt = nullptr;
+            std::array<std::atomic<float>*, 4> colors {};
+            std::atomic<float>* warp = nullptr; std::atomic<float>* bpm = nullptr;
         };
         std::array<LaneP, numLanes> lanes {};
     };
@@ -200,6 +237,12 @@ private:
 
     SampleBank bank;
     std::array<const SampleData*, numLanes> blockSample {};
+    std::array<double, numLanes> blockSizeSec {}, blockInterval {};   // taille / intervalle effectifs (Sync)
+
+    double hostBpm = 120.0, hostPpq = 0.0;
+    bool hostPlaying = false;
+    std::atomic<double> lastHostBpm { 120.0 };
+    int blockStartSample = 0;   // position du segment courant dans le bloc (alignement Sync)
 
     double sampleRate = 44100.0;
     int maxBlock = 512;

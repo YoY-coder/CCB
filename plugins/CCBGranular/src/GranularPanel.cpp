@@ -252,6 +252,9 @@ juce::StringArray GranularPanel::findLayoutProblems() const
             for (int j = i + 1; j < kids.size(); ++j)
             {
                 auto* b = kids[j];
+                // Les boutons du pied d'ecran sont poses sur l'ecran de la lane, c'est voulu
+                if (dynamic_cast<const LaneScreen*> (a) != nullptr || dynamic_cast<const LaneScreen*> (b) != nullptr)
+                    continue;
                 if (b->isVisible() && a->getBounds().intersects (b->getBounds()))
                     problems.add ("chevauchement " + a->getBounds().toString() + " / " + b->getBounds().toString());
             }

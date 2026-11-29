@@ -59,6 +59,25 @@ namespace ids
     inline constexpr const char* spread  = "spread";
     inline constexpr const char* freeze  = "freeze";
 
+    // v2 : synchro au tempo, zone de grains, grains colores
+    inline constexpr const char* sync     = "sync";
+    inline constexpr const char* sizeDiv  = "sizeDiv";    // taille en division (Sync)
+    inline constexpr const char* densDiv  = "densDiv";    // un grain par division (Sync)
+    inline constexpr const char* zoneStart = "zoneStart";
+    inline constexpr const char* zoneEnd   = "zoneEnd";
+    inline constexpr const char* colorDose = "colorDose";
+    inline constexpr const char* colorInt  = "colorInt";
+    inline constexpr const char* colorTape   = "colorTape";
+    inline constexpr const char* colorCrush  = "colorCrush";
+    inline constexpr const char* colorDrive  = "colorDrive";
+    inline constexpr const char* colorFilter = "colorFilter";
+
+    // v3 : warp
+    inline constexpr const char* warp     = "warp";
+    inline constexpr const char* warpMode = "warpMode";   // Beats / Tones / Texture / Complex
+    inline constexpr const char* bpm      = "bpm";        // tempo d'origine du sample
+    inline constexpr const char* grid     = "grid";       // sous-division de l'aimant
+
     /** "lane2_size"... (lane de 0 a 2). */
     inline juce::String lane (int laneIndex, const char* suffix)
     {
@@ -67,6 +86,34 @@ namespace ids
 }
 
 enum class PlayMode { poly = 0, mono = 1, legato = 2 };
+enum class WarpMode { beats = 0, tones = 1, texture = 2, complex = 3 };
+enum class GrainColour { none = -1, tape = 0, crush = 1, drive = 2, filter = 3 };
+
+/** Divisions de temps (Sync) : nom et duree en temps (noires). */
+struct Division { const char* name; double beats; };
+const std::array<Division, 10>& divisions();
+/** Sous-divisions de la grille du warp (aimant). */
+const std::array<Division, 8>& gridDivisions();
+/** Scan synchronise : multiples de la vitesse du tempo. */
+constexpr std::array<float, 6> syncScanMultiples { 0.125f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f };
+/** Scan (reglage -1..+1) en Sync : multiple signe (0 = Arret). */
+inline float syncScanMultiple (float v) noexcept
+{
+    constexpr float dead = 0.05f;
+    const float a = std::abs (v);
+    if (a < dead)
+        return 0.0f;
+    const int k = juce::jlimit (0, 5, (int) ((a - dead) / (1.0f - dead) * 6.0f));
+    return std::copysign (syncScanMultiples[(size_t) k], v);
+}
+
+/** Position (0..1) ramenee dans la zone [z0, z1] (en bouclant). */
+inline double wrapIntoZone (double x, double z0, double z1) noexcept
+{
+    const double w = juce::jmax (0.005, z1 - z0);
+    const double u = (x - z0) / w;
+    return z0 + (u - std::floor (u)) * w;
+}
 enum class Window { hann = 0, gauss = 1, triangle = 2, trapeze = 3, percu = 4 };
 constexpr int numWindows = 5;
 constexpr int maxVoices = 16;

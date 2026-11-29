@@ -35,6 +35,8 @@ public:
     void resized() override;
 
     ccb::CCBFineSlider slider;
+    /** Texte de valeur propre (vide = texte du parametre). */
+    std::function<juce::String()> textOverride;
 
 private:
     juce::RangedAudioParameter* param;

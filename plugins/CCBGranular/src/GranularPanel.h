@@ -19,7 +19,7 @@ class GranularPanel : public juce::Component
 {
 public:
     static constexpr int baseWidth = CCBGranularProcessor::baseWidth, baseHeight = CCBGranularProcessor::baseHeight;
-    static constexpr int topH = 70, columnW = 360;
+    static constexpr int topH = 70, columnW = 344;
 
     explicit GranularPanel (CCBGranularProcessor&);
 

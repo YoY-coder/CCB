@@ -156,6 +156,11 @@ void GranularEngine::attach (juce::AudioProcessorValueTreeState& state)
         l.cloud = r (ids::cloud); l.window = r (ids::window); l.shape = r (ids::shape); l.pitch = r (ids::pitch);
         l.random = r (ids::random); l.quant = r (ids::quant); l.octave = r (ids::octave); l.reverse = r (ids::reverse);
         l.spread = r (ids::spread); l.freeze = r (ids::freeze);
+        l.sync = r (ids::sync); l.sizeDiv = r (ids::sizeDiv); l.densDiv = r (ids::densDiv);
+        l.zoneStart = r (ids::zoneStart); l.zoneEnd = r (ids::zoneEnd);
+        l.colorDose = r (ids::colorDose); l.colorInt = r (ids::colorInt);
+        l.colors = { r (ids::colorTape), r (ids::colorCrush), r (ids::colorDrive), r (ids::colorFilter) };
+        l.warp = r (ids::warp); l.bpm = r (ids::bpm);
     }
     isAttached = true;
 }
@@ -187,6 +192,13 @@ GranularEngine::Settings GranularEngine::readSettings() const noexcept
         l.window = (int) load (p.window, 0);  l.shape = load (p.shape, 50) * 0.01f;  l.pitch = (int) load (p.pitch, 0);
         l.randomCt = load (p.random, 0);      l.quant = load (p.quant, 0) > 0.5f;   l.octave = load (p.octave, 0);
         l.reverse = load (p.reverse, 0) * 0.01f;  l.spread = load (p.spread, 40) * 0.01f;  l.freeze = load (p.freeze, 0) > 0.5f;
+        l.sync = load (p.sync, 0) > 0.5f;
+        l.sizeDiv = juce::jlimit (0, (int) divisions().size() - 1, (int) load (p.sizeDiv, 3));
+        l.densDiv = juce::jlimit (0, (int) divisions().size() - 1, (int) load (p.densDiv, 3));
+        l.zoneStart = load (p.zoneStart, 0) * 0.01f;  l.zoneEnd = load (p.zoneEnd, 100) * 0.01f;
+        l.colorDose = load (p.colorDose, 0) * 0.01f;  l.colorInt = load (p.colorInt, 50) * 0.01f;
+        for (size_t c = 0; c < 4; ++c) l.colors[c] = load (p.colors[c], 0) > 0.5f;
+        l.warp = load (p.warp, 0) > 0.5f;  l.bpm = load (p.bpm, 120);
     }
     return s;
 }
@@ -438,9 +450,10 @@ void GranularEngine::spawnGrain (Cloud& c, int lane, const SampleData& s, float 
     const double ratio = std::exp2 ((double) semis / 12.0) * s.sampleRate / sampleRate;
 
     const int frames = s.numFrames();
-    const double startNorm = wrap01 ((double) headNow[(size_t) lane] + (nextRandom() - 0.5f) * L.spray);
+    const double z0 = juce::jmin (L.zoneStart, L.zoneEnd), z1 = juce::jmax (L.zoneStart, L.zoneEnd);
+    const double startNorm = wrapIntoZone ((double) headNow[(size_t) lane] + (nextRandom() - 0.5f) * L.spray * (z1 - z0), z0, z1);
 
-    const float sizeSec = L.sizeMs * 0.001f;
+    const float sizeSec = (float) blockSizeSec[(size_t) lane];
     g->len = juce::jmax (8, (int) (sizeSec * (float) sampleRate));
     g->invLen = 1.0f / (float) g->len;
     g->pos = startNorm * (frames - 1);
@@ -449,9 +462,11 @@ void GranularEngine::spawnGrain (Cloud& c, int lane, const SampleData& s, float 
     g->startOffset = offset;
     g->window = L.window;
     g->shape = L.shape;
+    setupColour (*g, L);
 
     // Niveau : les grains qui se recouvrent s'additionnent, on compense
-    const float overlap = juce::jmax (1.0f, L.density * sizeSec);
+    const float rate = (float) (sampleRate / juce::jmax (1.0, blockInterval[(size_t) lane]));
+    const float overlap = juce::jmax (1.0f, rate * sizeSec);
     const float amp = velGain / std::sqrt (overlap);
 
     float pan = juce::jlimit (-1.0f, 1.0f, L.pan + L.spread * (nextRandom() * 2.0f - 1.0f));
@@ -480,7 +495,89 @@ void GranularEngine::spawnGrain (Cloud& c, int lane, const SampleData& s, float 
         e.pan = pan;
         e.lane = (juce::int8) lane;
         e.octave = (juce::int8) oct;
+        e.colour = (juce::int8) g->colour;
     }
+}
+
+void GranularEngine::setupColour (Grain& g, const Lane& L) noexcept
+{
+    g.colour = -1;
+    int enabled[4], count = 0;
+    for (int c = 0; c < 4; ++c)
+        if (L.colors[(size_t) c]) enabled[count++] = c;
+    if (count == 0 || L.colorDose <= 0.0f || nextRandom() >= L.colorDose)
+        return;
+
+    g.colour = enabled[juce::jmin (count - 1, (int) (nextRandom() * (float) count))];
+    const float ci = g.ci = juce::jlimit (0.0f, 1.0f, L.colorInt);
+    const float fs = (float) sampleRate, twoPi = juce::MathConstants<float>::twoPi;
+    g.lp[0] = g.lp[1] = g.held[0] = g.held[1] = 0.0f;
+    g.ic1[0] = g.ic1[1] = g.ic2[0] = g.ic2[1] = 0.0f;
+    g.holdCount = 0;
+    switch ((GrainColour) g.colour)
+    {
+        case GrainColour::tape:     // pleurage, saturation douce, aigus emousses
+            g.wowPhase = nextRandom() * twoPi;
+            g.wowInc = twoPi * (0.6f + 1.6f * nextRandom()) / fs;
+            g.wowDepth = 0.003f + 0.012f * ci;
+            g.driveGain = 1.0f + 2.0f * ci;
+            g.lpA = 1.0f - std::exp (-twoPi * (12000.0f - 9000.0f * ci) / fs);
+            break;
+        case GrainColour::crush:    // bits et frequence d'echantillonnage reduits
+            g.holdN = 1 + (int) (ci * ci * 14.0f * (0.5f + nextRandom()));
+            g.quantStep = 2.0f / std::exp2 (12.0f - 8.0f * ci);
+            break;
+        case GrainColour::drive:
+            g.driveGain = 1.0f + 10.0f * ci;
+            g.driveNorm = 0.5f / std::tanh (0.5f * g.driveGain);
+            break;
+        case GrainColour::filter:   // passe-bas resonant a une frequence tiree au sort
+        {
+            const float fc = juce::jmin (0.45f * fs, 300.0f * std::exp2 (4.3f * nextRandom()));
+            const float gg = std::tan (juce::MathConstants<float>::pi * fc / fs);
+            g.svfK = 1.0f / (0.8f + 7.0f * ci);
+            g.svfA1 = 1.0f / (1.0f + gg * (gg + g.svfK));
+            g.svfA2 = gg * g.svfA1;
+            g.svfA3 = gg * g.svfA2;
+            break;
+        }
+        case GrainColour::none: default: break;
+    }
+}
+
+void GranularEngine::processColour (Grain& g, float& l, float& r) noexcept
+{
+    auto one = [&g] (float x, int ch) -> float
+    {
+        switch ((GrainColour) g.colour)
+        {
+            case GrainColour::tape:
+            {
+                const float y = std::tanh (x * g.driveGain) / g.driveGain;
+                g.lp[ch] += g.lpA * (y - g.lp[ch]);
+                return g.lp[ch];
+            }
+            case GrainColour::crush:
+                if (ch == 0 && ++g.holdCount >= g.holdN) g.holdCount = 0;
+                if (g.holdCount == 0)
+                    g.held[ch] = std::round (x / g.quantStep) * g.quantStep;
+                return g.held[ch];
+            case GrainColour::drive:
+                return std::tanh (x * g.driveGain) * g.driveNorm;
+            case GrainColour::filter:
+            {
+                const float v3 = x - g.ic2[ch];
+                const float v1 = g.svfA1 * g.ic1[ch] + g.svfA2 * v3;
+                const float v2 = g.ic2[ch] + g.svfA2 * g.ic1[ch] + g.svfA3 * v3;
+                g.ic1[ch] = 2.0f * v1 - g.ic1[ch];
+                g.ic2[ch] = 2.0f * v2 - g.ic2[ch];
+                return v2;
+            }
+            case GrainColour::none: default: return x;
+        }
+    };
+    l = one (l, 0);
+    r = one (r, 1);
 }
 
 void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float velGain, bool spawn, int start, int n) noexcept
@@ -496,8 +593,16 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
     // 1. Naissances dans ce segment
     if (spawn)
     {
-        const double mean = sampleRate / (double) juce::jmax (0.5f, L.density);
+        const double mean = juce::jmax (1.0, blockInterval[(size_t) lane]);
         double cd = c.countdown;
+        if (L.sync && ! L.cloud && hostPlaying)
+        {
+            // Synchrone + Sync, transport en marche : grains poses sur la grille de l'hote
+            const double div = divisions()[(size_t) L.densDiv].beats;
+            const double ppq = hostPpq + (double) (blockStartSample + start) / sampleRate * hostBpm / 60.0;
+            const double next = std::ceil (ppq / div - 1.0e-9) * div;
+            cd = (next - ppq) * 60.0 / hostBpm * sampleRate;
+        }
         while (cd < (double) n)
         {
             spawnGrain (c, lane, *s, noteValue, velGain, juce::jmax (0, (int) cd));
@@ -527,11 +632,21 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
         for (; i < n && g.age < g.len; ++i, ++g.age)
         {
             const float w = windowValue (g.window, (float) g.age * g.invLen, g.shape) * ramp[i];
-            const float l = readHermite (srcL, frames, g.pos);
-            const float r = srcR == srcL ? l : readHermite (srcR, frames, g.pos);
+            float l = readHermite (srcL, frames, g.pos);
+            float r = srcR == srcL ? l : readHermite (srcR, frames, g.pos);
+            double inc = g.inc;
+            if (g.colour >= 0)
+            {
+                processColour (g, l, r);
+                if (g.colour == (int) GrainColour::tape)
+                {
+                    inc *= 1.0 + (double) (g.wowDepth * std::sin (g.wowPhase));
+                    g.wowPhase += g.wowInc;
+                }
+            }
             outL[i] += l * w * g.gainL;
             outR[i] += r * w * g.gainR;
-            g.pos += g.inc;
+            g.pos += inc;
         }
         if (g.age >= g.len)
             g.active = false;
@@ -598,7 +713,15 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
     tailSeconds = cur.env.releaseMs * 0.001 + 2.0;
 
     for (int l = 0; l < numLanes; ++l)
-        blockSample[(size_t) l] = bank.get (l);
+    {
+        const auto& L = cur.lanes[(size_t) l];
+        const SampleData* warped = L.warp ? bank.getWarped (l) : nullptr;
+        blockSample[(size_t) l] = warped != nullptr ? warped : bank.get (l);
+        const double beat = 60.0 / hostBpm;
+        blockSizeSec[(size_t) l] = L.sync ? divisions()[(size_t) L.sizeDiv].beats * beat : L.sizeMs * 0.001;
+        blockInterval[(size_t) l] = L.sync ? divisions()[(size_t) L.densDiv].beats * beat * sampleRate
+                                           : sampleRate / juce::jmax (0.5f, L.density);
+    }
 
     // Tetes de lecture : Position + defilement du Scan (seulement quand ca sonne)
     const bool sounding = anythingSounding() || ! midi.isEmpty();
@@ -609,8 +732,15 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
         const auto* s = blockSample[(size_t) l];
         if (s != nullptr && sounding && ! L.freeze && ! playheadHeld[(size_t) l].load()
             && s->lengthSeconds() > 0.0)
-            scanOffset[(size_t) l] = wrap01 (scanOffset[(size_t) l] + scanSpeed (L.scan) * blockSec / s->lengthSeconds());
-        headNow[(size_t) l] = (float) wrap01 ((double) L.position + scanOffset[(size_t) l]);
+        {
+            // Sync : multiple du tempo (x1 = le sample defile a la vitesse du tempo de l'hote)
+            const double tempo = s->warpTempo > 0.0 ? s->warpTempo : (double) L.bpm;
+            const double speed = L.sync ? syncScanMultiple (L.scan) * hostBpm / juce::jmax (1.0, tempo)
+                                        : (double) scanSpeed (L.scan);
+            scanOffset[(size_t) l] = wrap01 (scanOffset[(size_t) l] + speed * blockSec / s->lengthSeconds());
+        }
+        const double z0 = juce::jmin (L.zoneStart, L.zoneEnd), z1 = juce::jmax (L.zoneStart, L.zoneEnd);
+        headNow[(size_t) l] = (float) wrapIntoZone ((double) L.position + scanOffset[(size_t) l], z0, z1);
         playhead[(size_t) l].store (headNow[(size_t) l], std::memory_order_relaxed);
         scanOffsetShared[(size_t) l].store (scanOffset[(size_t) l], std::memory_order_relaxed);
     }
@@ -633,6 +763,7 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
     for (int chunk = 0; chunk < numSamples;)
     {
         const int len = juce::jmin (maxBlock, numSamples - chunk);
+        blockStartSample = chunk;
         for (int l = 0; l < numLanes; ++l)
         {
             auto& r = laneRamp[(size_t) l];

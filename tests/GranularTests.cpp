@@ -2,6 +2,7 @@
 
 #include "TestCommon.h"
 #include "dsp/granular/GranularEngine.h"
+#include "dsp/granular/GranularWarp.h"
 
 using namespace ccb::granular;
 
@@ -304,6 +305,136 @@ int runGranularTests()
         }
         check (formatManager().getNumKnownFormats() >= 4 && isSupportedFile (juce::File ("/x/boucle.MP3")),
                "Formats : WAV, AIFF, FLAC, MP3 acceptes");
+    }
+
+    // --- v2 : grains colores ------------------------------------------------------
+    {
+        auto run = [] (int colour, float dose)
+        {
+            GranularEngine e;
+            auto s = baseSettings();
+            auto& L = s.lanes[0];
+            L.mute = false; L.sizeMs = 200.0f; L.density = 10.0f;
+            L.colorDose = dose; L.colorInt = 1.0f;
+            L.colors = { colour == 0, colour == 1, colour == 2, colour == 3 };
+            e.setSettings (s);
+            e.prepare (fs, block);
+            e.getBank().set (0, makeSine (4.0));
+            return play (e, { 60 }, 0.8);
+        };
+        const auto clean = run (0, 0.0f);
+        const char* names[] = { "Tape", "Crush", "Drive", "Filter" };
+        for (int c = 0; c < 4; ++c)
+        {
+            const auto col = run (c, 1.0f);
+            double diff = 0.0;
+            for (int i = (int) (0.3 * fs); i < (int) (0.7 * fs); ++i)
+                diff += std::abs (col.getSample (0, i) - clean.getSample (0, i));
+            diff /= 0.4 * fs;
+            check (finite (col) && diff > 0.002 && col.getMagnitude (0, col.getNumSamples()) < 2.0f,
+                   juce::String ("Grains colores ") + names[c] + " : le son change, reste borne (ecart moyen " + juce::String (diff, 4) + ")");
+        }
+    }
+
+    // --- v2 : zone de grains ---------------------------------------------------------
+    {
+        GranularEngine e;
+        auto s = baseSettings();
+        auto& L = s.lanes[0];
+        L.mute = false; L.zoneStart = 0.6f; L.zoneEnd = 0.7f; L.position = 0.1f; L.scan = 1.0f; L.spray = 1.0f;
+        e.setSettings (s);
+        e.prepare (fs, block);
+        e.getBank().set (0, makeSine (4.0));
+        bool inside = true;
+        GranularEngine::GrainEvent ev[1024];
+        for (int k = 0; k < 8; ++k)
+        {
+            play (e, { 60 }, 0.1);
+            const float h = e.getPlayhead (0);
+            inside &= h >= 0.6f - 1.0e-4f && h <= 0.7f + 1.0e-4f;
+            const int n = e.popGrainEvents (ev, 1024);
+            for (int i = 0; i < n; ++i)
+                inside &= ev[i].position >= 0.6f - 1.0e-4f && ev[i].position <= 0.7f + 1.0e-4f;
+        }
+        check (inside, "Zone : la tete et tous les grains restent dans la zone");
+    }
+
+    // --- v2 : synchro au tempo -------------------------------------------------------
+    {
+        GranularEngine e;
+        auto s = baseSettings();
+        auto& L = s.lanes[0];
+        L.mute = false; L.sync = true; L.cloud = false; L.sizeDiv = 7; L.densDiv = 7;   // 1/4
+        e.setSettings (s);
+        e.prepare (fs, block);
+        e.setTransport (120.0, 0.0, false);
+        e.getBank().set (0, makeSine (4.0));
+        play (e, { 60 }, 2.05);
+        GranularEngine::GrainEvent ev[1024];
+        const int n = e.popGrainEvents (ev, 1024);
+        check (n >= 4 && n <= 6 && std::abs (ev[0].duration - 0.5f) < 1.0e-3f,
+               "Sync : 1/4 a 120 BPM = un grain de 0.5 s par temps (" + juce::String (n) + " grains en 2 s)");
+        check (std::abs (syncScanMultiple (0.0f)) < 1.0e-6f && std::abs (syncScanMultiple (1.0f) - 4.0f) < 1.0e-6f
+               && std::abs (syncScanMultiple (-0.5f) + 0.5f) < 1.0e-6f, "Sync : Scan en multiples du tempo, Arret au centre");
+    }
+
+    // --- v3 : warp -------------------------------------------------------------------
+    {
+        // Boucle de batterie synthetique a 100 BPM, 2 mesures
+        const double bpm = 100.0, beat = 60.0 / bpm;
+        SampleData::Ptr loop = new SampleData();
+        const int n = (int) (8 * beat * fs);
+        loop->audio.setSize (1, n);
+        loop->audio.clear();
+        juce::Random r (5);
+        for (int b = 0; b < 8; ++b)
+            for (int i = 0; i < (int) (0.15 * fs); ++i)
+            {
+                const double t = i / fs;
+                const float v = (float) ((std::sin (juce::MathConstants<double>::twoPi * (60.0 + 140.0 * std::exp (-t * 30.0)) * t)
+                                          + (b % 2 ? 0.6 * (r.nextFloat() * 2.0 - 1.0) : 0.0)) * std::exp (-t * 18.0) * 0.7);
+                loop->audio.setSample (0, (int) (b * beat * fs) + i, v);
+            }
+        loop->sampleRate = fs;
+        loop->computePeaks();
+
+        const auto an = analyseSample (*loop);
+        check (std::abs (an.bpm - bpm) < 1.0, "Warp : tempo detecte (" + juce::String (an.bpm, 2) + " BPM pour 100)");
+        check (an.transients.size() >= 7 && an.transients.size() <= 10, "Warp : attaques detectees (" + juce::String ((int) an.transients.size()) + " pour 8)");
+
+        const WarpMap map (WarpMap::defaults (loop->lengthSeconds(), an.bpm));
+        check (std::abs (map.totalBeats() - 8.0) < 0.05, "Warp : la boucle fait 8 temps");
+        check (std::abs (map.srcAtBeat (4.0) - 4 * beat) < 0.01 && std::abs (map.beatAtSrc (map.srcAtBeat (3.3)) - 3.3) < 1.0e-6,
+               "Warp : carte des marqueurs aller-retour");
+
+        const char* names[] = { "Beats", "Tones", "Texture", "Complex" };
+        for (int m = 0; m < 4; ++m)
+        {
+            auto w = renderWarp (*loop, map, (WarpMode) m, 120.0, an.transients);
+            const double expect = 8.0 * 60.0 / 120.0;
+            const bool lenOk = w != nullptr && std::abs (w->lengthSeconds() - expect) < 0.01;
+            float rmsSrc = loop->audio.getRMSLevel (0, 0, n), rmsOut = w != nullptr ? w->audio.getRMSLevel (0, 0, w->numFrames()) : 0.0f;
+            const float ratio = rmsOut / juce::jmax (1.0e-6f, rmsSrc);
+            bool ok = lenOk && ratio > 0.5f && ratio < 2.0f && w->warpTempo > 119.0;
+            for (int i = 0; ok && i < w->numFrames(); i += 7) ok &= std::isfinite (w->audio.getSample (0, i));
+            check (ok, juce::String ("Warp ") + names[m] + " : 100 -> 120 BPM, " + juce::String (expect, 2) + " s, niveau garde (x"
+                           + juce::String (ratio, 2) + ")");
+        }
+
+        // Marqueur deplace : l'attaque du 3e temps tombe sur le temps 2.5
+        auto moved = map.get();
+        moved.insert (moved.begin() + 1, { 2 * beat, 2.5 });
+        const WarpMap mm (WarpMap::sanitise (moved, loop->lengthSeconds()));
+        auto w = renderWarp (*loop, mm, WarpMode::beats, 120.0, an.transients);
+        const int at = (int) (2.5 * 0.5 * fs);
+        check (w != nullptr && w->audio.getMagnitude (0, at, (int) (0.02 * fs)) > 0.3f
+                   && w->audio.getMagnitude (0, at - (int) (0.06 * fs), (int) (0.05 * fs)) < 0.05f,
+               "Warp Beats : l'attaque deplacee tombe sur son nouveau temps");
+
+        const auto clean = WarpMap::sanitise ({ { 0.5, 9.0 }, { 0.0, 0.0 }, { 0.3, 1.0 }, { 0.4, 0.5 }, { 4.8, 8.0 } }, 4.8);
+        bool mono = clean.front().src == 0.0 && clean.back().src == 4.8;
+        for (size_t i = 1; i < clean.size(); ++i) mono &= clean[i].src > clean[i - 1].src && clean[i].beat > clean[i - 1].beat;
+        check (mono, "Warp : marqueurs remis en ordre (debut et fin gardes, croissants)");
     }
 
     std::printf ("  -> %d echec%s\n", fails, fails > 1 ? "s" : "");
