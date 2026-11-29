@@ -96,6 +96,10 @@ int runReverbTests();
 int renderReverb (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 int benchReverb();
 
+// CCB Granular (GranularTests.cpp)
+int runGranularTests();
+int renderGranular (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
+
 int runNoiseTests();
 int renderNoise (const juce::File& dir);
 int benchNoise();

@@ -1,0 +1,137 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
+#include <cmath>
+
+namespace ccb::granular
+{
+
+/** Nombre de lanes (samples) de CCB Granular. */
+constexpr int numLanes = 3;
+
+/** Identifiants des parametres : STABLES A VIE, ne jamais les renommer.
+    Globaux : prefixe "gran_". Lanes : prefixe "lane1_", "lane2_", "lane3_". */
+namespace ids
+{
+    // --- Jeu -----------------------------------------------------------------
+    inline constexpr const char* playMode  = "gran_playMode";   // Poly / Mono / Legato
+    inline constexpr const char* voices    = "gran_voices";     // 1..16
+    inline constexpr const char* glide     = "gran_glide";      // ms
+    inline constexpr const char* master    = "gran_master";     // dB
+
+    // --- Enveloppe AHDSR (courbes -1..+1, 0 = droite) ------------------------
+    inline constexpr const char* envAttack  = "gran_envAttack";
+    inline constexpr const char* envHold    = "gran_envHold";
+    inline constexpr const char* envDecay   = "gran_envDecay";
+    inline constexpr const char* envSustain = "gran_envSustain";
+    inline constexpr const char* envRelease = "gran_envRelease";
+    inline constexpr const char* envCurveA  = "gran_envCurveA";
+    inline constexpr const char* envCurveD  = "gran_envCurveD";
+    inline constexpr const char* envCurveR  = "gran_envCurveR";
+
+    // --- Gamme (globale, pour l'alea quantifie) ------------------------------
+    inline constexpr const char* scaleRoot = "gran_scaleRoot";  // Do..Si
+    inline constexpr const char* scaleType = "gran_scaleType";  // liste, derniere = Perso
+    inline constexpr const char* scaleMask = "gran_scaleMask";  // notes de la gamme Perso (12 bits)
+
+    // --- Reglages d'une lane : suffixes, a combiner avec lane(i, suffix) -----
+    inline constexpr const char* tuneSt  = "tuneSt";
+    inline constexpr const char* tuneCt  = "tuneCt";
+    inline constexpr const char* key     = "key";
+    inline constexpr const char* volume  = "volume";
+    inline constexpr const char* pan     = "pan";
+    inline constexpr const char* mute    = "mute";
+    inline constexpr const char* solo    = "solo";
+    inline constexpr const char* position = "position";
+    inline constexpr const char* scan    = "scan";
+    inline constexpr const char* spray   = "spray";
+    inline constexpr const char* size    = "size";
+    inline constexpr const char* density = "density";
+    inline constexpr const char* cloud   = "cloud";     // on = Nuage, off = Synchrone
+    inline constexpr const char* window  = "window";
+    inline constexpr const char* shape   = "shape";
+    inline constexpr const char* pitch   = "pitch";
+    inline constexpr const char* random  = "random";    // alea, en centiemes
+    inline constexpr const char* quant   = "quant";     // Q : alea sur la gamme
+    inline constexpr const char* octave  = "octave";    // -1..+1
+    inline constexpr const char* reverse = "reverse";
+    inline constexpr const char* spread  = "spread";
+    inline constexpr const char* freeze  = "freeze";
+
+    /** "lane2_size"... (lane de 0 a 2). */
+    inline juce::String lane (int laneIndex, const char* suffix)
+    {
+        return "lane" + juce::String (laneIndex + 1) + "_" + suffix;
+    }
+}
+
+enum class PlayMode { poly = 0, mono = 1, legato = 2 };
+enum class Window { hann = 0, gauss = 1, triangle = 2, trapeze = 3, percu = 4 };
+constexpr int numWindows = 5;
+constexpr int maxVoices = 16;
+
+//==============================================================================
+// Courbes partagees entre le DSP et l'affichage
+
+/** Segment d'enveloppe courbe : t (0..1) -> 0..1. c = -1..+1, 0 = droite.
+    Meme formule que l'ecran de l'enveloppe (la poignee au milieu du segment
+    est a la hauteur curve (0.5, c)). */
+inline float envCurve (float t, float c) noexcept
+{
+    t = juce::jlimit (0.0f, 1.0f, t);
+    return std::pow (t, std::exp2 (-3.0f * c));
+}
+
+/** Inverse a mi-segment : courbe c telle que envCurve (0.5, c) == fraction. */
+inline float curveForMidpoint (float fraction) noexcept
+{
+    fraction = juce::jlimit (0.004f, 0.996f, fraction);
+    const float e = std::log (fraction) / std::log (0.5f);
+    return juce::jlimit (-1.0f, 1.0f, -std::log2 (e) / 3.0f);
+}
+
+/** Scan : reglage -1..+1 -> vitesse (multiple de la vitesse normale).
+    Zone morte au centre (Arret), course quadratique (fine pres de zero), x4 en butee. */
+inline float scanSpeed (float v) noexcept
+{
+    constexpr float dead = 0.05f;
+    const float a = std::abs (v);
+    if (a < dead)
+        return 0.0f;
+    const float u = (a - dead) / (1.0f - dead);
+    return std::copysign (4.0f * u * u, v);
+}
+
+/** Octave : reglage -1..+1 -> probabilite (0..1) et sens (-1 / +1). */
+inline float octaveProbability (float v) noexcept
+{
+    constexpr float dead = 0.05f;
+    const float a = std::abs (v);
+    return a < dead ? 0.0f : (a - dead) / (1.0f - dead);
+}
+
+//==============================================================================
+// Gammes
+
+struct ScaleDef { const char* name; int mask; };   // bit n = intervalle de n demi-tons
+
+/** Liste affichee (le dernier, Perso, utilise scaleMask). */
+const std::array<ScaleDef, 17>& scales();
+inline int persoScaleIndex() { return (int) scales().size() - 1; }
+juce::StringArray scaleNames();
+juce::StringArray noteNames();   // Do, Do#, Re...
+
+/** Masque effectif (12 bits, relatif a la tonique) pour un type et le masque Perso.
+    La tonique est toujours comprise. */
+int effectiveScaleMask (int scaleType, int persoMask) noexcept;
+
+/** Note (MIDI, fractionnaire) arrondie a la note de la gamme la plus proche.
+    root : 0 = Do ; mask : relatif a la tonique. */
+float quantizeToScale (float midiNote, int root, int mask) noexcept;
+
+//==============================================================================
+/** Declare tous les parametres de CCB Granular (globaux + 3 lanes). */
+void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout);
+
+} // namespace ccb::granular

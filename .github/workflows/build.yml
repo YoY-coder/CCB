@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 # Liste unique des plugins de la suite. Pour ajouter une brique :
-# l'ajouter ici (dossier:nom affiche:code AU) et dans CMakeLists.txt.
+# l'ajouter ici (dossier:nom affiche:code AU[:type AU]) et dans CMakeLists.txt.
+# Type AU : aufx (effet) par defaut, aumu pour un instrument.
 env:
   CCB_PLUGINS: |
     CCBTape:CCB Tape:CTap
@@ -17,6 +18,7 @@ env:
     CCBDelay:CCB Delay:CDly
     CCBCrush:CCB Crush:CCru
     CCBReverb:CCB Reverb:CRvb
+    CCBGranular:CCB Granular:CGrn:aumu
 
 jobs:
   build:
@@ -62,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          while IFS=: read -r T N C; do
+          while IFS=: read -r T N C K; do
             [ -z "$T" ] && continue
             for B in "VST3/$N.vst3" "AU/$N.component"; do
               P="build/plugins/$T/${T}_artefacts/Release/$B"
@@ -93,9 +95,10 @@ jobs:
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R build/plugins/*/*_artefacts/Release/AU/*.component ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          for C in $(echo "$CCB_PLUGINS" | cut -d: -f3); do
-            auval -v aufx "$C" Ccbx
-          done
+          while IFS=: read -r T N C K; do
+            [ -z "$C" ] && continue
+            auval -v "${K:-aufx}" "$C" Ccbx
+          done <<< "$CCB_PLUGINS"
 
       - name: Rendus d'ecoute WAV
         if: runner.os == 'Linux'

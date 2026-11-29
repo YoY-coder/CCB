@@ -1,0 +1,198 @@
+#include "GranularParams.h"
+
+namespace ccb::granular
+{
+
+namespace
+{
+    constexpr int bits (std::initializer_list<int> intervals)
+    {
+        int m = 0;
+        for (int i : intervals)
+            m |= 1 << i;
+        return m;
+    }
+
+    juce::String pct (float v) { return juce::String (juce::roundToInt (v)) + " %"; }
+
+    juce::String msText (float ms)
+    {
+        return ms < 1000.0f ? juce::String (juce::roundToInt (ms)) + " ms"
+                            : juce::String (ms / 1000.0f, 2) + " s";
+    }
+
+    juce::NormalisableRange<float> skewed (float lo, float hi, float centre, float step = 0.0f)
+    {
+        juce::NormalisableRange<float> r (lo, hi, step);
+        r.setSkewForCentre (centre);
+        return r;
+    }
+
+    using Float = juce::AudioParameterFloat;
+    using Bool = juce::AudioParameterBool;
+    using Choice = juce::AudioParameterChoice;
+    using Int = juce::AudioParameterInt;
+    using FloatAttr = juce::AudioParameterFloatAttributes;
+}
+
+const std::array<ScaleDef, 17>& scales()
+{
+    static const std::array<ScaleDef, 17> list { {
+        { "Chromatique",        0xfff },
+        { "Majeure",            bits ({ 0, 2, 4, 5, 7, 9, 11 }) },
+        { "Mineure",            bits ({ 0, 2, 3, 5, 7, 8, 10 }) },
+        { "Dorien",             bits ({ 0, 2, 3, 5, 7, 9, 10 }) },
+        { "Phrygien",           bits ({ 0, 1, 3, 5, 7, 8, 10 }) },
+        { "Lydien",             bits ({ 0, 2, 4, 6, 7, 9, 11 }) },
+        { "Mixolydien",         bits ({ 0, 2, 4, 5, 7, 9, 10 }) },
+        { "Mineure harmonique", bits ({ 0, 2, 3, 5, 7, 8, 11 }) },
+        { "Penta majeure",      bits ({ 0, 2, 4, 7, 9 }) },
+        { "Penta mineure",      bits ({ 0, 3, 5, 7, 10 }) },
+        { "Blues",              bits ({ 0, 3, 5, 6, 7, 10 }) },
+        { "Par tons",           bits ({ 0, 2, 4, 6, 8, 10 }) },
+        { "Accord majeur",      bits ({ 0, 4, 7 }) },
+        { "Accord mineur",      bits ({ 0, 3, 7 }) },
+        { "Quintes",            bits ({ 0, 7 }) },
+        { "Octaves",            bits ({ 0 }) },
+        { "Perso",              0 },
+    } };
+    return list;
+}
+
+juce::StringArray scaleNames()
+{
+    juce::StringArray s;
+    for (auto& d : scales())
+        s.add (juce::CharPointer_UTF8 (d.name));
+    return s;
+}
+
+juce::StringArray noteNames()
+{
+    return { "Do", "Do#", juce::CharPointer_UTF8 ("R\xc3\xa9"), juce::CharPointer_UTF8 ("R\xc3\xa9#"),
+             "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si" };
+}
+
+int effectiveScaleMask (int scaleType, int persoMask) noexcept
+{
+    const auto& list = scales();
+    scaleType = juce::jlimit (0, (int) list.size() - 1, scaleType);
+    const int m = scaleType == (int) list.size() - 1 ? persoMask : list[(size_t) scaleType].mask;
+    return (m & 0xfff) | 1;   // la tonique est toujours la
+}
+
+float quantizeToScale (float midiNote, int root, int mask) noexcept
+{
+    mask = (mask & 0xfff) | 1;
+    const int centre = (int) std::floor (midiNote + 0.5f);
+    float best = (float) centre;
+    float bestDist = 1.0e9f;
+    for (int d = -12; d <= 12; ++d)
+    {
+        const int n = centre + d;
+        const int degree = ((n - root) % 12 + 12) % 12;
+        if ((mask >> degree) & 1)
+        {
+            const float dist = std::abs ((float) n - midiNote);
+            if (dist < bestDist) { bestDist = dist; best = (float) n; }
+        }
+    }
+    return best;
+}
+
+void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
+{
+    // --- Jeu ------------------------------------------------------------------
+    layout.add (std::make_unique<Choice> (juce::ParameterID { ids::playMode, 1 }, "Play Mode",
+                                          juce::StringArray { "Poly", "Mono", "Legato" }, 0));
+    layout.add (std::make_unique<Int> (juce::ParameterID { ids::voices, 1 }, "Voices", 1, maxVoices, 8));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::glide, 1 }, "Glide", skewed (0.0f, 2000.0f, 150.0f), 0.0f,
+                                         FloatAttr().withStringFromValueFunction ([] (float v, int) { return msText (v); })));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::master, 1 }, "Master",
+                                         juce::NormalisableRange<float> (-60.0f, 6.0f, 0.1f), 0.0f,
+                                         FloatAttr().withLabel ("dB")));
+
+    // --- Enveloppe ------------------------------------------------------------
+    const auto timeAttr = FloatAttr().withStringFromValueFunction ([] (float v, int) { return msText (v); });
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envAttack, 1 }, "Attack", skewed (0.0f, 8000.0f, 500.0f), 20.0f, timeAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envHold, 1 }, "Hold", skewed (0.0f, 8000.0f, 500.0f), 0.0f, timeAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envDecay, 1 }, "Decay", skewed (1.0f, 8000.0f, 600.0f), 450.0f, timeAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envSustain, 1 }, "Sustain",
+                                         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 70.0f,
+                                         FloatAttr().withStringFromValueFunction ([] (float v, int) { return pct (v); })));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envRelease, 1 }, "Release", skewed (1.0f, 8000.0f, 800.0f), 1200.0f, timeAttr));
+    const auto curveAttr = FloatAttr().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2); });
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envCurveA, 1 }, "Attack Curve", juce::NormalisableRange<float> (-1.0f, 1.0f), -0.3f, curveAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envCurveD, 1 }, "Decay Curve", juce::NormalisableRange<float> (-1.0f, 1.0f), 0.5f, curveAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envCurveR, 1 }, "Release Curve", juce::NormalisableRange<float> (-1.0f, 1.0f), 0.5f, curveAttr));
+
+    // --- Gamme ----------------------------------------------------------------
+    layout.add (std::make_unique<Choice> (juce::ParameterID { ids::scaleRoot, 1 }, "Scale Root", noteNames(), 0));
+    layout.add (std::make_unique<Choice> (juce::ParameterID { ids::scaleType, 1 }, "Scale", scaleNames(), 0));
+    layout.add (std::make_unique<Int> (juce::ParameterID { ids::scaleMask, 1 }, "Scale Notes", 1, 0xfff, 0xfff,
+                                       juce::AudioParameterIntAttributes().withAutomatable (false)));
+
+    // --- Lanes ----------------------------------------------------------------
+    for (int i = 0; i < numLanes; ++i)
+    {
+        const auto id = [i] (const char* s) { return juce::ParameterID { ids::lane (i, s), 1 }; };
+        const auto nm = [i] (const char* s) { return "L" + juce::String (i + 1) + " " + s; };
+        const auto pctAttr = FloatAttr().withStringFromValueFunction ([] (float v, int) { return pct (v); });
+
+        layout.add (std::make_unique<Int> (id (ids::tuneSt), nm ("Tune"), -24, 24, 0,
+                                           juce::AudioParameterIntAttributes().withLabel ("st")));
+        layout.add (std::make_unique<Int> (id (ids::tuneCt), nm ("Fine"), -100, 100, 0,
+                                           juce::AudioParameterIntAttributes().withLabel ("ct")));
+        layout.add (std::make_unique<Bool> (id (ids::key), nm ("Key"), true));
+        layout.add (std::make_unique<Float> (id (ids::volume), nm ("Volume"),
+                                             juce::NormalisableRange<float> (-60.0f, 6.0f, 0.1f, 2.5f), -3.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { return v <= -59.9f ? juce::String (juce::CharPointer_UTF8 ("-\xe2\x88\x9e dB"))
+                                                                      : juce::String (v, 1) + " dB"; })));
+        layout.add (std::make_unique<Float> (id (ids::pan), nm ("Pan"), juce::NormalisableRange<float> (-1.0f, 1.0f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { const int p = juce::roundToInt (v * 100.0f);
+                                                   return p == 0 ? juce::String ("C") : (p < 0 ? "L" + juce::String (-p) : "R" + juce::String (p)); })));
+        layout.add (std::make_unique<Bool> (id (ids::mute), nm ("Mute"), false));
+        layout.add (std::make_unique<Bool> (id (ids::solo), nm ("Solo"), false));
+
+        layout.add (std::make_unique<Float> (id (ids::position), nm ("Position"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.01f), 25.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::scan), nm ("Scan"), juce::NormalisableRange<float> (-1.0f, 1.0f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { const float s = scanSpeed (v);
+                                                   if (std::abs (s) < 1.0e-6f) return juce::String (juce::CharPointer_UTF8 ("Arr\xc3\xaat"));
+                                                   return (s < 0 ? "-x" : "+x") + juce::String (std::abs (s), 2); })));
+        layout.add (std::make_unique<Float> (id (ids::spray), nm ("Spray"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 10.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::size), nm ("Size"), skewed (1.0f, 2000.0f, 120.0f), 120.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int) { return msText (v); })));
+        layout.add (std::make_unique<Float> (id (ids::density), nm ("Density"), skewed (0.5f, 200.0f, 15.0f), 15.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { return juce::String (v, v < 10.0f ? 1 : 0) + "/s"; })));
+        layout.add (std::make_unique<Bool> (id (ids::cloud), nm ("Cloud"), true));
+        layout.add (std::make_unique<Choice> (id (ids::window), nm ("Window"),
+                                              juce::StringArray { "Hann", "Gauss", "Triangle",
+                                                                  juce::CharPointer_UTF8 ("Trap\xc3\xa8ze"), "Percu" }, 0));
+        layout.add (std::make_unique<Float> (id (ids::shape), nm ("Shape"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 50.0f, pctAttr));
+        layout.add (std::make_unique<Int> (id (ids::pitch), nm ("Pitch"), -24, 24, 0,
+                                           juce::AudioParameterIntAttributes().withLabel ("st")));
+        layout.add (std::make_unique<Float> (id (ids::random), nm ("Random"), skewed (0.0f, 1200.0f, 150.0f, 1.0f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { return juce::String (juce::CharPointer_UTF8 ("\xc2\xb1 ")) + juce::String (juce::roundToInt (v)) + " ct"; })));
+        layout.add (std::make_unique<Bool> (id (ids::quant), nm ("Quantize"), false));
+        layout.add (std::make_unique<Float> (id (ids::octave), nm ("Octave"), juce::NormalisableRange<float> (-1.0f, 1.0f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { const float p = octaveProbability (v);
+                                                   if (p <= 0.0f) return juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94"));
+                                                   return (v < 0 ? "-8ve " : "+8ve ") + juce::String (juce::roundToInt (p * 100.0f)) + " %"; })));
+        layout.add (std::make_unique<Float> (id (ids::reverse), nm ("Reverse"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, pctAttr));
+        layout.add (std::make_unique<Float> (id (ids::spread), nm ("Spread"),
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f, pctAttr));
+        layout.add (std::make_unique<Bool> (id (ids::freeze), nm ("Freeze"), false));
+    }
+}
+
+} // namespace ccb::granular

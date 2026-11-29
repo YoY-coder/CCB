@@ -29,7 +29,7 @@ Double-clique sur le zip pour le décompresser. Tu obtiens toujours le même dos
 CCB/
   LISEZMOI.txt
   VST3/   CCB Tape.vst3, CCB Distortion.vst3, CCB Filter.vst3, CCB Comp.vst3,
-          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3, CCB Reverb.vst3
+          CCB Noise.vst3, CCB Delay.vst3, CCB Crush.vst3, CCB Reverb.vst3, CCB Granular.vst3
   AU/     les mêmes en .component (Mac seulement)
 ```
 
@@ -83,14 +83,14 @@ cmake --build build --config Release
 
 La compilation prend 5 à 15 minutes la première fois.
 
-3. Les plugins sont ici (un dossier par plugin, même modèle pour les huit) :
+3. Les plugins sont ici (un dossier par plugin, même modèle pour les neuf) :
    - `Documents\CCB\build\plugins\CCBTape\CCBTape_artefacts\Release\VST3\CCB Tape.vst3`
    - `Documents\CCB\build\plugins\CCBDistortion\CCBDistortion_artefacts\Release\VST3\CCB Distortion.vst3`
    - `Documents\CCB\build\plugins\CCBComp\CCBComp_artefacts\Release\VST3\CCB Comp.vst3`
    - `Documents\CCB\build\plugins\CCBNoise\CCBNoise_artefacts\Release\VST3\CCB Noise.vst3`
    - `Documents\CCB\build\plugins\CCBCrush\CCBCrush_artefacts\Release\VST3\CCB Crush.vst3`
    - `Documents\CCB\build\plugins\CCBReverb\CCBReverb_artefacts\Release\VST3\CCB Reverb.vst3`
-   - et de même pour `CCBFilter` et `CCBDelay`.
+   - et de même pour `CCBFilter`, `CCBDelay` et `CCBGranular`.
 
 4. Facultatif, vérifier que tout va bien (doit finir par `100% tests passed`) :
 

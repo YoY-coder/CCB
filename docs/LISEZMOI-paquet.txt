@@ -4,7 +4,8 @@ CCB - suite d'effets vintage / lo-fi
 Ce dossier contient TOUS les plugins CCB, toujours ranges de la meme facon :
 
   VST3/   CCB Tape, CCB Distortion, CCB Filter, CCB Comp,
-          CCB Noise, CCB Delay, CCB Crush, CCB Reverb   (fichiers .vst3)
+          CCB Noise, CCB Delay, CCB Crush, CCB Reverb,
+          CCB Granular (instrument)                     (fichiers .vst3)
   AU/     les memes en Audio Unit (.component), Mac seulement
 
 Installer (Ableton Live ferme)
@@ -26,5 +27,6 @@ Mettre a jour : copier les nouveaux fichiers par-dessus les anciens
 
 Dans Ableton : Preferences > Plug-ins > activer les dossiers systeme VST3,
 puis Rescanner. Les plugins sont dans Plug-ins > CCB.
+CCB Granular est un instrument : le glisser sur une piste MIDI.
 
 Guide complet : https://github.com/YoY-coder/CCB/blob/main/docs/INSTALLATION.md

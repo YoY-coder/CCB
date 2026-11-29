@@ -12,6 +12,7 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | CCB Delay | termine (echo a bande graphique : Stereo / Ping-Pong / Mid-Side) |
 | CCB Crush | termine (bitcrusher graphique : pad Bits / Rate, oscilloscope) |
 | CCB Reverb | termine (hall onirique : FDN 16 lignes, Focus spectral, Freeze, Modern / Vintage) |
+| CCB Granular | v1 (instrument granulaire : 3 lanes de samples, grains neon, enveloppe a points, CCB Filter) |
 | CCB Rack | a venir (assemble toutes les briques) |
 
 ## Telecharger (tous les plugins, un seul zip, liens fixes)
@@ -19,7 +20,7 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 - Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
 - Mac : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
 
-Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les huit plugins) et, sur Mac, `AU/`.
+Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les neuf plugins) et, sur Mac, `AU/`.
 Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe les tests.
 
 **Installer et utiliser dans Ableton : [docs/INSTALLATION.md](docs/INSTALLATION.md)**
@@ -37,12 +38,12 @@ CMakeLists.txt         racine, un target par plugin
 shared/dsp/            traitements reutilisables, sans interface
                        (DspCommon, TapeProcessor, DistortionProcessor, CompProcessor,
                         NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor,
-                        ReverbProcessor + reverb/HallEngine)
+                        ReverbProcessor + reverb/HallEngine, granular/ : moteur de CCB Granular)
 shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
                        propres a chaque brique (CCBVuMeter, CCBNoiseScope, CCBCrushPad...), gabarit commun
                        CCBModuleLayout, sections de reglages CCBSections, panneaux dans ui/panels/
 shared/util/           outils communs (Randomizer)
-plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush, Reverb)
+plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush, Reverb, Granular)
 tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
 ```
 

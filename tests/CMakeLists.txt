@@ -10,7 +10,8 @@ target_sources(CCBTests PRIVATE
     DelayTests.cpp
     CrushTests.cpp
     FilterTests.cpp
-    ReverbTests.cpp)
+    ReverbTests.cpp
+    GranularTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -71,3 +72,29 @@ ccb_add_snapshot(Delay      CCBDelay      ccb_delay      dly_mode)
 ccb_add_snapshot(Crush      CCBCrush      ccb_crush      crush_mode)
 ccb_add_snapshot(Filter     CCBFilter     ccb_filter     filt_mode)
 ccb_add_snapshot(Reverb     CCBReverb     ccb_reverb     rev_character)
+
+# CCB Granular : interface propre (pas le gabarit commun), outil de capture a part.
+juce_add_console_app(CCBGranularSnapshot PRODUCT_NAME "CCB Granular Snapshot")
+target_sources(CCBGranularSnapshot PRIVATE
+    GranularSnapshot.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/PluginEditor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/GranularPanel.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/LaneView.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/EnvelopeScreen.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src/GranularWidgets.cpp)
+target_include_directories(CCBGranularSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBGranular/src)
+target_compile_definitions(CCBGranularSnapshot PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JucePlugin_Name="CCB Granular"
+    JucePlugin_VersionString="${PROJECT_VERSION}")
+target_link_libraries(CCBGranularSnapshot
+    PRIVATE
+        ccb::dsp
+        ccb::ui
+        ccb::util
+        ccb::panel_filter
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags)

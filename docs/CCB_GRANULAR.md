@@ -1,7 +1,6 @@
 # CCB Granular : cahier des charges
 
-Statut : **brouillon validé à l'oral, pas encore de code.**
-Ce document fixe ce qu'on construit avant d'écrire la première ligne.
+Statut : **v1 codée** (voir « 9. Ce que contient la v1 »). Ce document reste la référence de ce qu'on construit.
 
 ---
 
@@ -213,3 +212,31 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 - Scan bipolaire avec Arrêt au centre, en libre comme en Sync.
 - Enveloppe AHDSR à points façon Vital.
 - Filtre : module CCB Filter complet, mêmes options.
+
+---
+
+## 9. Ce que contient la v1 (code)
+
+Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples), `plugins/CCBGranular/` (plugin et interface),
+`tests/GranularTests.cpp` (tests DSP) et `tests/GranularSnapshot.cpp` (captures et vérifications de l'interface).
+
+**Fait :**
+- Instrument VST3 / AU (type instrument), stéréo, 1 à 16 voix, Poly / Mono / Legato, Glide (Mono et Legato), pédale de sustain.
+- Trois lanes : chargement par bouton ou glisser-déposer (WAV, AIFF, FLAC, Ogg, MP3), décodage en arrière-plan,
+  accord (demi-tons + centièmes), Key (un seul nuage partagé quand Key est coupé), Nuage / Synchrone, Freeze, volume, pan, mute, solo.
+- Granulation : Position, Scan (bipolaire, Arrêt au centre), Spray, Taille, Densité, Fenêtre (5 formes) + Forme,
+  Pitch, Aléa en centièmes + Q sur la gamme, Octave bipolaire, Reverse, Spread.
+- Gamme globale : tonique, liste de gammes, mini clavier pour une gamme Perso.
+- Enveloppe AHDSR à points façon Vital (points, poignées de courbe, zoom automatique) + potards.
+- Module CCB Filter complet (même DSP et même écran que le plugin CCB Filter), Master.
+- Écran de chaque lane : forme d'onde, grains en lueurs néon (taille = durée, anneau = octave), tête de lecture
+  attrapable à la souris (le geste écrit le paramètre Position, donc s'enregistre en automation).
+- Projet : les samples sont **embarqués** (FLAC) jusqu'à 90 s par lane ; au-delà, seul le chemin du fichier est gardé.
+- Fenêtre redimensionnable de 50 % à 200 % (base 1480 × 1000), taille mémorisée avec le projet.
+
+**Limites connues de la v1 :**
+- 40 grains simultanés au plus par lane et par voix (au-delà, des grains sont sautés).
+- Un sample est tronqué à 10 minutes.
+
+**Reste à faire :** v2 (grains colorés, zone de grains dessinable, synchro au tempo), v3 (warp avec marqueurs,
+aimant Alt, algorithmes Beats / Tones / Texture / Complex).

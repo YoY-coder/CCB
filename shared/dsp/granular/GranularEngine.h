@@ -1,0 +1,237 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "GranularParams.h"
+#include "GranularSample.h"
+#include <array>
+#include <atomic>
+
+namespace ccb::granular
+{
+
+/** Moteur de CCB Granular : trois lanes de samples, des nuages de grains par
+    voix, une enveloppe AHDSR courbe par voix.
+
+    - Une note = une voix. Chaque voix fait tourner un nuage de grains dans
+      chaque lane dont "Key" est actif (la note transpose les grains).
+    - Les lanes dont "Key" est coupe jouent a hauteur fixe dans UN SEUL nuage
+      partage, tant qu'au moins une touche est tenue (une enveloppe a part,
+      attaque a la premiere touche, release a la derniere).
+    - La tete de lecture de chaque lane = Position + defilement du Scan.
+      Elle est commune a toutes les voix (c'est celle qu'on voit et qu'on attrape).
+
+    Aucune allocation ni verrou dans process(). */
+class GranularEngine
+{
+public:
+    static constexpr int maxGrainsPerCloud = 40;
+
+    struct Lane
+    {
+        bool  key = true, mute = false, solo = false, cloud = true, quant = false, freeze = false;
+        int   tuneSt = 0, tuneCt = 0, pitch = 0, window = 0;
+        float volumeDb = -3.0f, pan = 0.0f;
+        float position = 0.25f;   // 0..1
+        float scan = 0.0f;        // -1..+1 (reglage brut)
+        float spray = 0.1f;       // 0..1
+        float sizeMs = 120.0f, density = 15.0f;
+        float shape = 0.5f;       // 0..1 (0.5 = fenetre symetrique)
+        float randomCt = 0.0f;
+        float octave = 0.0f;      // -1..+1
+        float reverse = 0.0f, spread = 0.4f;   // 0..1
+    };
+
+    struct Envelope
+    {
+        float attackMs = 20.0f, holdMs = 0.0f, decayMs = 450.0f, sustain = 0.7f, releaseMs = 1200.0f;
+        float curveA = -0.3f, curveD = 0.5f, curveR = 0.5f;
+    };
+
+    struct Settings
+    {
+        std::array<Lane, numLanes> lanes {};
+        Envelope env;
+        PlayMode mode = PlayMode::poly;
+        int voices = 8;
+        float glideMs = 0.0f;
+        int scaleRoot = 0, scaleMask = 0xfff;
+    };
+
+    /** Evenement d'affichage : un grain vient de naitre. */
+    struct GrainEvent
+    {
+        float position;   // 0..1 dans le sample
+        float duration;   // secondes
+        float speed;      // deplacement par seconde, en fraction du sample (signe = sens)
+        float amp;        // 0..1
+        float pan;        // -1..+1
+        juce::int8 lane;
+        juce::int8 octave;   // -1, 0, +1
+    };
+
+    GranularEngine();
+
+    void attach (juce::AudioProcessorValueTreeState& state);
+    void setSettings (const Settings& s) noexcept { manual = s; }
+
+    void prepare (double sampleRate, int maximumBlockSize);
+    void reset();
+
+    /** Remplace le contenu de buffer par le son des voix (MIDI du bloc). */
+    void process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi) noexcept;
+
+    SampleBank& getBank() noexcept { return bank; }
+    const SampleBank& getBank() const noexcept { return bank; }
+
+    //==========================================================================
+    // Interface graphique (lectures atomiques, sans verrou)
+
+    /** Tete de lecture affichee (0..1). */
+    float getPlayhead (int lane) const noexcept { return playhead[(size_t) lane].load (std::memory_order_relaxed); }
+    /** Decalage du Scan (tete = Position + decalage). */
+    float getScanOffset (int lane) const noexcept { return (float) scanOffsetShared[(size_t) lane].load (std::memory_order_relaxed); }
+    /** Pendant qu'on tient la tete a la souris : le Scan est suspendu. */
+    void setPlayheadHeld (int lane, bool held) noexcept { playheadHeld[(size_t) lane].store (held); }
+    int getActiveVoices() const noexcept { return activeVoices.load (std::memory_order_relaxed); }
+    /** Lit les grains nes depuis le dernier appel (fil de l'interface). */
+    int popGrainEvents (GrainEvent* dest, int maxEvents) noexcept;
+
+    /** Duree de la queue (release) pour l'hote. */
+    double getTailSeconds() const noexcept { return tailSeconds.load(); }
+
+    /** Fenetre de grain (t et forme 0..1) : utilisee aussi par l'affichage. */
+    static float windowValue (int window, float t, float shape) noexcept;
+
+private:
+    //==========================================================================
+    class Env
+    {
+    public:
+        enum class Stage { idle, attack, hold, decay, sustain, release };
+        void configure (const Envelope& e, double sampleRate) noexcept;
+        void noteOn() noexcept { start = level; stage = Stage::attack; t = 0.0f; }
+        void noteOff() noexcept { if (stage != Stage::idle) { start = level; stage = Stage::release; t = 0.0f; } }
+        void kill() noexcept { stage = Stage::idle; level = 0.0f; }
+        float next() noexcept;
+        bool isActive() const noexcept { return stage != Stage::idle; }
+        bool isReleasing() const noexcept { return stage == Stage::release; }
+        float getLevel() const noexcept { return level; }
+
+    private:
+        Stage stage = Stage::idle;
+        float level = 0.0f, start = 0.0f, t = 0.0f;
+        float incA = 1.0f, incH = 1.0f, incD = 1.0f, incR = 1.0f, sus = 0.7f;
+        float cA = 0.0f, cD = 0.0f, cR = 0.0f;
+    };
+
+    struct Grain
+    {
+        double pos = 0.0, inc = 1.0;
+        int len = 0, age = 0, startOffset = 0;
+        float gainL = 0.0f, gainR = 0.0f, invLen = 0.0f, shape = 0.5f;
+        int window = 0;
+        bool active = false;
+    };
+
+    struct Cloud
+    {
+        std::array<Grain, maxGrainsPerCloud> grains {};
+        double countdown = 0.0;
+        void clear() noexcept { for (auto& g : grains) g.active = false; countdown = 0.0; }
+    };
+
+    struct Voice
+    {
+        Env env;
+        std::array<Cloud, numLanes> clouds {};
+        int note = -1;
+        float velocity = 0.0f;
+        float currentNote = 60.0f, targetNote = 60.0f;
+        bool sustained = false;   // touche relachee, pedale enfoncee
+        juce::uint32 age = 0;
+    };
+
+    struct FixedCloud   // lanes a hauteur fixe : un seul nuage partage
+    {
+        Env env;
+        std::array<Cloud, numLanes> clouds {};
+        float velocity = 0.8f;
+    };
+
+    Settings readSettings() const noexcept;
+    void handleMidi (const juce::MidiMessage& m) noexcept;
+    void noteOn (int note, float velocity) noexcept;
+    void noteOff (int note) noexcept;
+    void releaseSustained() noexcept;
+    void startVoice (Voice& v, int note, float velocity) noexcept;
+    bool anythingSounding() const noexcept;
+
+    void renderSegment (float* outL, float* outR, int start, int n) noexcept;
+    void renderCloud (Cloud& c, int lane, float noteValue, float velGain, bool spawn, int start, int n) noexcept;
+    void spawnGrain (Cloud& c, int lane, const SampleData& s, float noteValue, float velGain, int offset) noexcept;
+    float nextRandom() noexcept;   // 0..1
+
+    //==========================================================================
+    struct Attached
+    {
+        std::atomic<float>* playMode = nullptr; std::atomic<float>* voices = nullptr;
+        std::atomic<float>* glide = nullptr;
+        std::atomic<float>* envA = nullptr; std::atomic<float>* envH = nullptr; std::atomic<float>* envD = nullptr;
+        std::atomic<float>* envS = nullptr; std::atomic<float>* envR = nullptr;
+        std::atomic<float>* curveA = nullptr; std::atomic<float>* curveD = nullptr; std::atomic<float>* curveR = nullptr;
+        std::atomic<float>* scaleRoot = nullptr; std::atomic<float>* scaleType = nullptr; std::atomic<float>* scaleMask = nullptr;
+        struct LaneP
+        {
+            std::atomic<float>* tuneSt = nullptr; std::atomic<float>* tuneCt = nullptr; std::atomic<float>* key = nullptr;
+            std::atomic<float>* volume = nullptr; std::atomic<float>* pan = nullptr; std::atomic<float>* mute = nullptr;
+            std::atomic<float>* solo = nullptr; std::atomic<float>* position = nullptr; std::atomic<float>* scan = nullptr;
+            std::atomic<float>* spray = nullptr; std::atomic<float>* size = nullptr; std::atomic<float>* density = nullptr;
+            std::atomic<float>* cloud = nullptr; std::atomic<float>* window = nullptr; std::atomic<float>* shape = nullptr;
+            std::atomic<float>* pitch = nullptr; std::atomic<float>* random = nullptr; std::atomic<float>* quant = nullptr;
+            std::atomic<float>* octave = nullptr; std::atomic<float>* reverse = nullptr; std::atomic<float>* spread = nullptr;
+            std::atomic<float>* freeze = nullptr;
+        };
+        std::array<LaneP, numLanes> lanes {};
+    };
+
+    Attached params;
+    bool isAttached = false;
+    Settings manual, cur;
+
+    SampleBank bank;
+    std::array<const SampleData*, numLanes> blockSample {};
+
+    double sampleRate = 44100.0;
+    int maxBlock = 512;
+
+    std::array<Voice, maxVoices> voices {};
+    FixedCloud fixed;
+    int fixedHeld = 0;
+    juce::uint32 voiceCounter = 0;
+    std::array<juce::uint8, 128> noteStack {};
+    int stackSize = 0;
+    std::array<bool, 128> keyDown {};
+    bool sustainPedal = false;
+
+    // Tetes de lecture
+    std::array<double, numLanes> scanOffset {};
+    std::array<std::atomic<double>, numLanes> scanOffsetShared {};
+    std::array<std::atomic<float>, numLanes> playhead {};
+    std::array<std::atomic<bool>, numLanes> playheadHeld {};
+    std::array<float, numLanes> headNow {};
+
+    // Gain de chaque lane (volume, mute / solo), lisse, par echantillon du bloc
+    std::array<juce::SmoothedValue<float>, numLanes> laneGain;
+    std::array<std::vector<float>, numLanes> laneRamp;
+    std::vector<float> voiceL, voiceR;
+
+    juce::uint32 rng = 0x9E3779B9u;
+    std::atomic<int> activeVoices { 0 };
+    std::atomic<double> tailSeconds { 1.5 };
+
+    // Grains vers l'affichage
+    juce::AbstractFifo eventFifo { 1024 };
+    std::array<GrainEvent, 1024> events {};
+};
+
+} // namespace ccb::granular

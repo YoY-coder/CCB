@@ -18,12 +18,18 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CrushProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/ReverbProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularParams.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util
     juce::juce_dsp
+    juce::juce_audio_formats
     juce::juce_audio_processors)
+# CCB Granular charge aussi les MP3 (decodeur de JUCE).
+target_compile_definitions(ccb_dsp INTERFACE JUCE_USE_MP3AUDIOFORMAT=1)
 
 # --- Utilitaires (randomisation...) ------------------------------------------
 add_library(ccb_util INTERFACE)
