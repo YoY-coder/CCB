@@ -405,10 +405,12 @@ void RackView::toggleUtility (RackSlot s)
     if (same) return;
     if (s == RackSlot::multiband) popup = std::make_unique<RackMultibandPanel> (ctx);
     else                          popup = std::make_unique<RackEqPanel> (s, ctx);
-    popup->onClose = [this, s]
+    // Le bouton qui appelle est dans le panneau : on le detruit apres le clic.
+    // (SafePointer cree ici, hors des lambdas : MSVC refuse "this" dans une capture imbriquee.)
+    const juce::Component::SafePointer<RackView> self (this);
+    popup->onClose = [self, s]
     {
-        // Le bouton qui appelle est dans le panneau : on le detruit apres le clic
-        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<RackView> (this), s]
+        juce::MessageManager::callAsync ([sp = self, s]
         {
             if (sp != nullptr && sp->popup != nullptr && sp->popup->getSlot() == s) sp->toggleUtility (s);
         });
@@ -431,7 +433,8 @@ void RackView::setXyExpanded (bool expanded)
 {
     if (! expanded) { xyOverlay = nullptr; return; }
     xyOverlay = std::make_unique<RackXyOverlay> (ctx);
-    xyOverlay->onClose = [this] { juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<RackView> (this)] { if (sp) sp->setXyExpanded (false); }); };
+    const juce::Component::SafePointer<RackView> self (this);
+    xyOverlay->onClose = [self] { juce::MessageManager::callAsync ([sp = self] { if (sp != nullptr) sp->setXyExpanded (false); }); };
     addAndMakeVisible (*xyOverlay);
     xyOverlay->setCentrePosition (console.getBounds().getCentre());
 }
