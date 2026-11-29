@@ -39,10 +39,10 @@ Note MIDI ──────►├── Lane 2 (idem)                          
 
 | Réglage | Détail |
 |---|---|
-| Chargement | Glisser-déposer d'un fichier audio (WAV, AIFF, FLAC, MP3) ou bouton "charger". Le sample est enregistré avec le preset. |
+| Chargement | Glisser-déposer d'un fichier audio (WAV, AIFF, FLAC et MP3) ou bouton "charger". Le sample est enregistré avec le preset. |
 | Accordage | **Demi-tons** (-24 à +24) et **centièmes** (-100 à +100), pour remettre le sample dans la bonne tonalité. |
 | Détection de note | Bonus : propose automatiquement l'accordage à partir de la note détectée dans le sample. |
-| Suivi du clavier | Interrupteur **Key**. Activé par défaut : la note jouée transpose les grains. Désactivé : la lane joue à hauteur fixe (texture qui ne suit pas la mélodie), mais elle est quand même déclenchée et suit l'ADSR. |
+| Suivi du clavier | Interrupteur **Key**. Activé par défaut : la note jouée transpose les grains, une voix par note. Désactivé : la lane joue à hauteur fixe (texture qui ne suit pas la mélodie) et ne fait tourner **qu'un seul nuage**, tant qu'au moins une touche est tenue : un accord de 4 notes ne multiplie pas la texture par 4. Ce nuage suit l'ADSR (attaque à la première touche, release quand la dernière est relâchée). |
 
 ### 3.2 Warp (loops)
 
@@ -108,7 +108,11 @@ coûte cher quand il y a des centaines de grains par seconde.
 - **Zone de grains dessinable** : on trace à la souris la région où les grains ont le droit de tomber (une ou plusieurs plages).
   La Position et le Spray travaillent à l'intérieur de cette zone.
 - Les marqueurs de warp et la grille de temps s'affichent sur la même forme d'onde quand le warp est actif.
-- Curseur de Position déplaçable directement à la souris.
+- **Point de lecture à la main** : on attrape à la souris la tête de lecture (la ligne de Position) et on la déplace en direct.
+  - Pendant qu'on la tient, les grains suivent la souris : le Scan est suspendu, et la vitesse du geste s'entend (on "frotte" le sample).
+  - Au relâchement, le Scan reprend depuis le nouvel endroit (avec Freeze, la tête reste où on l'a posée).
+  - Clic n'importe où sur la forme d'onde : la tête saute à cet endroit et peut être tirée aussitôt.
+  - Le déplacement met à jour le paramètre **Position**, donc il s'enregistre en automation dans le séquenceur.
 
 ### 3.6 Mixage de la lane
 
@@ -134,7 +138,7 @@ Volume, pan, **mute**, **solo**.
   lueurs néon, légère brume.
 - **Trois bandes empilées**, toujours visibles. Dans chaque bande : la forme d'onde en grand, puis une rangée de **potards**
   en dessous. Interrupteurs (Key, Warp, Freeze, Sync, mode de densité) en petits boutons lumineux.
-- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 violet ou ambre** (à choisir sur la maquette).
+- Couleurs des lanes : **1 cyan**, **2 rose / magenta**, **3 violet**.
 - Colonne ou bandeau global : ADSR, polyphonie, mixer, pad XY du filtre, master.
 - Taille de fenêtre de l'ordre de **1400 × 950**, redimensionnable.
 - Les réglages de warp et les couleurs de grain (moins utilisés) peuvent s'ouvrir dans un tiroir (`CCBDrawer`) par lane
@@ -149,7 +153,7 @@ Volume, pan, **mute**, **solo**.
 ### v1 : l'instrument jouable
 - Trois lanes : chargement, accordage, Key, mixage
 - Moteur de grains complet (3.3), polyphonie, ADSR
-- Écran : forme d'onde et grains néon, curseur de Position
+- Écran : forme d'onde et grains néon, point de lecture attrapable à la souris
 - Filtre global et pad XY
 - Sauvegarde des presets avec les samples
 
@@ -175,13 +179,10 @@ Grains guidés par l'analyse, feedback, LFO / modulation, Randomizer et Mutate, 
 
 ---
 
-## 8. Points ouverts
+## 8. Décisions prises
 
-1. Couleur de la lane 3 : violet ou ambre ?
-2. Le mode **Key désactivé** : la lane est-elle déclenchée à chaque note (et donc empilée en polyphonie), ou joue-t-elle
-   une seule fois tant qu'au moins une touche est tenue ? La seconde option évite qu'un accord de 4 notes multiplie
-   la texture par 4.
-3. Faut-il pouvoir **lire la loop warpée normalement** (comme un lecteur de loops, sans grains audibles) ? C'est un cas
-   particulier du moteur (Scan synchronisé à 100 %, grains longs qui se recouvrent), on peut l'offrir comme un preset
-   ou un bouton "Play".
-4. Formats de fichiers : MP3 nécessaire ou WAV / AIFF / FLAC suffisent ?
+- Lane 3 : **violet**.
+- Key désactivé : **un seul nuage** tant qu'une touche est tenue.
+- Pas de bouton "Play" de lecture normale de la loop warpée.
+- **MP3** accepté en plus de WAV, AIFF et FLAC.
+- Point de lecture déplaçable à la souris (voir 3.5).
