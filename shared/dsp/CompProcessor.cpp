@@ -187,7 +187,7 @@ void CompProcessor::attach (APVTS& state)
     isAttached = true;
 }
 
-CompProcessor::Settings CompProcessor::readSettings() const noexcept
+CompProcessor::Settings CompProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -456,6 +456,26 @@ void CompProcessor::processChunk (float* const* ch, int numCh, int n) noexcept
     if (corrupted)
         for (auto* e : { (comp::Engine*) &opto, (comp::Engine*) &vca, (comp::Engine*) &fet })
             e->reset();
+}
+
+//==============================================================================
+CompProcessor::Settings CompProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void CompProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.thresholdDb *= k;
+    s.ratio = 1.0f + (s.ratio - 1.0f) * k;
+    s.makeupDb *= k; s.color *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

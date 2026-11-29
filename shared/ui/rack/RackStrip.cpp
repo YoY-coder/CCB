@@ -24,13 +24,15 @@ void RackPowerButton::paint (juce::Graphics& g)
 {
     const bool on = controller.isSlotOn (slot);
     auto r = getLocalBounds().toFloat().reduced (1.0f);
-    const float rad = r.getHeight() * 0.5f;
+    const bool vertical = r.getHeight() > r.getWidth();     // pastilles : interrupteur debout
+    const float rad = (vertical ? r.getWidth() : r.getHeight()) * 0.5f;
     g.setColour (on ? accent.withAlpha (isMouseOver() ? 0.4f : 0.28f) : juce::Colours::black.withAlpha (0.5f));
     g.fillRoundedRectangle (r, rad);
     g.setColour (on ? accent : (isMouseOver() ? col::text.withAlpha (0.6f) : col::panelEdge.brighter (0.4f)));
     g.drawRoundedRectangle (r, rad, 1.2f);
-    const auto knob = juce::Rectangle<float> (r.getHeight() - 6.0f, r.getHeight() - 6.0f)
-                          .withCentre ({ on ? r.getRight() - rad : r.getX() + rad, r.getCentreY() });
+    const float d = 2.0f * rad - 6.0f;
+    const auto knob = vertical ? juce::Rectangle<float> (d, d).withCentre ({ r.getCentreX(), on ? r.getY() + rad : r.getBottom() - rad })
+                               : juce::Rectangle<float> (d, d).withCentre ({ on ? r.getRight() - rad : r.getX() + rad, r.getCentreY() });
     g.setColour (on ? accent : col::dim);
     g.fillEllipse (knob);
 }
@@ -99,7 +101,7 @@ RackStrip::RackStrip (RackSlot s, RackUiContext& c)
     switch (s)
     {
         case RackSlot::filter:
-            screen = std::make_unique<FilterMiniScreen> (st);
+            screen = std::make_unique<FilterMiniScreen> (st, en.filter, ctx.hostRate);
             selector = std::make_unique<CCBChoice> (st, FilterProcessor::IDs::mode, "Mode", juce::StringArray { "LAD", "DIO", "CLN" },
                                                     fr ("Ladder (rond), Diode (acide, asymétrique), Clean (sans couleur)."), accent);
             addKnob (FilterProcessor::IDs::drive, "Drive", fr ("Saturation du filtre."));
@@ -130,10 +132,10 @@ RackStrip::RackStrip (RackSlot s, RackUiContext& c)
             selector = std::make_unique<CCBChoice> (st, DelayProcessor::IDs::mode, "Mode", juce::StringArray { "ST", "P-P", "M/S" },
                                                     fr ("Stéréo, Ping-Pong, Mid-Side."), accent);
             extraToggle = std::make_unique<CCBToggle> (st, DelayProcessor::IDs::sync, "SYNC", fr ("Temps calé sur le tempo d'Ableton."), accent);
+            addKnob (DelayProcessor::IDs::feedback, "Feedback", fr ("Nombre de répétitions (au-delà de 100 % : l'écho s'emballe, avec saturation)."));
             addKnob (DelayProcessor::IDs::age, "Age", fr ("Usure de la bande : aigus perdus, saturation, wow."));
             addKnob (DelayProcessor::IDs::tone, "Tone", fr ("Échos plus sombres <-> plus brillants."), true);
             addKnob (DelayProcessor::IDs::width, "Width", fr ("Largeur stéréo des échos."));
-            addKnob (DelayProcessor::IDs::duck, "Duck", fr ("Les échos s'effacent pendant le jeu."));
             break;
         case RackSlot::reverb:
             screen = std::make_unique<ReverbMiniScreen> (st, en.reverb);
@@ -176,11 +178,20 @@ RackStrip::RackStrip (RackSlot s, RackUiContext& c)
     if (screen != nullptr)   addAndMakeVisible (*screen);
     if (selector != nullptr) addAndMakeVisible (*selector);
     if (extraToggle != nullptr) addAndMakeVisible (*extraToggle);
-    if (info.mixID != nullptr)
-    {
-        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Mix", fr ("Dosage sec / traité du module."), accent);
+    // Delay et Reverb : un vrai Mix (l'echo / la queue s'ajoutent au son).
+    // Noise : la quantite de bruit ajoute (le son d'origine garde son niveau).
+    // Les autres : un Amount qui dose l'intensite des reglages, sans melange sec / traite
+    // (leurs filtres internes feraient du phasing).
+    if (auto* amountID = RackEngine::moduleAmountID (s))
+        mix = std::make_unique<CCBKnob> (ctx.state, amountID, "Amount",
+                                         fr ("Intensité du module : 0 = neutre, 100 % = les réglages tels quels. "
+                                             "Pas de mélange sec / traité, donc pas de phasing."), accent);
+    else if (s == RackSlot::noise)
+        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Amount", fr ("Quantité de bruit ajoutée. Le son d'origine garde son niveau."), accent);
+    else if (info.mixID != nullptr)
+        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Mix", fr ("Dosage sec / traité de l'écho ou de la queue."), accent);
+    if (mix != nullptr)
         addAndMakeVisible (*mix);
-    }
 }
 
 RackStrip::~RackStrip() = default;
@@ -301,12 +312,15 @@ void RackStrip::mouseExit (const juce::MouseEvent&)
 void RackStrip::mouseDown (const juce::MouseEvent& e)
 {
     dragging = false;
-    juce::ignoreUnused (e);
+    // On retient ici si le geste commence sur le nom : pendant le glisser, la tranche
+    // se deplace sous la souris et la position "d'appui" recalculee sort du nom
+    // (c'etait la "butee" qui bloquait les modules).
+    grabbedName = nameArea().contains (e.getPosition());
 }
 
 void RackStrip::mouseDrag (const juce::MouseEvent& e)
 {
-    if (! nameArea().contains (e.getMouseDownPosition()))
+    if (! grabbedName)
         return;
     if (! dragging && e.getDistanceFromDragStart() > 5)
     {
@@ -323,12 +337,14 @@ void RackStrip::mouseUp (const juce::MouseEvent& e)
     if (dragging)
     {
         dragging = false;
+        grabbedName = false;
         repaint();
         if (drag.end) drag.end (slot, e);
         return;
     }
-    if (nameArea().contains (e.getPosition()) && nameArea().contains (e.getMouseDownPosition()) && onOpen)
+    if (grabbedName && nameArea().contains (e.getPosition()) && onOpen)
         onOpen (slot);
+    grabbedName = false;
 }
 
 } // namespace ccb

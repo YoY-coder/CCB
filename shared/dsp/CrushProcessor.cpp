@@ -233,7 +233,7 @@ void CrushProcessor::attach (APVTS& state)
     jassert (isAttached);
 }
 
-CrushProcessor::Settings CrushProcessor::readSettings() const noexcept
+CrushProcessor::Settings CrushProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -574,6 +574,26 @@ int CrushProcessor::readScope (float* in, float* out, int maxSamples) noexcept
     std::copy (scopeOut.begin() + s2, scopeOut.begin() + s2 + n2, out + n1);
     scopeFifo.finishedRead (n1 + n2);
     return n1 + n2;
+}
+
+//==============================================================================
+CrushProcessor::Settings CrushProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void CrushProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.bits = 24.0f - (24.0f - s.bits) * k;
+    s.rateHz = s.rateHz * std::pow (192000.0f / juce::jmax (200.0f, s.rateHz), 1.0f - k);
+    s.driveDb *= k; s.jitter *= k; s.wander *= k; s.gate *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

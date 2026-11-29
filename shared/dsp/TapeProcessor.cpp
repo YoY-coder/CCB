@@ -71,7 +71,7 @@ void TapeProcessor::attach (APVTS& state)
     isAttached = true;
 }
 
-TapeProcessor::Settings TapeProcessor::readSettings() const noexcept
+TapeProcessor::Settings TapeProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -473,6 +473,24 @@ void TapeProcessor::clearStates() noexcept
     for (auto& b : wfBuf) std::fill (b.begin(), b.end(), 0.0f);
     for (auto& b : dryRing) std::fill (b.begin(), b.end(), 0.0f);
     hyst[0] = hyst[1] = tiltLp[0] = tiltLp[1] = 0.0f;
+}
+
+//==============================================================================
+TapeProcessor::Settings TapeProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void TapeProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.drive *= k; s.wow *= k; s.flutter *= k; s.stereoDrift *= k; s.hiss *= k; s.tone *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

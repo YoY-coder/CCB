@@ -41,6 +41,8 @@ public:
         juce::String label;                       // petit nom pres du point ("HP")
         std::function<bool()> enabled;            // poignee eteinte (module partiel coupe)
         float fixedY = 0.5f;                      // si pas d'axe Y
+        /** Molette sur la poignee, et Alt + haut / bas : un troisieme reglage (pente, Q). */
+        Axis wheel;
     };
 
     explicit RackScreen (juce::Colour accent);
@@ -59,6 +61,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     juce::Colour accent;
     /** Taille des textes (les grands ecrans montent un peu). */
@@ -85,8 +88,8 @@ private:
     bool grabAnywhere = false;
     int dragging = -1, hover = -1;
     juce::Point<float> start;
-    float startUnit[2] {};
-    bool lastShift = false;
+    float startUnit[3] {};
+    bool lastShift = false, altMode = false;
 };
 
 } // namespace ccb

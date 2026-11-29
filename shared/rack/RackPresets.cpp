@@ -16,8 +16,24 @@ namespace
         noTape { "tape_bypass", 1.0f }, noComp { "comp_bypass", 1.0f }, noCrush { "crush_bypass", 1.0f },
         noNoise { "noise_bypass", 1.0f }, noDelay { "dly_bypass", 1.0f }, noReverb { "rev_bypass", 1.0f };
 
+    /** Dans le rack, Filter, Distortion, Tape, Comp et Crush n'ont plus de melange sec /
+        traite (filtres internes = phasing) : leur ancien Mix devient leur Amount, qui dose
+        l'intensite des reglages. La brique reste a 100 % de traite. */
+    V convertMixes (V values)
+    {
+        const std::pair<const char*, ccb::RackSlot> map[] = {
+            { "filt_mix", ccb::RackSlot::filter }, { "dist_mix", ccb::RackSlot::distortion }, { "tape_mix", ccb::RackSlot::tape },
+            { "comp_mix", ccb::RackSlot::comp }, { "crush_mix", ccb::RackSlot::crush } };
+        for (auto& [id, v] : values)
+            for (const auto& [mixID, slot] : map)
+                if (id == mixID)
+                    id = ccb::RackEngine::moduleAmountID (slot);
+        return values;
+    }
+
     RackPreset make (const char* cat, const char* name, V values, const char* order = "")
     {
+        values = convertMixes (std::move (values));
         RackPreset p;
         p.category = cat;
         p.name = name;
@@ -35,8 +51,9 @@ juce::StringArray RackController::categories()
 const RackPreset& RackController::initPreset()
 {
     static const RackPreset init = make ("", "Init", {
+        // Base du rack : Filter, Distortion, Tape, Comp et Crush ecrits en "Mix", convertis en Amount
         // Filter : on ouvre a peine les deux bouts, un souffle de drive et de derive
-        { "filt_hpFreq", 30.0f }, { "filt_lpFreq", 16000.0f }, { "filt_drive", 10.0f }, { "filt_drift", 10.0f },
+        { "filt_hpFreq", 15.0f }, { "filt_lpFreq", 16000.0f }, { "filt_drive", 10.0f }, { "filt_drift", 10.0f },
         // Distortion : tube discret en parallele
         { "dist_mode", 1.0f }, { "dist_drive", 15.0f }, { "dist_mix", 30.0f },
         // Tape : un peu de bande, un peu de mouvement

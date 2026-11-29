@@ -43,7 +43,6 @@ void XyProcessor::prepare (double sampleRate, int maximumBlockSize)
     eq.prepare (fs, maximumBlockSize);
     tape.prepare (fs, maximumBlockSize);
     crush.prepare (fs, maximumBlockSize);
-    noise.prepare (fs, maximumBlockSize);
     reverb.prepare (fs, maximumBlockSize);
     warmSm.reset (fs, 0.05);
     warmSm.setCurrentAndTargetValue (warmAmount);
@@ -52,7 +51,7 @@ void XyProcessor::prepare (double sampleRate, int maximumBlockSize)
 
 void XyProcessor::reset()
 {
-    eq.reset(); tape.reset(); crush.reset(); noise.reset(); reverb.reset();
+    eq.reset(); tape.reset(); crush.reset(); reverb.reset();
     optoEnv = 0.0f;
     optoGain = 1.0f;
 }
@@ -81,7 +80,7 @@ void XyProcessor::applyWeights (const Weights& w) noexcept
     t.flutter = 0.35f * w.vintage;
     t.wowRate = 0.7f;
     t.stereoDrift = 0.3f * w.vintage;
-    t.hiss = 0.12f * w.vintage;
+    t.hiss = 0.0f;      // coloration seulement : aucun bruit
     t.autoGain = true;
     t.oversampling = TapeProcessor::Oversampling::x1;
     t.mix = juce::jmin (1.0f, colour * 3.0f);
@@ -93,18 +92,8 @@ void XyProcessor::applyWeights (const Weights& w) noexcept
     c.bits = 12.0f - 2.0f * w.vintage;
     c.rateHz = 18000.0f;
     c.mix = 0.35f * w.vintage;
+    c.gate = 0.4f;          // silence = silence (pas de residu de quantification)
     crush.setSettings (c);
-
-    // Vinyle (Vintage)
-    NoiseProcessor::Settings n;
-    n.bypass = w.vintage < 0.001f;
-    n.slot[0].on = true;
-    n.slot[0].type = NoiseProcessor::NoiseType::vinyl;
-    n.slot[0].levelDb = -60.0f + 30.0f * std::sqrt (w.vintage);
-    n.slot[1].on = false;
-    n.envAmount = 0.4f;
-    n.stopWithTransport = false;
-    noise.setSettings (n);
 
     // Reverb Vintage, discrete
     ReverbProcessor::Settings r;
@@ -122,10 +111,14 @@ void XyProcessor::applyWeights (const Weights& w) noexcept
 void XyProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
 {
     const float x = px != nullptr ? px->load() : manualX, y = py != nullptr ? py->load() : manualY;
-    if (! juce::exactlyEqual (x, lastX) || ! juce::exactlyEqual (y, lastY))
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (! juce::exactlyEqual (x, lastX) || ! juce::exactlyEqual (y, lastY) || ! juce::exactlyEqual (k, lastK))
     {
-        lastX = x; lastY = y;
-        applyWeights (weightsFor (x, y));
+        lastX = x; lastY = y; lastK = k;
+        auto w = weightsFor (x, y);
+        w.warm *= k; w.vintage *= k; w.thin *= k;
+        w.clean = 1.0f - (w.warm + w.vintage + w.thin);
+        applyWeights (w);
         warmSm.setTargetValue (warmAmount);
     }
 
@@ -164,7 +157,6 @@ void XyProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
     }
 
     crush.process (buffer);
-    noise.process (buffer);
     reverb.process (buffer);
 }
 

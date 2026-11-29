@@ -1,12 +1,14 @@
 #pragma once
 
 #include "RackStrip.h"
+#include "RackOutput.h"
 
 namespace ccb
 {
 
 /** Pastille d'un utilitaire (EQ 1, EQ 2, Multiband) entre deux tranches.
-    Clic = deplier son panneau, glisser = deplacer dans la chaine. */
+    Petit ON / OFF en haut, clic ailleurs = deplier son panneau, glisser = deplacer dans
+    la chaine. Allume, son contour s'eclaire de sa couleur. */
 class RackInsertChip : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -19,6 +21,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void resized() override;
 
     std::function<void (RackSlot)> onClick;
     RackDragCallbacks drag;
@@ -27,6 +30,7 @@ public:
 private:
     RackSlot slot;
     RackUiContext& ctx;
+    RackPowerButton power;
     bool on = false, dragging = false;
 };
 
@@ -78,34 +82,23 @@ private:
     float shown[3] {};
 };
 
-/** Colonne du pad XY, en fin de chaine : pad miniature (deja reglable) et fleche
-    pour le deplier en grand. */
+/** Colonne de droite, en fin de chaine : petit pad XY (couche finale), puis la sortie du
+    rack : analyseur et correlateur, Width, Mono Bass et Tilt. */
 class RackXyColumn : public juce::Component
 {
 public:
     explicit RackXyColumn (RackUiContext&);
     void paint (juce::Graphics&) override;
     void resized() override;
-    void tick() { pad.refresh(); }
-    std::function<void()> onExpand;
-private:
-    XyPadScreen pad;
-    juce::TextButton expand;
-};
+    void tick();
+    RackOutputAnalyzer& getAnalyzer() noexcept { return analyzer; }
 
-/** Grand pad XY deplie par-dessus la console. */
-class RackXyOverlay : public juce::Component
-{
-public:
-    explicit RackXyOverlay (RackUiContext&);
-    void paint (juce::Graphics&) override;
-    void resized() override;
-    void mouseDown (const juce::MouseEvent&) override {}
-    void tick() { pad.refresh(); }
-    std::function<void()> onClose;
 private:
     XyPadScreen pad;
-    juce::TextButton close { "X" };
+    RackOutputAnalyzer analyzer;
+    CCBKnob width, monoBass;
+    RackTiltPad tilt;
+    juce::Rectangle<int> outputTitle;
 };
 
 } // namespace ccb

@@ -234,7 +234,7 @@ DelayProcessor::Settings DelayProcessor::settingsFrom (APVTS& state)
     return d.readSettings();
 }
 
-DelayProcessor::Settings DelayProcessor::readSettings() const noexcept
+DelayProcessor::Settings DelayProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -745,6 +745,24 @@ int DelayProcessor::computeEchoes (const Settings& s, double bpm, float maxTimeM
         }
     }
     return (int) out.size();
+}
+
+//==============================================================================
+DelayProcessor::Settings DelayProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void DelayProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.mix *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

@@ -158,7 +158,7 @@ void DistortionProcessor::attach (APVTS& state)
     isAttached = true;
 }
 
-DistortionProcessor::Settings DistortionProcessor::readSettings() const noexcept
+DistortionProcessor::Settings DistortionProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -616,6 +616,26 @@ void DistortionProcessor::clearStates() noexcept
         if (o != nullptr) o->reset();
     for (auto& b : dryRing) std::fill (b.begin(), b.end(), 0.0f);
     tiltLp[0] = tiltLp[1] = shHeld[0] = shHeld[1] = 0.0f;
+}
+
+//==============================================================================
+DistortionProcessor::Settings DistortionProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void DistortionProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.drive *= k; s.bias *= k; s.downsample *= k; s.tone *= k;
+    s.tightHz = 20.0f * std::pow (juce::jmax (20.0f, s.tightHz) / 20.0f, k);
+    s.lowpassHz = 20000.0f * std::pow (juce::jmax (100.0f, s.lowpassHz) / 20000.0f, k);
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

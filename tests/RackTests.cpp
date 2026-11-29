@@ -439,10 +439,11 @@ void testEngine()
             diff = std::max (diff, std::abs (b.getSample (0, i) - in.getSample (0, i - lat)));
         rcheck (lat > 0 && diff < 1.0e-6f, "Bypass general : entree retardee de " + juce::String (lat) + " ech. (ecart " + juce::String (diff, 9) + ")");
     }
-    // Mix general a 0 : idem (le sec est compense en latence)
+    // Amount general a 0 : tous les modules neutres, sortie = entree retardee de la latence
     {
         ccbtest::RackHost h;
-        h.state.getParameter (RackEngine::IDs::mix)->setValueNotifyingHost (0.0f);
+        h.controller.applyPreset (ccb::RackController::initPreset());
+        h.state.getParameter (RackEngine::IDs::amount)->setValueNotifyingHost (0.0f);
         h.engine.prepare (fs, 512);
         auto b = in;
         runRack (h, b);
@@ -450,7 +451,7 @@ void testEngine()
         float diff = 0.0f;
         for (int i = lat + 2048; i < b.getNumSamples(); ++i)
             diff = std::max (diff, std::abs (b.getSample (0, i) - in.getSample (0, i - lat)));
-        rcheck (diff < 1.0e-6f, "Mix general 0 % : sec aligne sur la latence (ecart " + juce::String (diff, 9) + ")");
+        rcheck (diff < 1.0e-6f, "Amount general 0 % : tout neutre, aligne sur la latence (ecart " + juce::String (diff, 9) + ")");
     }
     // Ambiance par defaut : le son change, sans exploser
     {
@@ -479,6 +480,64 @@ void testEngine()
         }
         rcheck (allFinite (b, 8.0f), "RND et changements d'ordre en lecture : sortie finie");
     }
+    // Sortie : Tilt, Width, Mono Bass
+    {
+        auto toneAt = [fs] (float hz, float tiltDb)
+        {
+            ccbtest::RackHost h;
+            h.state.getParameter (RackEngine::IDs::bypass)->setValueNotifyingHost (0.0f);
+            for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, false);
+            auto* t = h.state.getParameter (RackEngine::IDs::tilt);
+            t->setValueNotifyingHost (t->convertTo0to1 (tiltDb));
+            h.engine.prepare (fs, 512);
+            auto b = sine (fs, hz, 0.1f, (int) fs);
+            runRack (h, b);
+            return rmsDb (b, (int) fs / 2) - rmsDb (sine (fs, hz, 0.1f, (int) fs), (int) fs / 2);
+        };
+        const double lo = toneAt (60.0f, 6.0f), hi = toneAt (10000.0f, 6.0f), flat = toneAt (1000.0f, 0.0f);
+        rcheck (lo < -2.0 && hi > 2.0 && std::abs (flat) < 0.05,
+                "Tilt +6 dB : graves " + juce::String (lo, 1) + " dB, aigus +" + juce::String (hi, 1) + " dB ; Tilt 0 : neutre");
+
+        auto stereoRun = [fs] (float widthPct, float monoHz, float hz)
+        {
+            ccbtest::RackHost h;
+            for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, false);
+            auto* w = h.state.getParameter (RackEngine::IDs::width);  w->setValueNotifyingHost (w->convertTo0to1 (widthPct));
+            auto* m = h.state.getParameter (RackEngine::IDs::monoBass); m->setValueNotifyingHost (m->convertTo0to1 (monoHz));
+            h.engine.prepare (fs, 512);
+            auto b = sine (fs, hz, 0.1f, (int) fs);
+            b.applyGain (1, 0, b.getNumSamples(), -1.0f);    // tout en cote (S)
+            runRack (h, b);
+            double side = 0.0;
+            for (int i = (int) fs / 2; i < b.getNumSamples(); ++i) side += std::abs (b.getSample (0, i) - b.getSample (1, i));
+            return side / (fs / 2);
+        };
+        rcheck (stereoRun (0.0f, 0.0f, 1000.0f) < 1.0e-6, "Width 0 % : sortie mono");
+        const double bassSide = stereoRun (100.0f, 200.0f, 50.0f), highSide = stereoRun (100.0f, 200.0f, 2000.0f), ref = stereoRun (100.0f, 0.0f, 50.0f);
+        rcheck (bassSide < ref * 0.1 && highSide > ref * 0.9, "Mono Bass 200 Hz : le grave du cote disparait, les aigus restent");
+    }
+    // Amount par module : 0 = module neutre (en bypass)
+    {
+        ccb::TapeProcessor::Settings t; t.drive = 0.8f; t.wow = 0.5f;
+        ccb::TapeProcessor::applyIntensity (t, 0.0f);
+        ccb::CompProcessor::Settings c; c.thresholdDb = -30.0f; c.ratio = 8.0f;
+        ccb::CompProcessor::applyIntensity (c, 0.5f);
+        rcheck (t.bypass && juce::exactlyEqual (t.drive, 0.0f) && std::abs (c.ratio - 4.5f) < 0.01f && std::abs (c.thresholdDb + 15.0f) < 0.01f,
+                "Amount d'un module : 0 = neutre, 50 % = reglages a mi-chemin");
+    }
+    // Pad XY coin Vintage : coloration seulement, aucun bruit dans le silence
+    {
+        ccbtest::RackHost h;
+        for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, false);
+        h.state.getParameter (ccb::XyProcessor::IDs::x)->setValueNotifyingHost (1.0f);
+        h.state.getParameter (ccb::XyProcessor::IDs::y)->setValueNotifyingHost (1.0f);
+        h.engine.prepare (fs, 512);
+        juce::AudioBuffer<float> b (2, (int) fs);
+        b.clear();
+        runRack (h, b);
+        const float floor = b.getMagnitude (0, b.getNumSamples() / 2, b.getNumSamples() / 2);
+        rcheck (floor < 2.0e-4f, "pad XY Vintage dans le silence : aucun bruit ajoute (residu " + juce::String (juce::Decibels::gainToDecibels (floor, -120.0f), 1) + " dB)");
+    }
     // Blocs plus grands qu'annonce
     {
         ccbtest::RackHost h;
@@ -490,6 +549,25 @@ void testEngine()
     }
 }
 } // namespace
+
+int measureMultiband()
+{
+    const double fs = 48000.0;
+    for (float amp : { 1.0f, 0.3f })
+    {
+        auto in = synth (fs, 3.0);
+        in.applyGain (amp);
+        std::printf ("niveau d'entree %.1f dB\n", rmsDb (in, (int) fs));
+        for (float st : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+        {
+            ccb::MultibandProcessor mb; ccb::MultibandProcessor::Settings s; s.on = true; s.amount = 1.0f; s.style = st;
+            mb.setSettings (s); mb.prepare (fs, 512);
+            auto b = in; runBlocks (mb, b, 512);
+            std::printf ("  style %.2f : %+.1f dB\n", st, rmsDb (b, (int) fs) - rmsDb (in, (int) fs));
+        }
+    }
+    return 0;
+}
 
 int runRackEngineTests()
 {

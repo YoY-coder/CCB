@@ -17,6 +17,7 @@ namespace
     juce::RangedAudioParameter* prm (juce::AudioProcessorValueTreeState& s, const juce::String& id) { return s.getParameter (id); }
 
     constexpr float fLo = 20.0f, fHi = 20000.0f;
+    constexpr float filtLo = 10.0f, filtHi = 22000.0f;    // axe du Filter : le coupe-bas descend a 10 Hz
     float freqUnit (float hz) { return std::log (juce::jmax (1.0f, hz) / fLo) / std::log (fHi / fLo); }
     float unitFreq (float u)  { return fLo * std::pow (fHi / fLo, u); }
 
@@ -28,11 +29,26 @@ namespace
         for (int i = 1; i < ny; ++i) g.fillRect (p.getX(), p.getY() + p.getHeight() * (float) i / (float) ny, p.getWidth(), 1.0f);
     }
 
-    void frequencyGrid (juce::Graphics& g, juce::Rectangle<float> p)
+    void frequencyGrid (juce::Graphics& g, juce::Rectangle<float> p, float lo = fLo, float hi = fHi)
     {
         g.setColour (col::line.withAlpha (0.35f));
         for (float f : { 100.0f, 1000.0f, 10000.0f })
-            g.fillRect (p.getX() + freqUnit (f) * p.getWidth(), p.getY(), 1.0f, p.getHeight());
+            g.fillRect (p.getX() + std::log (f / lo) / std::log (hi / lo) * p.getWidth(), p.getY(), 1.0f, p.getHeight());
+    }
+
+    /** Spectre en fond : voile tres discret + contour fin. */
+    void drawSpectrum (juce::Graphics& g, const RackSpectrum& sp, juce::Rectangle<float> p, float lo, float hi, juce::Colour c)
+    {
+        if (! sp.hasData()) return;
+        auto line = sp.path (p, lo, hi, -96.0f, 6.0f, false, 2.0f);
+        juce::Path fill (line);
+        fill.lineTo (p.getRight(), p.getBottom());
+        fill.lineTo (p.getX(), p.getBottom());
+        fill.closeSubPath();
+        g.setColour (c.withAlpha (0.09f));
+        g.fillPath (fill);
+        g.setColour (c.withAlpha (0.28f));
+        g.strokePath (line, juce::PathStrokeType (1.0f));
     }
 
     void fillUnder (juce::Graphics& g, const juce::Path& curve, juce::Rectangle<float> p, juce::Colour c)
@@ -47,28 +63,34 @@ namespace
 }
 
 //==============================================================================
-FilterMiniScreen::FilterMiniScreen (juce::AudioProcessorValueTreeState& s) : RackScreen (rackAccent (RackSlot::filter)), state (s)
+FilterMiniScreen::FilterMiniScreen (juce::AudioProcessorValueTreeState& s, FilterProcessor& f, std::function<double()> hostRate)
+    : RackScreen (rackAccent (RackSlot::filter)), state (s),
+      spectrum ([&f] (float* d, int n) { return f.readAnalyzer (d, n); }, std::move (hostRate))
 {
     using IDs = FilterProcessor::IDs;
     Handle hp;
-    hp.x = logAxis (prm (s, IDs::hpFreq), fLo, fHi, "HP");
+    hp.x = logAxis (prm (s, IDs::hpFreq), filtLo, filtHi, "HP");
     hp.y = linearAxis (prm (s, IDs::hpRes), "Res");
+    hp.wheel = linearAxis (prm (s, IDs::hpSlope), "Pente");
     hp.label = "HP";
     hp.enabled = [&s] { return raw (s, IDs::hpOn) > 0.5f; };
     addHandle (hp);
     Handle lp;
-    lp.x = logAxis (prm (s, IDs::lpFreq), fLo, fHi, "LP");
+    lp.x = logAxis (prm (s, IDs::lpFreq), filtLo, filtHi, "LP");
     lp.y = linearAxis (prm (s, IDs::lpRes), "Res");
+    lp.wheel = linearAxis (prm (s, IDs::lpSlope), "Pente");
     lp.label = "LP";
     lp.enabled = [&s] { return raw (s, IDs::lpOn) > 0.5f; };
     addHandle (lp);
-    setTooltip (fr ("Points HP et LP : gauche / droite = fréquence, haut / bas = résonance. Maj = fin, double-clic = défaut."));
+    setTooltip (fr ("Points HP et LP : gauche / droite = fréquence, haut / bas = résonance, molette ou Alt + haut / bas = pente. "
+                    "Maj = fin, double-clic = défaut. En fond : le spectre de la sortie."));
 }
 
 void FilterMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p)
 {
     using IDs = FilterProcessor::IDs;
-    frequencyGrid (g, p);
+    frequencyGrid (g, p, filtLo, filtHi);
+    drawSpectrum (g, spectrum, p, filtLo, filtHi, col::acid);
     const bool hpOn = raw (state, IDs::hpOn) > 0.5f, lpOn = raw (state, IDs::lpOn) > 0.5f;
     const double hpF = raw (state, IDs::hpFreq), lpF = raw (state, IDs::lpFreq);
     const double hpR = raw (state, IDs::hpRes) * 0.01, lpR = raw (state, IDs::lpRes) * 0.01;
@@ -80,7 +102,7 @@ void FilterMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p
     for (int i = 0; i <= n; ++i)
     {
         const float u = (float) i / (float) n;
-        const double f = unitFreq (u);
+        const double f = filtLo * std::pow (filtHi / filtLo, u);
         double mag = 1.0;
         if (hpOn) mag *= filtermath::magnitude (true, f, hpF, hpS, hpR, rc, 0.0);
         if (lpOn) mag *= filtermath::magnitude (false, f, lpF, lpS, lpR, rc, 0.0);
@@ -296,12 +318,6 @@ void ReverbMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p
     }
     fillUnder (g, c, p, accent);
     CCBLookAndFeel::strokeGlow (g, c, accent, 1.6f, 0.5f);
-    if (raw (state, ReverbProcessor::IDs::freeze) > 0.5f || reverb.getFreezeAmount() > 0.5f)
-    {
-        g.setColour (col::frost);
-        g.setFont (CCBLookAndFeel::titleFont (11.0f));
-        g.drawText ("FREEZE", p.reduced (4.0f), juce::Justification::topRight);
-    }
 }
 
 //==============================================================================
@@ -413,20 +429,26 @@ void NoiseMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p)
 }
 
 //==============================================================================
-EqScreen::EqScreen (juce::AudioProcessorValueTreeState& s, const juce::String& prefix)
-    : RackScreen (colours::text), state (s), ids (EqProcessor::IDs::forPrefix (prefix))
+EqScreen::EqScreen (juce::AudioProcessorValueTreeState& s, const juce::String& prefix, ScopeTap& tap, std::function<double()> hostRate)
+    : RackScreen (colours::text), state (s), ids (EqProcessor::IDs::forPrefix (prefix)),
+      spectrum ([&tap] (float* d, int n) { return tap.read (d, n); }, std::move (hostRate))
 {
-    Handle lc; lc.x = logAxis (prm (s, ids.lcFreq), fLo, fHi, "Low Cut"); lc.label = "LC"; lc.fixedY = 0.5f; addHandle (lc);
-    Handle b1; b1.x = logAxis (prm (s, ids.b1Freq), fLo, fHi, "Freq"); b1.y = linearAxis (prm (s, ids.b1Gain), "Gain"); b1.label = "1"; addHandle (b1);
-    Handle b2; b2.x = logAxis (prm (s, ids.b2Freq), fLo, fHi, "Freq"); b2.y = linearAxis (prm (s, ids.b2Gain), "Gain"); b2.label = "2"; addHandle (b2);
-    Handle hc; hc.x = logAxis (prm (s, ids.hcFreq), fLo, fHi, "High Cut"); hc.label = "HC"; hc.fixedY = 0.5f; addHandle (hc);
-    setTooltip (fr ("LC / HC : gauche / droite = fréquence (tout à gauche / à droite = coupé). Cloches 1 et 2 : "
-                    "fréquence et gain. Maj = fin, double-clic = défaut."));
+    Handle lc; lc.x = logAxis (prm (s, ids.lcFreq), fLo, fHi, "Low Cut"); lc.label = "LC"; lc.fixedY = 0.5f;
+    lc.wheel = stepAxis (prm (s, ids.lcSlope), "Pente"); addHandle (lc);
+    Handle b1; b1.x = logAxis (prm (s, ids.b1Freq), fLo, fHi, "Freq"); b1.y = linearAxis (prm (s, ids.b1Gain), "Gain"); b1.label = "1";
+    b1.wheel = logAxis (prm (s, ids.b1Q), 0.3f, 6.0f, "Q"); addHandle (b1);
+    Handle b2; b2.x = logAxis (prm (s, ids.b2Freq), fLo, fHi, "Freq"); b2.y = linearAxis (prm (s, ids.b2Gain), "Gain"); b2.label = "2";
+    b2.wheel = logAxis (prm (s, ids.b2Q), 0.3f, 6.0f, "Q"); addHandle (b2);
+    Handle hc; hc.x = logAxis (prm (s, ids.hcFreq), fLo, fHi, "High Cut"); hc.label = "HC"; hc.fixedY = 0.5f;
+    hc.wheel = stepAxis (prm (s, ids.hcSlope), "Pente"); addHandle (hc);
+    setTooltip (fr ("LC / HC : gauche / droite = fréquence (tout à gauche / à droite = coupé), molette = pente 12 / 24. "
+                    "Cloches 1 et 2 : fréquence et gain, molette ou Alt + haut / bas = Q. Maj = fin, double-clic = défaut."));
 }
 
 void EqScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p)
 {
     frequencyGrid (g, p);
+    drawSpectrum (g, spectrum, p, fLo, fHi, col::fogBlue);
     g.setColour (col::line.withAlpha (0.7f));
     g.fillRect (p.getX(), p.getCentreY(), p.getWidth(), 1.0f);
     EqProcessor::Settings s;

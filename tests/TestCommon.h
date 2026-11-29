@@ -95,6 +95,7 @@ int renderFilter (const juce::File& dir, const juce::AudioBuffer<float>& dry, do
 int runReverbTests();
 int runRackTests();
 int dumpRackParams();
+int measureMultiband();
 int renderReverb (const juce::File& dir, const juce::AudioBuffer<float>& dry, double fs);
 int benchReverb();
 

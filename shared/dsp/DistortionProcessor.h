@@ -96,8 +96,16 @@ public:
 
     /** Lit les reglages courants (depuis l'hote si attachee). */
     Settings readSettings() const noexcept;
+    Settings readRawSettings() const noexcept;
+    std::atomic<float> intensity { 1.0f };
 
     //==========================================================================
+    /** CCB Rack : intensite 0..1 (Amount du module x Amount general). 1 = reglages tels
+        quels, 0 = module neutre (en bypass). Fil quelconque, sans verrou. */
+    void setIntensity (float k) noexcept { intensity.store (juce::jlimit (0.0f, 1.0f, k), std::memory_order_relaxed); }
+    /** Rapproche les reglages du neutre selon l'intensite (publique pour les tests). */
+    static void applyIntensity (Settings& s, float k) noexcept;
+
     void prepare (double sampleRate, int maximumBlockSize);
     void reset();
     void process (juce::AudioBuffer<float>& buffer) noexcept;

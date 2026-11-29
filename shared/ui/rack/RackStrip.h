@@ -97,7 +97,7 @@ private:
     juce::OwnedArray<CCBKnob> knobs;
     std::unique_ptr<CCBKnob> mix;
     float level = 0.0f;
-    bool on = true, hoverName = false, dragging = false;
+    bool on = true, hoverName = false, dragging = false, grabbedName = false;
 };
 
 } // namespace ccb

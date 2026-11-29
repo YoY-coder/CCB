@@ -33,6 +33,19 @@ namespace
     }
 }
 
+const char* RackEngine::moduleAmountID (RackSlot s) noexcept
+{
+    switch (s)
+    {
+        case RackSlot::filter:     return "rack_amtFilter";
+        case RackSlot::distortion: return "rack_amtDistortion";
+        case RackSlot::tape:       return "rack_amtTape";
+        case RackSlot::comp:       return "rack_amtComp";
+        case RackSlot::crush:      return "rack_amtCrush";
+        default:                   return nullptr;
+    }
+}
+
 const RackSlotInfo& rackSlotInfo (RackSlot s) noexcept
 {
     return slotInfos[juce::jlimit (0, numRackSlots - 1, (int) s)];
@@ -64,7 +77,18 @@ void RackEngine::addParameters (APVTS::ParameterLayout& layout)
     auto pct = AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::input, 1 },  "Rack Input",  NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, db));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::output, 1 }, "Rack Output", NormalisableRange<float> (-24.0f, 24.0f, 0.1f), 0.0f, db));
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::mix, 1 },    "Rack Mix",    NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, pct));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::amount, 1 }, "Rack Amount", NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, pct));
+    for (int i = 0; i < numRackModules; ++i)
+        if (auto* id = moduleAmountID ((RackSlot) i))
+            layout.add (std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, String (rackSlotInfo ((RackSlot) i).name) + " Amount",
+                                                               NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, pct));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::tilt, 1 }, "Rack Tilt", NormalisableRange<float> (-6.0f, 6.0f, 0.01f), 0.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction (
+                                                           [] (float v, int) { return std::abs (v) < 0.05f ? String ("0 dB") : (v > 0 ? "+" : "") + String (v, 1) + " dB"; })));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::width, 1 }, "Rack Width", NormalisableRange<float> (0.0f, 200.0f, 0.1f), 100.0f, pct));
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::monoBass, 1 }, "Rack Mono Bass", NormalisableRange<float> (0.0f, 300.0f, 1.0f), 0.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
+                                                           [] (float v, int) { return v < 20.0f ? String ("OFF") : String (roundToInt (v)) + " Hz"; })));
     layout.add (std::make_unique<AudioParameterBool>  (ParameterID { IDs::bypass, 1 }, "Rack Bypass", false));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::rndAmount, 1 }, "Rack RND Amount",
                                                        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f, pct.withAutomatable (false)));
@@ -94,9 +118,15 @@ void RackEngine::attach (APVTS& state)
     xy.attach (state);
     pInput  = state.getRawParameterValue (IDs::input);
     pOutput = state.getRawParameterValue (IDs::output);
-    pMix    = state.getRawParameterValue (IDs::mix);
+    pAmount = state.getRawParameterValue (IDs::amount);
+    pTilt     = state.getRawParameterValue (IDs::tilt);
+    pWidth    = state.getRawParameterValue (IDs::width);
+    pMonoBass = state.getRawParameterValue (IDs::monoBass);
+    for (int i = 0; i < numRackModules; ++i)
+        if (auto* id = moduleAmountID ((RackSlot) i))
+            pModuleAmount[(size_t) i] = state.getRawParameterValue (id);
     pBypass = state.getRawParameterValue (IDs::bypass);
-    jassert (pInput && pOutput && pMix && pBypass);
+    jassert (pInput && pOutput && pAmount && pBypass && pTilt && pWidth && pMonoBass);
 }
 
 void RackEngine::addModuleRandomRanges (RackSlot s, Randomizer& r)
@@ -208,8 +238,9 @@ void RackEngine::prepare (double sampleRate, int maximumBlockSize)
     dryBuf.setSize (2, maxBlock, false, false, true);
     for (auto& r : dryRing) r.assign ((size_t) ringSize, 0.0f);
     ringMask = ringSize - 1;
-    for (auto* sm : { &inSm, &outSm, &mixSm, &bypassSm })
+    for (auto* sm : { &inSm, &outSm, &bypassSm, &tiltSm, &widthSm })
         sm->reset (fs, smoothingSeconds);
+    tiltCoef = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 800.0f / (float) fs);
     reset();
 }
 
@@ -219,7 +250,12 @@ void RackEngine::reset()
     ringWrite = 0;
     inSm.setCurrentAndTargetValue (pInput ? juce::Decibels::decibelsToGain (pInput->load()) : 1.0f);
     outSm.setCurrentAndTargetValue (pOutput ? juce::Decibels::decibelsToGain (pOutput->load()) : 1.0f);
-    mixSm.setCurrentAndTargetValue (pMix ? pMix->load() * 0.01f : 1.0f);
+    tiltSm.setCurrentAndTargetValue (pTilt ? pTilt->load() : 0.0f);
+    widthSm.setCurrentAndTargetValue (pWidth ? pWidth->load() * 0.01f : 1.0f);
+    tiltLp[0] = tiltLp[1] = 0.0f;
+    monoHp.reset();
+    monoHz = 0.0f;
+    applyIntensities();
     bypassSm.setCurrentAndTargetValue (pBypass && pBypass->load() > 0.5f ? 1.0f : 0.0f);
     activeOrder = requestedOrder.load (std::memory_order_relaxed);
     fade = Fade::none;
@@ -234,6 +270,70 @@ int RackEngine::computeLatency() const noexcept
          + eq2.getLatencySamples() + multiband.getLatencySamples() + xy.getLatencySamples();
 }
 
+void RackEngine::applyIntensities() noexcept
+{
+    // Amount general x Amount du module. Delay, Reverb, Noise et le pad XY ne suivent que
+    // l'Amount general ; les utilitaires (EQ, Multiband) n'en dependent pas.
+    const float g = pAmount ? juce::jlimit (0.0f, 1.0f, pAmount->load() * 0.01f) : 1.0f;
+    auto amt = [this, g] (RackSlot s)
+    {
+        auto* p = pModuleAmount[(size_t) s];
+        return g * (p != nullptr ? juce::jlimit (0.0f, 1.0f, p->load() * 0.01f) : 1.0f);
+    };
+    filter.setIntensity (amt (RackSlot::filter));
+    distortion.setIntensity (amt (RackSlot::distortion));
+    tape.setIntensity (amt (RackSlot::tape));
+    comp.setIntensity (amt (RackSlot::comp));
+    crush.setIntensity (amt (RackSlot::crush));
+    noise.setIntensity (g);
+    delay.setIntensity (g);
+    reverb.setIntensity (g);
+    xy.setIntensity (g);
+}
+
+void RackEngine::processOutputStage (juce::AudioBuffer<float>& b) noexcept
+{
+    const int n = b.getNumSamples();
+    if (b.getNumChannels() < 2) return;
+    float* L = b.getWritePointer (0);
+    float* R = b.getWritePointer (1);
+
+    // Grave en mono : passe-haut sur le cote (S) seulement, le centre (M) est intact
+    const float wantedHz = pMonoBass ? pMonoBass->load() : 0.0f;
+    const bool mono = wantedHz >= 20.0f;
+    if (mono && std::abs (wantedHz - monoHz) > 0.5f)
+    {
+        monoHz = wantedHz;
+        monoHp.setHighPass (fs, monoHz, 0.70710678);
+    }
+    if (! mono) monoHz = 0.0f;
+
+    const bool tiltActive = std::abs (tiltSm.getCurrentValue()) > 0.001f || tiltSm.isSmoothing();
+    for (int i = 0; i < n; ++i)
+    {
+        float l = L[i], r = R[i];
+        // Tilt : separation complementaire a 800 Hz (somme exacte quand le tilt est a 0)
+        const float t = tiltSm.getNextValue();
+        if (tiltActive)
+        {
+            const float gl = juce::Decibels::decibelsToGain (-0.5f * t), gh = juce::Decibels::decibelsToGain (0.5f * t);
+            tiltLp[0] += tiltCoef * (l - tiltLp[0]);
+            tiltLp[1] += tiltCoef * (r - tiltLp[1]);
+            l = tiltLp[0] * gl + (l - tiltLp[0]) * gh;
+            r = tiltLp[1] * gl + (r - tiltLp[1]) * gh;
+        }
+        // Largeur et grave en mono
+        const float w = widthSm.getNextValue();
+        float m = 0.5f * (l + r), sd = 0.5f * (l - r);
+        if (mono) sd = monoHp.process (sd, 0);
+        sd *= w;
+        L[i] = m + sd;
+        R[i] = m - sd;
+    }
+    monoHp.sanitize();
+    for (auto& v : tiltLp) if (! std::isfinite (v)) v = 0.0f;
+}
+
 void RackEngine::processSlot (RackSlot s, juce::AudioBuffer<float>& b) noexcept
 {
     switch (s)
@@ -246,8 +346,8 @@ void RackEngine::processSlot (RackSlot s, juce::AudioBuffer<float>& b) noexcept
         case RackSlot::noise:      noise.process (b); break;
         case RackSlot::delay:      delay.process (b); break;
         case RackSlot::reverb:     reverb.process (b); break;
-        case RackSlot::eq1:        eq1.process (b); break;
-        case RackSlot::eq2:        eq2.process (b); break;
+        case RackSlot::eq1:        eq1.process (b); eq1Tap.push (b); break;
+        case RackSlot::eq2:        eq2.process (b); eq2Tap.push (b); break;
         case RackSlot::multiband:  multiband.process (b); break;
         case RackSlot::count:      break;
     }
@@ -277,11 +377,12 @@ void RackEngine::process (juce::AudioBuffer<float>& buffer, std::optional<double
     }
     hostTempo.store (bpm.has_value(), std::memory_order_relaxed);
     noise.setTransport (transport);
-    xy.setTransport (transport);
 
     inSm.setTargetValue (juce::Decibels::decibelsToGain (pInput ? pInput->load() : 0.0f));
     outSm.setTargetValue (juce::Decibels::decibelsToGain (pOutput ? pOutput->load() : 0.0f));
-    mixSm.setTargetValue (pMix ? pMix->load() * 0.01f : 1.0f);
+    tiltSm.setTargetValue (pTilt ? pTilt->load() : 0.0f);
+    widthSm.setTargetValue (pWidth ? pWidth->load() * 0.01f : 1.0f);
+    applyIntensities();
     bypassSm.setTargetValue (pBypass && pBypass->load() > 0.5f ? 1.0f : 0.0f);
 
     // Sec d'origine (pour Mix et Bypass)
@@ -310,6 +411,7 @@ void RackEngine::process (juce::AudioBuffer<float>& buffer, std::optional<double
         slotLevel[(size_t) s].store (peakOf (buffer), std::memory_order_relaxed);
     }
     xy.process (buffer);
+    processOutputStage (buffer);
 
     if (fade == Fade::out)
     {
@@ -336,17 +438,18 @@ void RackEngine::process (juce::AudioBuffer<float>& buffer, std::optional<double
             dryRing[c][(size_t) w] = dryBuf.getSample (c, i);
             d[c] = dryRing[c][(size_t) r];
         }
-        const float mix = mixSm.getNextValue(), og = outSm.getNextValue(), bp = bypassSm.getNextValue();
+        const float og = outSm.getNextValue(), bp = bypassSm.getNextValue();
         for (int c = 0; c < numCh; ++c)
         {
             float* p = buffer.getWritePointer (c);
-            float y = (p[i] * mix + d[c] * (1.0f - mix)) * og;
+            float y = p[i] * og;
             y = y * (1.0f - bp) + d[c] * bp;
             p[i] = std::isfinite (y) ? y : 0.0f;
         }
     }
     ringWrite = (ringWrite + n) & ringMask;
     outLevel.store (peakOf (buffer), std::memory_order_relaxed);
+    outputTap.push (buffer);
 }
 
 } // namespace ccb

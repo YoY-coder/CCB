@@ -26,18 +26,27 @@ namespace
 }
 
 //==============================================================================
-RackInsertChip::RackInsertChip (RackSlot s, RackUiContext& c) : slot (s), ctx (c)
+RackInsertChip::RackInsertChip (RackSlot s, RackUiContext& c)
+    : slot (s), ctx (c), power (c.controller, s, s == RackSlot::multiband ? colours::magenta : colours::cyan)
 {
+    addAndMakeVisible (power);
     setMouseCursor (juce::MouseCursor::PointingHandCursor);
     setTooltip (s == RackSlot::multiband
-                    ? fr ("Multiband (3 bandes, Classic <-> OTT). Clic = déplier, glisser = déplacer dans la chaîne.")
-                    : fr ("EQ 4 bandes (couleur console). Clic = déplier, glisser = déplacer dans la chaîne."));
+                    ? fr ("Multiband (3 bandes, Classic <-> OTT). Interrupteur en haut = marche / arrêt, clic = déplier, glisser = déplacer dans la chaîne.")
+                    : fr ("EQ 4 bandes (couleur console). Interrupteur en haut = marche / arrêt, clic = déplier, glisser = déplacer dans la chaîne."));
+}
+
+void RackInsertChip::resized()
+{
+    // Interrupteur vertical, en haut de la pastille
+    power.setBounds (getLocalBounds().withHeight (40).reduced (3, 6));
 }
 
 void RackInsertChip::tick()
 {
     const bool nowOn = ctx.controller.isSlotOn (slot);
     if (nowOn != on) { on = nowOn; repaint(); }
+    power.repaint();
 }
 
 void RackInsertChip::paint (juce::Graphics& g)
@@ -45,23 +54,22 @@ void RackInsertChip::paint (juce::Graphics& g)
     auto r = getLocalBounds().toFloat().reduced (1.0f, 0.0f);
     const auto accent = slot == RackSlot::multiband ? col::magenta : col::cyan;
     const bool hot = isMouseOver() || open || dragging;
-    g.setColour (col::panel.withAlpha (hot ? 0.95f : 0.6f));
+    g.setColour (col::panel.withAlpha (hot ? 0.95f : 0.7f));
     g.fillRoundedRectangle (r, 5.0f);
-    g.setColour (open ? accent : (hot ? col::text.withAlpha (0.5f) : col::panelEdge));
-    g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, open ? 1.4f : 1.0f);
-
-    // Voyant
-    const auto dot = juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ r.getCentreX(), r.getY() + 14.0f });
-    g.setColour (on ? accent : col::dim.withAlpha (0.5f));
-    g.fillEllipse (dot);
+    // Contour : de la couleur de l'utilitaire quand il est allume (comme les tranches)
+    juce::Path frame;
+    frame.addRoundedRectangle (r.reduced (0.5f), 5.0f);
     if (on)
+        CCBLookAndFeel::strokeGlow (g, frame, accent.withAlpha (open ? 1.0f : 0.75f), open ? 1.4f : 1.1f, open ? 0.9f : 0.45f);
+    else
     {
-        g.setColour (accent.withAlpha (0.25f));
-        g.fillEllipse (dot.expanded (4.0f));
+        g.setColour (open ? accent.withAlpha (0.6f) : (hot ? col::text.withAlpha (0.5f) : col::panelEdge));
+        g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.0f);
     }
 
-    // Libelle vertical
+    // Libelle vertical, sous l'interrupteur
     juce::Graphics::ScopedSaveState s (g);
+    r = r.withTrimmedTop (40.0f);
     const auto c = r.getCentre();
     g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, c.x, c.y));
     g.setColour (on ? accent : (hot ? col::text : col::dim));
@@ -135,7 +143,7 @@ void RackUtilityPanel::paint (juce::Graphics& g)
 //==============================================================================
 RackEqPanel::RackEqPanel (RackSlot s, RackUiContext& c)
     : RackUtilityPanel (s, c),
-      screen (c.state, eqPrefix (s)),
+      screen (c.state, eqPrefix (s), s == RackSlot::eq1 ? c.engine.eq1Tap : c.engine.eq2Tap, c.hostRate),
       lcSlope (c.state, EqProcessor::IDs::forPrefix (eqPrefix (s)).lcSlope, "Low Cut", juce::StringArray { "12", "24" },
                fr ("Pente du coupe-bas (dB/oct)."), col::cyan),
       hcSlope (c.state, EqProcessor::IDs::forPrefix (eqPrefix (s)).hcSlope, "High Cut", juce::StringArray { "12", "24" },
@@ -233,20 +241,38 @@ void RackMultibandPanel::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-RackXyColumn::RackXyColumn (RackUiContext& c) : pad (c.state, false), expand (fr ("▴ XY"))
+RackXyColumn::RackXyColumn (RackUiContext& c)
+    : pad (c.state, false),
+      analyzer (c.engine.outputTap, c.hostRate),
+      width (c.state, RackEngine::IDs::width, "Width", fr ("Largeur stéréo de la sortie : 0 = mono, 100 % = telle quelle, 200 % = élargie."), col::fogBlue),
+      monoBass (c.state, RackEngine::IDs::monoBass, "Mono", fr ("Mono Bass : sous cette fréquence, le grave est remis au centre (OFF tout à gauche)."), col::fogBlue),
+      tilt (c.state, RackEngine::IDs::tilt)
 {
-    addAndMakeVisible (pad);
-    addAndMakeVisible (expand);
-    expand.setTooltip (fr ("Déplier le grand pad XY."));
-    expand.onClick = [this] { if (onExpand) onExpand(); };
+    for (auto* comp : std::initializer_list<juce::Component*> { &pad, &analyzer, &width, &monoBass, &tilt })
+        addAndMakeVisible (comp);
+}
+
+void RackXyColumn::tick()
+{
+    pad.refresh();
+    analyzer.tick();
 }
 
 void RackXyColumn::resized()
 {
-    auto r = getLocalBounds().reduced (6, 0).withTrimmedTop (34);
+    auto r = getLocalBounds().reduced (6, 0);
+    r.removeFromTop (28);
     pad.setBounds (r.removeFromTop (r.getWidth()));
-    r.removeFromTop (10);
-    expand.setBounds (r.removeFromTop (28));
+    r.removeFromTop (12);
+    outputTitle = r.removeFromTop (18);
+    r.removeFromTop (2);
+    analyzer.setBounds (r.removeFromTop (300));
+    r.removeFromTop (12);
+    auto knobs = r.removeFromTop (84);
+    width.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2));
+    monoBass.setBounds (knobs);
+    r.removeFromTop (12);
+    tilt.setBounds (r.removeFromTop (84));
 }
 
 void RackXyColumn::paint (juce::Graphics& g)
@@ -256,35 +282,11 @@ void RackXyColumn::paint (juce::Graphics& g)
     g.fillRoundedRectangle (r, 6.0f);
     g.setColour (col::panelEdge);
     g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
-    g.setColour (col::magenta);
     g.setFont (CCBLookAndFeel::titleFont (13.0f));
-    g.drawText ("XY PAD", r.reduced (8.0f, 6.0f).removeFromTop (20.0f), juce::Justification::centredLeft);
-    g.setColour (col::dim);
-    g.setFont (CCBLookAndFeel::monoFont (11.0f));
-    g.drawFittedText (fr ("couche finale\nWarm · Vintage\nThin · Clean"),
-                      getLocalBounds().reduced (8).withTrimmedTop (34 + getWidth() + 50).removeFromTop (60),
-                      juce::Justification::centredTop, 4);
-}
-
-//==============================================================================
-RackXyOverlay::RackXyOverlay (RackUiContext& c) : pad (c.state, true)
-{
-    addAndMakeVisible (pad);
-    addAndMakeVisible (close);
-    close.setTooltip (fr ("Replier"));
-    close.onClick = [this] { if (onClose) onClose(); };
-    setSize (520, 560);
-}
-
-void RackXyOverlay::resized()
-{
-    close.setBounds (getWidth() - 40, 10, 28, 22);
-    pad.setBounds (getLocalBounds().reduced (16).withTrimmedTop (34));
-}
-
-void RackXyOverlay::paint (juce::Graphics& g)
-{
-    drawPopupFrame (g, getLocalBounds().toFloat(), "XY PAD", col::magenta);
+    g.setColour (col::magenta);
+    g.drawText ("XY PAD", r.reduced (8.0f, 6.0f).removeFromTop (18.0f), juce::Justification::centredLeft);
+    g.setColour (col::fogBlue);
+    g.drawText ("OUTPUT", outputTitle.toFloat().withTrimmedLeft (2.0f), juce::Justification::centredLeft);
 }
 
 } // namespace ccb

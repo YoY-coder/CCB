@@ -5,7 +5,6 @@
 #include "EqProcessor.h"
 #include "TapeProcessor.h"
 #include "CrushProcessor.h"
-#include "NoiseProcessor.h"
 #include "ReverbProcessor.h"
 #include <atomic>
 
@@ -20,9 +19,9 @@ namespace ccb
     Le point (x, y) donne le poids de chaque coin (interpolation bilineaire). Clean = aucun
     effet : la distance au coin Clean sert de dosage (pas d'Amount).
       - Warm    : saturation bande, aigus adoucis, nivellement "opto" doux ;
-      - Vintage : wow / flutter et souffle de bande, vinyle, crush leger, reverb Vintage ;
+      - Vintage : wow / flutter, crush leger, reverb Vintage, aigus fatigues (aucun bruit ajoute) ;
       - Thin    : passe-haut, mediums creuses, petite presence.
-    Reutilise les briques de la suite (Tape, Crush, Noise, Reverb, EQ) en mode manuel.
+    Reutilise les briques de la suite (Tape, Crush, Reverb, EQ) en mode manuel.
     Aucune latence (bande en 1x). */
 class XyProcessor
 {
@@ -48,7 +47,8 @@ public:
     void process (juce::AudioBuffer<float>& buffer) noexcept;
     int getLatencySamples() const noexcept { return 0; }
 
-    void setTransport (NoiseProcessor::Transport t) noexcept { noise.setTransport (t); }
+    /** CCB Rack : Amount general (0 = aucun effet, comme le coin Clean). */
+    void setIntensity (float k) noexcept { intensity.store (juce::jlimit (0.0f, 1.0f, k), std::memory_order_relaxed); }
 
 private:
     void applyWeights (const Weights& w) noexcept;
@@ -56,13 +56,13 @@ private:
     std::atomic<float>* px = nullptr;
     std::atomic<float>* py = nullptr;
     float manualX = 0.0f, manualY = 0.0f;
-    float lastX = -1.0f, lastY = -1.0f;
+    float lastX = -1.0f, lastY = -1.0f, lastK = -1.0f;
+    std::atomic<float> intensity { 1.0f };
     bool active = false;
 
     EqProcessor eq { "xyeq_" };
     TapeProcessor tape;
     CrushProcessor crush;
-    NoiseProcessor noise;
     ReverbProcessor reverb;
 
     // Nivellement "opto" (Warm)

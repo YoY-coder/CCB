@@ -195,7 +195,7 @@ void NoiseProcessor::attach (APVTS& state)
     isAttached = true;
 }
 
-NoiseProcessor::Settings NoiseProcessor::readSettings() const noexcept
+NoiseProcessor::Settings NoiseProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -646,6 +646,24 @@ void NoiseProcessor::renderSlot (Slot& slot, int index, int n, float lpMul) noex
     const float actNorm = clamp01 (act * 8.0f);
     slot.activity = std::max (actNorm, slot.activity * 0.95f);
     slotActivity[(size_t) index].store (slot.activity, std::memory_order_relaxed);
+}
+
+//==============================================================================
+NoiseProcessor::Settings NoiseProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void NoiseProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.mix *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

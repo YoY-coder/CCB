@@ -63,10 +63,13 @@ float MultibandProcessor::staticGainDb (float L, float s) noexcept
     const float ratio = lerp (3.0f, 30.0f, s * s);
     const float knee = lerp (8.0f, 2.0f, s);
     const float slope = 1.0f - 1.0f / ratio;
-    const float over = L - thr;
-    float down = 0.0f;
-    if (2.0f * over >= knee)            down = -slope * over;
-    else if (2.0f * over > -knee)       { const float t = over + 0.5f * knee; down = -slope * t * t / (2.0f * knee); }
+    auto downAt = [=] (float level)
+    {
+        const float over = level - thr;
+        if (2.0f * over >= knee)      return -slope * over;
+        if (2.0f * over > -knee)      { const float t = over + 0.5f * knee; return -slope * t * t / (2.0f * knee); }
+        return 0.0f;
+    };
 
     // Vers le haut (remonte ce qui est faible), jamais le silence
     const float thrUp = lerp (-50.0f, -40.0f, s);
@@ -75,8 +78,10 @@ float MultibandProcessor::staticGainDb (float L, float s) noexcept
     float up = juce::jmin (maxUp, juce::jmax (0.0f, (thrUp - L) * (1.0f - 1.0f / upRatio)));
     up *= juce::jlimit (0.0f, 1.0f, (L + 90.0f) / 20.0f);
 
-    const float makeup = lerp (1.5f, 3.0f, s);
-    return down + up + makeup;
+    // Compensation : un signal fort (bande a -14 dB) ressort au meme niveau, quel que soit
+    // le Style. Vers OTT, ca rend environ +15 dB (sinon le volume s'effondre).
+    const float makeup = -downAt (makeupReferenceDb);
+    return downAt (L) + up + makeup;
 }
 
 void MultibandProcessor::prepare (double sampleRate, int)

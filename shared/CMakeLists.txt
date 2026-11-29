@@ -106,6 +106,8 @@ add_library(ccb_rack_ui INTERFACE)
 add_library(ccb::rack_ui ALIAS ccb_rack_ui)
 target_sources(ccb_rack_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackSpectrum.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackOutput.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreens.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackStrip.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackUtilities.cpp

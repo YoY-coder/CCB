@@ -274,7 +274,7 @@ ReverbProcessor::Settings ReverbProcessor::settingsFrom (APVTS& state)
     return r.readSettings();
 }
 
-ReverbProcessor::Settings ReverbProcessor::readSettings() const noexcept
+ReverbProcessor::Settings ReverbProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -604,6 +604,24 @@ void ReverbProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
     wetMeter.store (std::isfinite (wetPeak) ? wetPeak : 0.0f, std::memory_order_relaxed);
     freezeMeter.store (engines[charTo].getFreezeAmount(), std::memory_order_relaxed);
     duckMeter.store (duckGain, std::memory_order_relaxed);
+}
+
+//==============================================================================
+ReverbProcessor::Settings ReverbProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void ReverbProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.mix *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

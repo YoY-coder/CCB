@@ -323,7 +323,7 @@ void FilterProcessor::attach (APVTS& state)
     isAttached = true;
 }
 
-FilterProcessor::Settings FilterProcessor::readSettings() const noexcept
+FilterProcessor::Settings FilterProcessor::readRawSettings() const noexcept
 {
     if (! isAttached)
         return manual;
@@ -877,6 +877,29 @@ void FilterProcessor::clearStates() noexcept
     for (auto& b : dryRing) std::fill (b.begin(), b.end(), 0.0f);
     for (auto& b : alignBuf) std::fill (std::begin (b), std::end (b), 0.0f);
     dcState[0] = dcState[1] = 0.0;
+}
+
+//==============================================================================
+FilterProcessor::Settings FilterProcessor::readSettings() const noexcept
+{
+    auto s = readRawSettings();
+    const float k = intensity.load (std::memory_order_relaxed);
+    if (k < 0.9999f)
+        applyIntensity (s, k);
+    return s;
+}
+
+void FilterProcessor::applyIntensity (Settings& s, float k) noexcept
+{
+    k = juce::jlimit (0.0f, 1.0f, k);
+    s.hpFreq = 10.0f * std::pow (juce::jmax (10.0f, s.hpFreq) / 10.0f, k);
+    s.lpFreq = 22000.0f * std::pow (juce::jmax (20.0f, s.lpFreq) / 22000.0f, k);
+    s.hpRes *= k; s.lpRes *= k;
+    s.hpSlope = 6.0f + (s.hpSlope - 6.0f) * k;
+    s.lpSlope = 6.0f + (s.lpSlope - 6.0f) * k;
+    s.drive *= k; s.drift *= k;
+    if (k < 0.001f)
+        s.bypass = true;
 }
 
 } // namespace ccb

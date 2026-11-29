@@ -31,7 +31,7 @@ private:
 /** Interface complete de CCB Rack, dessinee a 1400 x 800 puis mise a l'echelle.
 
         +------------------------------------------------------------------------+
-        | CCB // RACK  [◀ ▶ preset ▾  SAVE]  [RND amount]  IN OUT MIX  [BYPASS]  |
+        | CCB // RACK  [◀ ▶ preset ▾  SAVE]  [RND amount]  IN OUT AMOUNT [BYPASS]|
         | +-----+ +-+ +---+ +---+ +-----+ +-----+ +-+ +---+ +-----+ +-----+ +--+ |
         | |FILT.| |E| |DST| |TAP| |COMP | |CRUSH| |E| |NOI| |DELAY| |REVRB| |XY| |
         | |ecran| |Q| |   | |   | |ecran| |ecran| |Q| |   | |ecran| |ecran| |  | |
@@ -60,12 +60,13 @@ public:
     bool isDetailOpen() const noexcept { return detailPanel != nullptr; }
     CCBModuleLayout* getDetailPanel() const noexcept { return detailPanel.get(); }
     void toggleUtility (RackSlot);
-    void setXyExpanded (bool);
     /** Un pas d'interface complet sans boucle de messages (captures). */
     void step();
     /** Chevauchements dans la vue d'ensemble (vide = mise en page saine). */
     juce::StringArray findLayoutProblems() const;
     RackStrip* getStrip (RackSlot s) const;
+    juce::Component& getConsole() noexcept { return console; }
+    RackXyColumn& getColumn() noexcept { return xyColumn; }
 
 private:
     void timerCallback() override;
@@ -86,7 +87,7 @@ private:
     // En-tete
     RackPresetBar presets;
     juce::TextButton rnd { "RND" };
-    CCBKnob rndAmount, input, output, mix;
+    CCBKnob rndAmount, input, output, amount;
     CCBToggle bypass;
 
     // Console
@@ -95,7 +96,6 @@ private:
     std::array<std::unique_ptr<RackInsertChip>, 3> chips;
     RackXyColumn xyColumn;
     std::unique_ptr<RackUtilityPanel> popup;
-    std::unique_ptr<RackXyOverlay> xyOverlay;
     juce::Random rng;
 
     // Glisser-deposer

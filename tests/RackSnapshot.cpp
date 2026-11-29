@@ -36,14 +36,16 @@ struct Player
         for (int i = 0; i < b.getNumSamples(); ++i)
         {
             const double env = 0.35 + 0.65 * std::exp (-std::fmod (t, 0.5) * 6.0);
-            double v = 0.0;
+            double v = 0.0, w = 0.0;
             for (int k = 0; k < 4; ++k)
             {
                 phase[k] = std::fmod (phase[k] + freqs[k] / fs, 1.0);
                 v += (2.0 * phase[k] - 1.0) * (k == 0 ? 0.5 : 0.18);
+                // canal droit : accords legerement decales (un peu d'image stereo)
+                w += (2.0 * std::fmod (phase[k] + (k == 0 ? 0.0 : 0.17 * k), 1.0) - 1.0) * (k == 0 ? 0.5 : 0.18);
             }
-            const float s = (float) (0.45 * env * v);
-            for (int c = 0; c < b.getNumChannels(); ++c) b.setSample (c, i, s);
+            b.setSample (0, i, (float) (0.45 * env * v));
+            if (b.getNumChannels() > 1) b.setSample (1, i, (float) (0.45 * env * w));
             t += 1.0 / fs;
         }
     }
@@ -88,10 +90,45 @@ int main (int argc, char** argv)
         save (*ed, dir.getChildFile ("ccb_rack_multiband.png"), 1.0f);
         view.toggleUtility (ccb::RackSlot::multiband);
 
-        view.setXyExpanded (true);
-        animate (3);
-        save (*ed, dir.getChildFile ("ccb_rack_xy.png"), 1.0f);
-        view.setXyExpanded (false);
+        // Glisser-deposer simule a la souris : la Tape tiree tout a droite, par son nom.
+        // (Comme JUCE, la position d'appui est recalculee dans le repere de la tranche
+        // qui se deplace : c'est ce qui bloquait les modules.)
+        {
+            auto& console = view.getConsole();
+            auto* strip = view.getStrip (ccb::RackSlot::tape);
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto downConsole = strip->getPosition().toFloat() + juce::Point<float> (40.0f, 12.0f);
+            const auto t0 = juce::Time::getCurrentTime();
+            auto ev = [&] (juce::Point<float> consolePos, bool dragged)
+            {
+                const auto origin = strip->getPosition().toFloat();
+                return juce::MouseEvent (src, consolePos - origin, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, strip, strip, t0,
+                                         downConsole - origin, t0, 1, dragged);
+            };
+            strip->mouseDown (ev (downConsole, false));
+            for (int k = 1; k <= 60; ++k)
+                strip->mouseDrag (ev (downConsole + juce::Point<float> ((float) k * 15.0f, 0.0f), true));
+            const int reached = strip->getX();
+            strip->mouseUp (ev (downConsole + juce::Point<float> (900.0f, 0.0f), true));
+            animate (2);
+            int tapeIndex = 0;
+            const auto order = proc->getController().getOrder();
+            for (int i = 0; i < ccb::numRackSlots; ++i) if (order[(size_t) i] == ccb::RackSlot::tape) tapeIndex = i;
+            check (reached > 700 && tapeIndex >= 8, "glisser-deposer a la souris : la Tape suit la souris (x = "
+                       + juce::String (reached) + ") et arrive en position " + juce::String (tapeIndex));
+            juce::ignoreUnused (console);
+            proc->getController().setOrder (ccb::RackEngine::defaultOrder());
+            animate (2);
+        }
+
+        // Colonne de droite, en gros plan
+        {
+            auto col = view.getColumn().getBounds() + view.getConsole().getPosition();
+            auto img = view.createComponentSnapshot (col.expanded (6), true, 3.0f);
+            juce::FileOutputStream out (dir.getChildFile ("ccb_rack_colonne.png").getFullPathName());
+            out.setPosition (0); out.truncate();
+            juce::PNGImageFormat().writeImageToStream (img, out);
+        }
 
         // Glisser-deposer : la Reverb tout au debut, puis retour a l'ordre par defaut
         auto& ctl = proc->getController();

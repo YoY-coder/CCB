@@ -135,6 +135,15 @@ void RackScreen::mouseDown (const juce::MouseEvent& e)
     if (dragging < 0) return;
     auto& h = handles[(size_t) dragging];
     start = e.position;
+    altMode = e.mods.isAltDown() && h.wheel.param != nullptr;
+    if (altMode)
+    {
+        h.wheel.param->beginChangeGesture();
+        startUnit[2] = unitOf (h.wheel);
+        lastShift = e.mods.isShiftDown();
+        repaint();
+        return;
+    }
     // Prise n'importe ou (pad) : le point saute sous la souris
     if (grabAnywhere && handlePosition (dragging, plotArea()).getDistanceFrom (e.position) > 16.0f)
     {
@@ -165,9 +174,16 @@ void RackScreen::mouseDrag (const juce::MouseEvent& e)
         start = e.position;
         startUnit[0] = unitOf (h.x);
         startUnit[1] = unitOf (h.y);
+        startUnit[2] = unitOf (h.wheel);
     }
     const float fine = lastShift ? 0.2f : 1.0f;
     const auto d = (e.position - start) * fine;
+    if (altMode)
+    {
+        setUnit (h.wheel, startUnit[2] - d.y / juce::jmax (1.0f, plot.getHeight()));
+        repaint();
+        return;
+    }
     if (h.x.param) setUnit (h.x, startUnit[0] + d.x / juce::jmax (1.0f, plot.getWidth()));
     if (h.y.param) setUnit (h.y, startUnit[1] - d.y / juce::jmax (1.0f, plot.getHeight()));
     repaint();
@@ -177,6 +193,14 @@ void RackScreen::mouseUp (const juce::MouseEvent&)
 {
     if (dragging < 0) return;
     auto& h = handles[(size_t) dragging];
+    if (altMode)
+    {
+        h.wheel.param->endChangeGesture();
+        altMode = false;
+        dragging = -1;
+        repaint();
+        return;
+    }
     if (h.x.param) h.x.param->endChangeGesture();
     if (h.y.param) h.y.param->endChangeGesture();
     dragging = -1;
@@ -194,6 +218,35 @@ void RackScreen::mouseDoubleClick (const juce::MouseEvent& e)
             p->setValueNotifyingHost (p->getDefaultValue());
             p->endChangeGesture();
         }
+    repaint();
+}
+
+void RackScreen::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const int i = hitTest (e.position);
+    if (i < 0 || handles[(size_t) i].wheel.param == nullptr)
+    {
+        juce::Component::mouseWheelMove (e, w);
+        return;
+    }
+    auto& a = handles[(size_t) i].wheel;
+    const float dir = (w.isReversed ? -1.0f : 1.0f) * w.deltaY;
+    if (std::abs (dir) < 1.0e-6f) return;
+    a.param->beginChangeGesture();
+    if (a.param->isDiscrete() || a.param->isBoolean())
+    {
+        // Parametre a crans (pente 12 / 24) : un cran par mouvement de molette
+        const auto r = a.param->getNormalisableRange();
+        const float cur = a.param->convertFrom0to1 (a.param->getValue());
+        const float next = juce::jlimit (r.start, r.end, cur + (dir > 0.0f ? 1.0f : -1.0f));
+        a.param->setValueNotifyingHost (a.param->convertTo0to1 (next));
+    }
+    else
+    {
+        setUnit (a, unitOf (a) + dir * (e.mods.isShiftDown() ? 0.03f : 0.12f));
+    }
+    a.param->endChangeGesture();
+    hover = i;
     repaint();
 }
 
@@ -220,14 +273,16 @@ void RackScreen::paint (juce::Graphics& g)
     {
         const auto& h = handles[(size_t) shown];
         juce::StringArray lines;
-        for (const auto* a : { &h.x, &h.y })
+        for (const auto* a : { &h.x, &h.y, &h.wheel })
             if (a->param != nullptr)
                 lines.add ((a->name.isNotEmpty() ? a->name + " " : juce::String()) + a->param->getCurrentValueAsText());
         g.setFont (CCBLookAndFeel::monoFont (12.0f * textScale));
         const float lh = 14.0f * textScale;
         auto box = r.reduced (5.0f).removeFromTop (lh * (float) lines.size() + 4.0f);
         g.setColour (colours::background.withAlpha (0.8f));
-        g.fillRect (box.withWidth (juce::jmin (box.getWidth(), 9.0f * textScale * (float) juce::jmax (1, lines[0].length(), lines[1].length()) + 8.0f)));
+        int longest = 1;
+        for (const auto& l : lines) longest = juce::jmax (longest, l.length());
+        g.fillRect (box.withWidth (juce::jmin (box.getWidth(), 7.0f * textScale * (float) longest + 8.0f)));
         g.setColour (accent);
         for (int i = 0; i < lines.size(); ++i)
             g.drawText (lines[i], box.reduced (4.0f, 2.0f).withHeight (lh).translated (0.0f, lh * (float) i),

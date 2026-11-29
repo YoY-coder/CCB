@@ -14,6 +14,7 @@
 #include "dsp/XyProcessor.h"
 #include "util/Randomizer.h"
 #include "util/ScopeTap.h"
+#include "util/StereoTap.h"
 #include <array>
 #include <atomic>
 #include <optional>
@@ -60,7 +61,12 @@ public:
     {
         static constexpr const char* input     = "rack_input";
         static constexpr const char* output    = "rack_output";
-        static constexpr const char* mix       = "rack_mix";
+        /** Amount general : dose l'intensite de tous les modules (0 = tout neutre). */
+        static constexpr const char* amount    = "rack_amount";
+        /** Sortie : Tilt (sombre <-> brillant), largeur stereo, grave en mono. */
+        static constexpr const char* tilt      = "rack_tilt";
+        static constexpr const char* width     = "rack_width";
+        static constexpr const char* monoBass  = "rack_monoBass";
         static constexpr const char* bypass    = "rack_bypass";
         static constexpr const char* rndAmount = "rack_rndAmount";
         /** Parametres des panneaux de module (vue detaillee), communs a tous. */
@@ -68,6 +74,10 @@ public:
         static constexpr const char* compMeterSource = "ccb_meterSource";
         static constexpr const char* filterAnalyzer  = "ccb_analyzer";
     };
+
+    /** Amount d'un module a reglages (Filter, Distortion, Tape, Comp, Crush) : dose son
+        intensite sans melange sec / traite (pas de phasing). nullptr pour les autres. */
+    static const char* moduleAmountID (RackSlot) noexcept;
 
     RackEngine();
 
@@ -111,8 +121,10 @@ public:
     MultibandProcessor multiband;
     XyProcessor xy;
 
-    /** Copies de sortie pour les ecrans de la vue detaillee (Distortion, Tape). */
-    ScopeTap distortionTap, tapeTap;
+    /** Copies de signal pour les ecrans : vue detaillee (Distortion, Tape), spectre des EQ,
+        analyseur et correlateur de sortie. */
+    ScopeTap distortionTap, tapeTap, eq1Tap, eq2Tap;
+    StereoTap outputTap;
 
     /** Randomiseur d'un module (plages de sa brique), pour le RND global et la vue detaillee. */
     static void addModuleRandomRanges (RackSlot s, Randomizer& r);
@@ -127,8 +139,16 @@ private:
     uint64_t activeOrder = 0;
     enum class Fade { none, out, in } fade = Fade::none;
 
-    std::atomic<float>* pInput = nullptr, *pOutput = nullptr, *pMix = nullptr, *pBypass = nullptr;
-    juce::SmoothedValue<float> inSm, outSm, mixSm, bypassSm;
+    void applyIntensities() noexcept;
+    void processOutputStage (juce::AudioBuffer<float>&) noexcept;
+
+    std::atomic<float>* pInput = nullptr, *pOutput = nullptr, *pAmount = nullptr, *pBypass = nullptr;
+    std::atomic<float>* pTilt = nullptr, *pWidth = nullptr, *pMonoBass = nullptr;
+    std::array<std::atomic<float>*, numRackModules> pModuleAmount {};
+    juce::SmoothedValue<float> inSm, outSm, bypassSm, tiltSm, widthSm;
+    float tiltLp[2] {}, tiltCoef = 0.0f;
+    EqProcessor::Tpt monoHp;
+    float monoHz = 0.0f;
 
     double fs = 48000.0;
     int maxBlock = 0;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RackScreen.h"
+#include "RackSpectrum.h"
 
 namespace ccb
 {
@@ -8,15 +9,18 @@ namespace ccb
 /** Ecrans miniatures des tranches de CCB Rack. Tous ne connaissent que l'APVTS
     du rack et (pour les mesures) la brique DSP correspondante. */
 
-/** Filter : courbe HP + LP, deux points (frequence / resonance). */
+/** Filter : spectre de la sortie en fond, courbe HP + LP, deux points
+    (frequence / resonance ; molette ou Alt + haut / bas = pente). */
 class FilterMiniScreen : public RackScreen
 {
 public:
-    FilterMiniScreen (juce::AudioProcessorValueTreeState&);
+    FilterMiniScreen (juce::AudioProcessorValueTreeState&, FilterProcessor&, std::function<double()> hostRate);
+    void refresh() override { spectrum.update(); repaint(); }
 protected:
     void paintContent (juce::Graphics&, juce::Rectangle<float>) override;
 private:
     juce::AudioProcessorValueTreeState& state;
+    RackSpectrum spectrum;
 };
 
 /** Comp : courbe entree -> sortie, une poignee (gauche / droite = Threshold,
@@ -121,16 +125,19 @@ private:
 };
 
 //==============================================================================
-/** EQ : courbe, 4 poignees (coupe-bas, cloche 1, cloche 2, coupe-haut). */
+/** EQ : spectre en fond, courbe, 4 poignees (coupe-bas, cloche 1, cloche 2, coupe-haut).
+    Molette ou Alt + haut / bas : Q des cloches, pente des coupes. */
 class EqScreen : public RackScreen
 {
 public:
-    EqScreen (juce::AudioProcessorValueTreeState&, const juce::String& prefix);
+    EqScreen (juce::AudioProcessorValueTreeState&, const juce::String& prefix, ScopeTap& tap, std::function<double()> hostRate);
+    void refresh() override { spectrum.update(); repaint(); }
 protected:
     void paintContent (juce::Graphics&, juce::Rectangle<float>) override;
 private:
     juce::AudioProcessorValueTreeState& state;
     EqProcessor::IDs ids;
+    RackSpectrum spectrum;
 };
 
 /** Pad XY : quatre coins Warm / Vintage / Clean / Thin, un point. */

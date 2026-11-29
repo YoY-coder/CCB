@@ -169,12 +169,13 @@ RackView::RackView (RackUiContext& c)
                  col::magenta, false, CCBKnob::Style::linear),
       input  (c.state, RackEngine::IDs::input,  "Input",  fr ("Gain d'entrée du rack (pousse toute la chaîne)."), col::cyan, true),
       output (c.state, RackEngine::IDs::output, "Output", fr ("Gain de sortie du rack."), col::cyan, true),
-      mix    (c.state, RackEngine::IDs::mix,    "Mix",    fr ("Mix général sec / traité (le sec est aligné sur la latence)."), col::cyan),
+      amount (c.state, RackEngine::IDs::amount, "Amount", fr ("Intensité de tout le rack : 0 = tous les modules neutres, 100 % = les réglages tels quels. "
+                                                               "Ce n'est pas un mélange sec / traité : pas de phasing."), col::cyan),
       bypass (c.state, RackEngine::IDs::bypass, "BYPASS", fr ("Contourne tout le rack, sans clic."), col::magenta),
       xyColumn (c)
 {
     setSize (W, H);
-    for (auto* comp : std::initializer_list<juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &mix, &bypass, &console })
+    for (auto* comp : std::initializer_list<juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass, &console })
         addAndMakeVisible (comp);
     addChildComponent (nav);
     addChildComponent (detailHolder);
@@ -210,7 +211,6 @@ RackView::RackView (RackUiContext& c)
         console.addAndMakeVisible (ch);
     }
     console.addAndMakeVisible (xyColumn);
-    xyColumn.onExpand = [this] { setXyExpanded (xyOverlay == nullptr); };
 
     ctx.controller.onChange = [this] { triggerAsyncUpdate(); };
     resized();
@@ -276,7 +276,7 @@ void RackView::resized()
     rndAmount.setBounds (748, 10, 130, 46);
     input.setBounds (900, 4, 72, 60);
     output.setBounds (976, 4, 72, 60);
-    mix.setBounds (1052, 4, 72, 60);
+    amount.setBounds (1052, 4, 72, 60);
     bypass.setBounds (1140, 20, 96, 28);
     console.setBounds (margin, consoleTop, W - 2 * margin, consoleH);
     nav.setBounds (margin, consoleTop, W - 2 * margin, navH);
@@ -289,8 +289,6 @@ void RackView::resized()
             ((float) detailHolder.getWidth() - sc * (float) CCBModuleLayout::baseWidth) * 0.5f, 0.0f));
     }
     layoutConsole (false);
-    if (xyOverlay != nullptr)
-        xyOverlay->setCentrePosition (console.getBounds().getCentre());
 }
 
 void RackView::paint (juce::Graphics& g)
@@ -429,16 +427,6 @@ void RackView::positionPopup()
     popup->setTopLeftPosition (x, consoleTop + 60);
 }
 
-void RackView::setXyExpanded (bool expanded)
-{
-    if (! expanded) { xyOverlay = nullptr; return; }
-    xyOverlay = std::make_unique<RackXyOverlay> (ctx);
-    const juce::Component::SafePointer<RackView> self (this);
-    xyOverlay->onClose = [self] { juce::MessageManager::callAsync ([sp = self] { if (sp != nullptr) sp->setXyExpanded (false); }); };
-    addAndMakeVisible (*xyOverlay);
-    xyOverlay->setCentrePosition (console.getBounds().getCentre());
-}
-
 //==============================================================================
 // Vue detaillee
 std::unique_ptr<CCBModuleLayout> RackView::createPanel (RackSlot s)
@@ -481,7 +469,6 @@ void RackView::openDetail (RackSlot s)
 {
     if (! isModule (s)) return;
     popup = nullptr;
-    xyOverlay = nullptr;
     for (auto& ch : chips) ch->open = false;
     detailPanel = nullptr;
     detailSlot = s;
@@ -576,7 +563,6 @@ void RackView::step()
     for (auto& c : chips) c->tick();
     xyColumn.tick();
     if (popup != nullptr) popup->tick();
-    if (xyOverlay != nullptr) xyOverlay->tick();
     if (detailPanel != nullptr)
     {
         detailPanel->tick();
@@ -593,7 +579,6 @@ void RackView::timerCallback()
     for (auto& c : chips) c->tick();
     xyColumn.tick();
     if (popup != nullptr) popup->tick();
-    if (xyOverlay != nullptr) xyOverlay->tick();
     if (detailPanel != nullptr) detailPanel->tick();
     const auto f = footerText();
     if (f != footer) { footer = f; repaint (0, H - 28, W, 28); }
@@ -604,7 +589,7 @@ juce::StringArray RackView::findLayoutProblems() const
 {
     juce::StringArray problems;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> items;
-    for (auto* c : std::initializer_list<const juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &mix, &bypass })
+    for (auto* c : std::initializer_list<const juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass })
         items.push_back ({ c->getName().isNotEmpty() ? c->getName() : juce::String ("en-tete"), c->getBounds() });
     items.push_back ({ "titre", { 20, 12, 198, 40 } });
     items.push_back ({ "niveaux", { 1252, 18, 128, 32 } });

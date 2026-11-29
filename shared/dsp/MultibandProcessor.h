@@ -35,6 +35,8 @@ public:
 
     static constexpr int numBands = 3;
     static constexpr float crossLowHz = 120.0f, crossHighHz = 2500.0f;
+    /** Niveau de bande ressorti a l'identique (compensation automatique du Style). */
+    static constexpr float makeupReferenceDb = -14.0f;
 
     struct Settings
     {
