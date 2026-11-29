@@ -43,6 +43,7 @@ add_subdirectory(plugins/CCBDelay)
 add_subdirectory(plugins/CCBCrush)
 add_subdirectory(plugins/CCBFilter)
 add_subdirectory(plugins/CCBReverb)
+add_subdirectory(plugins/CCBRack)
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

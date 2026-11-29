@@ -487,3 +487,30 @@ CCB Delay est un écho « à bande » usé : chaque répétition est un peu plus
 - Si Ableton ne transmet pas de tempo (rare), le plugin utilise 120 BPM ; le pied de page de la fenêtre indique « tempo … (hôte) » ou « (défaut) ».
 - Les répétitions continuent après l'arrêt de ton son : c'est normal, Ableton laisse la « queue » de l'écho se terminer.
 - La taille de la fenêtre (coin en bas à droite), l'état du tiroir et tous les réglages sont enregistrés avec le projet.
+
+## Premier essai avec CCB Rack : quoi écouter
+
+CCB Rack regroupe les huit modules dans une seule console. Dès que tu l'insères, tout est allumé avec environ 20 % de coloration : il y a déjà une ambiance.
+
+**La console**
+
+1. Chaque tranche verticale est un module : interrupteur **ON / OFF**, **cadenas**, 3 ou 4 potards, **Mix** (sec / traité du module) et un niveau en bas.
+2. Filter, Comp, Crush, Delay et Reverb ont un écran qu'on règle à la souris : les points HP / LP du Filter, le point de seuil du Comp (gauche / droite = Threshold, haut / bas = Ratio), le pad Bits / Rate du Crush, le premier écho du Delay (temps / feedback), la fin de la queue de la Reverb (Decay / Size).
+3. **Clic sur le nom d'une tranche** : vue détaillée, avec le panneau complet du module (écran, tiroir « ... », RND du module). La barre du haut permet de passer d'un module à l'autre ; « ◀ OVERVIEW » revient à la console.
+4. **Glisser le nom d'une tranche** (les petits points à gauche du nom) : déplace le module dans la chaîne. Le son passe de gauche à droite.
+
+**Les utilitaires**
+
+- **EQ 1**, **EQ 2** et **MULTIBAND** sont les pastilles fines entre les tranches. Clic = déplier, glisser = déplacer dans la chaîne. Toucher un réglage les allume.
+- EQ : coupe-bas, deux cloches, coupe-haut, sur une courbe qu'on attrape. Pentes 12 ou 24 dB/oct.
+- Multiband : **Amount** dose la compression, **Style** va d'une compression multibande classique (à gauche) à un écrasement façon OTT (à droite). Il est en fin de chaîne et coupé au départ.
+
+**Le pad XY**
+
+À droite de la console : la couche finale. Coin bas gauche = Clean (aucun effet). Plus le point s'éloigne de ce coin, plus l'effet est fort : Warm (chaud, saturé, adouci), Vintage (bande qui ondule, vinyle, petite reverb), Thin (fin, serré). La flèche « ▴ XY » l'ouvre en grand.
+
+**Global**
+
+- **Input**, **Output**, **Mix** (sec aligné sur la latence) et **BYPASS** pour tout le rack.
+- **RND** : nouveaux réglages et nouvel ordre pour tous les modules sans cadenas. Ne touche jamais aux EQ, au Multiband, au pad XY ni aux ON / OFF. **Amount** : faible = petites variations.
+- **Presets** : ◀ ▶ ou clic sur le nom pour la liste (Pad, Keys, Drums, Percussion, Basse, 10 chacun). **SAVE** enregistre tes réglages, l'ordre et les cadenas (dans `Documents`/`AppData` > `CCB/Rack Presets`).

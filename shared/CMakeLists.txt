@@ -100,3 +100,17 @@ ccb_add_panel(Delay      EchoDisplay)
 ccb_add_panel(Crush)
 ccb_add_panel(Filter     FilterScreen)
 ccb_add_panel(Reverb     ReverbScreen)
+
+# --- CCB Rack : interface (vue d'ensemble, tranches, utilitaires, vue detaillee) ---
+add_library(ccb_rack_ui INTERFACE)
+add_library(ccb::rack_ui ALIAS ccb_rack_ui)
+target_sources(ccb_rack_ui INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreens.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackStrip.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackUtilities.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackView.cpp)
+target_link_libraries(ccb_rack_ui INTERFACE
+    ccb_rack ccb_ui
+    ccb_panel_tape ccb_panel_distortion ccb_panel_comp ccb_panel_noise
+    ccb_panel_delay ccb_panel_crush ccb_panel_filter ccb_panel_reverb)

@@ -12,14 +12,14 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | CCB Delay | termine (echo a bande graphique : Stereo / Ping-Pong / Mid-Side) |
 | CCB Crush | termine (bitcrusher graphique : pad Bits / Rate, oscilloscope) |
 | CCB Reverb | termine (hall onirique : FDN 16 lignes, Focus spectral, Freeze, Modern / Vintage) |
-| CCB Rack | a venir (assemble toutes les briques) |
+| CCB Rack | termine (console : 8 modules reordonnables, 2 EQ, Multiband Classic <-> OTT, pad XY, RND global a cadenas, 50 presets) |
 
 ## Telecharger (tous les plugins, un seul zip, liens fixes)
 
 - Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
 - Mac : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-macOS.zip
 
-Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les huit plugins) et, sur Mac, `AU/`.
+Le zip contient toujours le meme dossier `CCB/` avec `VST3/` (les neuf plugins) et, sur Mac, `AU/`.
 Il est remplace automatiquement a chaque envoi sur `main` qui compile et passe les tests.
 
 **Installer et utiliser dans Ableton : [docs/INSTALLATION.md](docs/INSTALLATION.md)**
@@ -37,12 +37,15 @@ CMakeLists.txt         racine, un target par plugin
 shared/dsp/            traitements reutilisables, sans interface
                        (DspCommon, TapeProcessor, DistortionProcessor, CompProcessor,
                         NoiseProcessor, FilterProcessor, DelayProcessor, CrushProcessor,
-                        ReverbProcessor + reverb/HallEngine)
+                        ReverbProcessor + reverb/HallEngine, EqProcessor, MultibandProcessor,
+                        XyProcessor)
 shared/ui/             direction artistique commune (CCBLookAndFeel, CCBComponents) et ecrans
                        propres a chaque brique (CCBVuMeter, CCBNoiseScope, CCBCrushPad...), gabarit commun
                        CCBModuleLayout, sections de reglages CCBSections, panneaux dans ui/panels/
-shared/util/           outils communs (Randomizer)
-plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush, Reverb)
+shared/util/           outils communs (Randomizer, ScopeTap)
+shared/rack/           CCB Rack : moteur (RackEngine), pilotage et presets (RackController, RackPresets)
+shared/ui/rack/        CCB Rack : interface (console, tranches, utilitaires, pad XY, vue detaillee)
+plugins/CCB<Nom>/      PluginProcessor + PluginEditor (Tape, Distortion, Filter, Comp, Noise, Delay, Crush, Reverb, Rack)
 tests/                 tests DSP (un fichier <Brique>Tests.cpp par brique), captures d'interface
 ```
 

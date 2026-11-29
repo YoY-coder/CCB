@@ -17,6 +17,7 @@ env:
     CCBDelay:CCB Delay:CDly
     CCBCrush:CCB Crush:CCru
     CCBReverb:CCB Reverb:CRvb
+    CCBRack:CCB Rack:CRck
 
 jobs:
   build:

@@ -239,8 +239,8 @@ void RackEngine::processSlot (RackSlot s, juce::AudioBuffer<float>& b) noexcept
     switch (s)
     {
         case RackSlot::filter:     filter.process (b); break;
-        case RackSlot::distortion: distortion.process (b); break;
-        case RackSlot::tape:       tape.process (b); break;
+        case RackSlot::distortion: distortion.process (b); distortionTap.push (b); break;
+        case RackSlot::tape:       tape.process (b); tapeTap.push (b); break;
         case RackSlot::comp:       comp.process (b); break;
         case RackSlot::crush:      crush.process (b); break;
         case RackSlot::noise:      noise.process (b); break;

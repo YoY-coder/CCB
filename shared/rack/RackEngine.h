@@ -13,6 +13,7 @@
 #include "dsp/MultibandProcessor.h"
 #include "dsp/XyProcessor.h"
 #include "util/Randomizer.h"
+#include "util/ScopeTap.h"
 #include <array>
 #include <atomic>
 #include <optional>
@@ -109,6 +110,9 @@ public:
     EqProcessor eq1 { "eq1_" }, eq2 { "eq2_" };
     MultibandProcessor multiband;
     XyProcessor xy;
+
+    /** Copies de sortie pour les ecrans de la vue detaillee (Distortion, Tape). */
+    ScopeTap distortionTap, tapeTap;
 
     /** Randomiseur d'un module (plages de sa brique), pour le RND global et la vue detaillee. */
     static void addModuleRandomRanges (RackSlot s, Randomizer& r);

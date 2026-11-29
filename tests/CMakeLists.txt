@@ -74,3 +74,26 @@ ccb_add_snapshot(Delay      CCBDelay      ccb_delay      dly_mode)
 ccb_add_snapshot(Crush      CCBCrush      ccb_crush      crush_mode)
 ccb_add_snapshot(Filter     CCBFilter     ccb_filter     filt_mode)
 ccb_add_snapshot(Reverb     CCBReverb     ccb_reverb     rev_character)
+
+# Outil de capture et de verification de l'interface de CCB Rack
+juce_add_console_app(CCBRackSnapshot PRODUCT_NAME "CCB Rack Snapshot")
+target_sources(CCBRackSnapshot PRIVATE
+    RackSnapshot.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBRack/src/PluginProcessor.cpp
+    ${CMAKE_SOURCE_DIR}/plugins/CCBRack/src/PluginEditor.cpp)
+target_include_directories(CCBRackSnapshot PRIVATE ${CMAKE_SOURCE_DIR}/plugins/CCBRack/src)
+target_compile_definitions(CCBRackSnapshot PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JucePlugin_Name="CCB Rack"
+    JucePlugin_VersionString="${PROJECT_VERSION}")
+target_link_libraries(CCBRackSnapshot
+    PRIVATE
+        ccb::dsp
+        ccb::ui
+        ccb::util
+        ccb::rack
+        ccb::rack_ui
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags)

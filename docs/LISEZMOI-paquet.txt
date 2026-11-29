@@ -4,7 +4,8 @@ CCB - suite d'effets vintage / lo-fi
 Ce dossier contient TOUS les plugins CCB, toujours ranges de la meme facon :
 
   VST3/   CCB Tape, CCB Distortion, CCB Filter, CCB Comp,
-          CCB Noise, CCB Delay, CCB Crush, CCB Reverb   (fichiers .vst3)
+          CCB Noise, CCB Delay, CCB Crush, CCB Reverb,
+          CCB Rack (tous les modules dans une console)   (fichiers .vst3)
   AU/     les memes en Audio Unit (.component), Mac seulement
 
 Installer (Ableton Live ferme)
