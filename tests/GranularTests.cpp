@@ -106,6 +106,9 @@ int runGranularTests()
     std::printf ("CCB Granular\n");
     fails = 0;
 
+    // Le moteur doit tenir sur la pile (1 Mo par defaut sous Windows)
+    check (sizeof (GranularEngine) < 128 * 1024, "Moteur leger sur la pile (" + juce::String ((int) sizeof (GranularEngine) / 1024) + " Ko)");
+
     // --- Fonctions partagees ----------------------------------------------------
     check (scanSpeed (0.0f) == 0.0f && scanSpeed (0.04f) == 0.0f && scanSpeed (-0.04f) == 0.0f, "Scan : zone morte au centre (Arret)");
     check (std::abs (scanSpeed (1.0f) - 4.0f) < 1e-4f && std::abs (scanSpeed (-1.0f) + 4.0f) < 1e-4f, "Scan : x4 en butee, dans les deux sens");

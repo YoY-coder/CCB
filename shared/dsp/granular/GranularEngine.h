@@ -5,6 +5,8 @@
 #include "GranularSample.h"
 #include <array>
 #include <atomic>
+#include <memory>
+#include <vector>
 
 namespace ccb::granular
 {
@@ -253,8 +255,11 @@ private:
     double sampleRate = 44100.0;
     int maxBlock = 512;
 
-    std::array<Voice, maxVoices> voices {};
-    FixedCloud fixed;
+    // Voix et nuages en memoire dynamique : ~1 Mo de grains, trop pour la pile
+    // (1 Mo par defaut sous Windows) quand le moteur est une variable locale.
+    std::vector<Voice> voices;
+    std::unique_ptr<FixedCloud> fixedStorage { std::make_unique<FixedCloud>() };
+    FixedCloud& fixed = *fixedStorage;
     int fixedHeld = 0;
     juce::uint32 voiceCounter = 0;
     std::array<juce::uint8, 128> noteStack {};

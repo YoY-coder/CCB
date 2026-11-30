@@ -126,6 +126,7 @@ float GranularEngine::Env::next() noexcept
 
 //==============================================================================
 GranularEngine::GranularEngine()
+    : voices ((size_t) maxVoices)
 {
     for (auto& p : playhead) p.store (0.25f);
     for (auto& o : scanOffsetShared) o.store (0.0);
