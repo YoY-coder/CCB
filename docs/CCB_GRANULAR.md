@@ -268,14 +268,20 @@ Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples, warp), `plugins
 Premier essai : « ça sonne bien ». À faire :
 
 1. **Pan par lane** : un tout petit potard à côté du volume, dans l'en-tête. Le potard Pan sort de la rangée « Espace ».
-2. **Filtre par lane** : un module CCB Filter miniature (écran écrasé, sans spectre) à côté du volume, en plus du filtre master.
+2. **Filtre par lane** : miniature (écran écrasé, sans spectre) à côté du volume, en plus du filtre master. Seulement
+   **coupe-bas et coupe-haut** : pas de résonance, pas de Drive / Drift / Mix.
 3. **Accord plus compact** : les cases demi-tons / centièmes prennent moins de place.
 4. **Pitch en double** : on garde seulement l'Accord (en haut) ; le potard Pitch de la rangée « Hauteur » disparaît.
 5. **Spray à 0 par défaut** sur les lanes.
 6. **Plafond de grains** : au-delà d'une certaine densité, on n'entend plus de différence (40 grains au plus par lane et
-   par voix). Remonter ce plafond, ou ne pas permettre une densité qui ne sert à rien.
-7. **Multibande du CCB Rack** : l'ajouter dans la colonne de droite, sous le filtre master.
+   par voix). Remonter vers 128, avec une limite globale pour protéger le processeur.
+7. **Multibande du CCB Rack** : l'ajouter dans la colonne de droite, sous le filtre master. Code à reprendre de la branche
+   `claude/sharp-cerf-0wawb0` : `shared/dsp/MultibandProcessor.*` (3 bandes fixes 120 Hz / 2.5 kHz, compression vers le bas
+   et vers le haut ; Amount, Style classique ↔ OTT, Time, Input, Output) et sa dépendance `EqProcessor`. Copier les fichiers
+   à l'identique pour que la future fusion avec le Rack ne fasse pas de conflit.
 8. **Filtre master plus petit**, **enveloppe un peu plus petite**.
-9. **Replier une lane** qu'on n'utilise pas, pour alléger l'interface.
-10. **Gestionnaire de presets** (sauver, charger, parcourir) ; pas de presets d'usine, l'utilisateur les fera.
+9. **Replier une lane** qu'on n'utilise pas : elle se réduit à son en-tête, les lanes restantes s'agrandissent
+   (la fenêtre garde sa taille).
+10. **Gestionnaire de presets** (précédent / suivant, menu, Sauver, Sauver sous ; dossier `Documents/CCB Granular/Presets`,
+    samples embarqués comme dans les projets) ; pas de presets d'usine, l'utilisateur les fera.
 11. **Enveloppe par défaut** : attaque 0 ms, sustain 100 %.
