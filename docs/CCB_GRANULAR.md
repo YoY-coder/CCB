@@ -260,3 +260,22 @@ Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples, warp), `plugins
 - Un sample est tronqué à 10 minutes.
 - Complex adoucit les attaques (pas encore de verrouillage de phase) ; Texture et Complex sortent un peu moins fort que l'original.
 - Pas de presets nommés, pas de séquenceur de probabilité (prévu « plus tard »).
+
+---
+
+## 10. Retours en attente (premier essai dans Ableton, à faire au prochain build)
+
+Premier essai : « ça sonne bien ». À faire :
+
+1. **Pan par lane** : un tout petit potard à côté du volume, dans l'en-tête. Le potard Pan sort de la rangée « Espace ».
+2. **Filtre par lane** : un module CCB Filter miniature (écran écrasé, sans spectre) à côté du volume, en plus du filtre master.
+3. **Accord plus compact** : les cases demi-tons / centièmes prennent moins de place.
+4. **Pitch en double** : on garde seulement l'Accord (en haut) ; le potard Pitch de la rangée « Hauteur » disparaît.
+5. **Spray à 0 par défaut** sur les lanes.
+6. **Plafond de grains** : au-delà d'une certaine densité, on n'entend plus de différence (40 grains au plus par lane et
+   par voix). Remonter ce plafond, ou ne pas permettre une densité qui ne sert à rien.
+7. **Multibande du CCB Rack** : l'ajouter dans la colonne de droite, sous le filtre master.
+8. **Filtre master plus petit**, **enveloppe un peu plus petite**.
+9. **Replier une lane** qu'on n'utilise pas, pour alléger l'interface.
+10. **Gestionnaire de presets** (sauver, charger, parcourir) ; pas de presets d'usine, l'utilisateur les fera.
+11. **Enveloppe par défaut** : attaque 0 ms, sustain 100 %.
