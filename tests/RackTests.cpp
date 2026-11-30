@@ -588,7 +588,9 @@ int measureDelay()
         { "delay seul, mix 75", { { "dly_mix", 75.0f } }, false },
         { "delay seul, mix 100", { { "dly_mix", 100.0f } }, false },
         { "rack Init (tout allume), mix 100", { { "dly_mix", 100.0f } }, true },
+        { "rack Init, mix 100, duck 10", { { "dly_mix", 100.0f }, { "dly_duck", 10.0f } }, true },
         { "rack Init, mix 100, duck 50", { { "dly_mix", 100.0f }, { "dly_duck", 50.0f } }, true },
+        { "rack Init, mix 100, duck 100", { { "dly_mix", 100.0f }, { "dly_duck", 100.0f } }, true },
         { "rack Init, mix 100, Mid-Side focus +70", { { "dly_mix", 100.0f }, { "dly_mode", 2.0f }, { "dly_msFocus", 70.0f } }, true },
         { "rack Init, mix 100, Mid-Side focus 0", { { "dly_mix", 100.0f }, { "dly_mode", 2.0f } }, true },
         { "rack Init, mix 100, Ping-Pong", { { "dly_mix", 100.0f }, { "dly_mode", 1.0f } }, true },
@@ -606,6 +608,24 @@ int measureDelay()
         juce::AudioBuffer<float> tail (2, (int) (fs * 1.2));
         for (int ch = 0; ch < 2; ++ch) tail.copyFrom (ch, 0, b, ch, (int) (fs * 0.3), tail.getNumSamples());
         std::printf ("  %-42s echos %+6.1f dB (par rapport a la note), latence %d\n", c.name, rmsDb (tail, 0) - noteDb, h.engine.getLatencySamples());
+    }
+
+    // Pendant le jeu : note tenue, Mix 100 % (on n'entend que les echos), selon le Duck
+    std::printf ("\n  Pendant le jeu (note tenue, Mix 100 %%) :\n");
+    const auto held = synth (fs, 3.0);
+    double ref = 0.0;
+    for (float duck : { 0.0f, 10.0f, 25.0f, 50.0f, 100.0f })
+    {
+        ccbtest::RackHost h;
+        for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, i == (int) RackSlot::delay);
+        for (auto [id, v] : { std::pair<const char*, float> { "dly_mix", 100.0f }, { "dly_duck", duck } })
+        { auto* p = h.state.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); }
+        h.engine.prepare (fs, 512);
+        auto b = held;
+        runRack (h, b);
+        const double lvl = rmsDb (b, (int) fs);
+        if (duck < 0.5f) ref = lvl;
+        std::printf ("    Duck %3.0f %% : echos %+5.1f dB par rapport a Duck 0\n", duck, lvl - ref);
     }
     return 0;
 }

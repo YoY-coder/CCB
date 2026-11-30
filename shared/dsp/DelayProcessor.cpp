@@ -198,7 +198,7 @@ void DelayProcessor::addRandomRanges (Randomizer& r, bool syncMode)
     r.add (IDs::msFocus, -70.0f, 70.0f);
     r.add (IDs::mode,      0.0f, 2.0f);
     r.add (IDs::offset,  -20.0f, 20.0f, -50.0f, 50.0f);
-    r.add (IDs::duck,      0.0f, 50.0f);
+    // Duck : jamais tire au sort (il efface l'echo pendant le jeu, sans que ca se voie)
     r.add (IDs::pingPongStart, 0.0f, 1.0f);
     if (syncMode)
         r.add (IDs::division, 7.0f, 16.0f);   // 1/16 a 1/2 : divisions musicales uniquement
@@ -299,7 +299,7 @@ void DelayProcessor::prepare (double newSampleRate, int)
     bypassSm.reset (sampleRate, bypassSeconds);
 
     duckAtt = 1.0f - std::exp (-1.0f / (0.004f * fs));
-    duckRel = 1.0f - std::exp (-1.0f / (0.22f * fs));
+    duckRel = 1.0f - std::exp (-1.0f / (0.15f * fs));   // l'echo revient vite entre les notes
     meterRelease = std::exp (-1.0f / (::ccb::meterRelease * fs));
 
     hissHp.set (sampleRate, 900.0, 0.6);
@@ -560,9 +560,11 @@ void DelayProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
             const float duck = duckSm.getCurrentValue();
             if (duck > 0.0f)
             {
+                // Ducking doux : courbe progressive (un peu de Duck = a peine 1 dB), il ne
+                // s'engage qu'au-dessus de -30 dB et plafonne a -18 dB a 100 %.
                 const float envDb = 20.0f * std::log10 (duckEnv + 1.0e-9f);
-                const float x = juce::jlimit (0.0f, 1.0f, (envDb + 45.0f) / 30.0f);
-                duckTarget = dbToGain (-36.0f * duck * x);
+                const float x = juce::jlimit (0.0f, 1.0f, (envDb + 30.0f) / 24.0f);
+                duckTarget = dbToGain (-18.0f * duck * std::sqrt (duck) * x);
             }
         }
         const float duckStep = (duckTarget - duckGain) / (float) n;
