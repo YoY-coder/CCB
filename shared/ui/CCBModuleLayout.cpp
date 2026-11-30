@@ -246,6 +246,24 @@ void CCBModuleLayout::paint (juce::Graphics& g)
                 juce::Justification::centredLeft);
 }
 
+void CCBModuleLayout::addRndLink (juce::Component& rndButton, juce::Component& amountSlider)
+{
+    rndLinks.push_back ({ &rndButton, &amountSlider });
+}
+
+void CCBModuleLayout::drawRndLink (juce::Graphics& g, juce::Rectangle<int> rndBox, juce::Rectangle<int> amountBox, juce::Colour c)
+{
+    CCBDrawer::drawRndLink (g, rndBox, amountBox, c);
+}
+
+void CCBModuleLayout::paintOverChildren (juce::Graphics& g)
+{
+    for (const auto& [r, a] : rndLinks)
+        if (r != nullptr && a != nullptr && r->isVisible() && a->isVisible())
+            drawRndLink (g, getLocalArea (r->getParentComponent(), r->getBounds()),
+                         getLocalArea (a->getParentComponent(), a->getBounds()), colours::magenta);
+}
+
 //==============================================================================
 juce::String CCBModuleLayout::footerHints() const
 {

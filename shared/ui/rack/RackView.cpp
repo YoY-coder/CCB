@@ -14,6 +14,7 @@ namespace ccb
 namespace
 {
     namespace col = colours;
+
     juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 
     constexpr int W = RackView::baseWidth, H = RackView::baseHeight;
@@ -170,12 +171,16 @@ RackView::RackView (RackUiContext& c)
       input  (c.state, RackEngine::IDs::input,  "Input",  fr ("Gain d'entrée du rack (pousse toute la chaîne)."), col::cyan, true),
       output (c.state, RackEngine::IDs::output, "Output", fr ("Gain de sortie du rack."), col::cyan, true),
       amount (c.state, RackEngine::IDs::amount, "Amount", fr ("Intensité de tout le rack : 0 = tous les modules neutres, 100 % = les réglages tels quels. "
-                                                               "Ce n'est pas un mélange sec / traité : pas de phasing."), col::cyan),
+                                                               "Ce n'est pas un mélange sec / traité : pas de phasing."), col::amber),
       bypass (c.state, RackEngine::IDs::bypass, "BYPASS", fr ("Contourne tout le rack, sans clic."), col::magenta),
+      zeroLatency (c.state, RackEngine::IDs::zeroLatency, "ZERO LATENCY",
+                   fr ("Mode zéro latence : plus aucun suréchantillonnage (Filter, Distortion, Tape, Comp). "
+                       "Pratique pour jouer en direct ; un peu plus de repliement dans les aigus saturés. "
+                       "Le basculement coupe le son un instant."), col::cyan),
       xyColumn (c)
 {
     setSize (W, H);
-    for (auto* comp : std::initializer_list<juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass, &console })
+    for (auto* comp : std::initializer_list<juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass, &zeroLatency, &console })
         addAndMakeVisible (comp);
     addChildComponent (nav);
     addChildComponent (detailHolder);
@@ -255,17 +260,46 @@ RackStrip* RackView::getStrip (RackSlot s) const
     return isModule (s) ? strips[(size_t) s].get() : nullptr;
 }
 
-void RackView::layoutConsole (bool)
+int RackView::positionOf (const RackOrder& order, RackSlot s) const
 {
     int x = 0;
-    for (auto s : ctx.controller.getOrder())
+    for (auto o : order)
+    {
+        if (o == s) return x;
+        x += itemWidth (o) + gap;
+    }
+    return x;
+}
+
+void RackView::layoutOrder (const RackOrder& order, RackSlot skip, bool animate)
+{
+    auto& anim = juce::Desktop::getInstance().getAnimator();
+    int x = 0;
+    for (auto s : order)
     {
         const int w = itemWidth (s);
-        if (auto* c = itemFor (s))
-            c->setBounds (x, 0, w, consoleH);
+        if (auto* c = itemFor (s); c != nullptr && s != skip)
+        {
+            const juce::Rectangle<int> target (x, 0, w, consoleH);
+            if (animate)
+            {
+                if (c->getBounds() != target)
+                    anim.animateComponent (c, target, 1.0f, 140, false, 0.4, 1.0);
+            }
+            else
+            {
+                anim.cancelAnimation (c, false);
+                c->setBounds (target);
+            }
+        }
         x += w + gap;
     }
     xyColumn.setBounds (x, 0, xyW, consoleH);
+}
+
+void RackView::layoutConsole (bool animate)
+{
+    layoutOrder (ctx.controller.getOrder(), RackSlot::count, animate);
     positionPopup();
 }
 
@@ -273,14 +307,17 @@ void RackView::resized()
 {
     presets.setBounds (224, 12, 430, 44);
     rnd.setBounds (676, 20, 64, 28);
-    rndAmount.setBounds (748, 10, 130, 46);
-    input.setBounds (900, 4, 72, 60);
-    output.setBounds (976, 4, 72, 60);
-    amount.setBounds (1052, 4, 72, 60);
-    bypass.setBounds (1140, 20, 96, 28);
+    rndAmount.setBounds (756, 10, 120, 46);
+    input.setBounds (890, 8, 58, 56);
+    output.setBounds (948, 8, 58, 56);
+    amount.setBounds (1018, 0, 92, 68);
+    bypass.setBounds (1126, 20, 110, 28);
+    zeroLatency.setBounds (W - 196, H - 26, 180, 22);
     console.setBounds (margin, consoleTop, W - 2 * margin, consoleH);
     nav.setBounds (margin, consoleTop, W - 2 * margin, navH);
     detailHolder.setBounds (margin, consoleTop + navH + 6, W - 2 * margin, consoleH - navH - 6);
+    if (detailBypass != nullptr)
+        detailBypass->setBounds (detailHolder.getRight() - 124, detailHolder.getY() + 6, 120, 32);
     if (detailPanel != nullptr)
     {
         const float sc = juce::jmin ((float) detailHolder.getWidth() / (float) CCBModuleLayout::baseWidth,
@@ -301,6 +338,22 @@ void RackView::paint (juce::Graphics& g)
     g.setColour (col::text);
     g.drawText ("// RACK", juce::Rectangle<float> (88.0f, 12.0f, 130.0f, 40.0f), juce::Justification::centredLeft);
 
+    // Amount general : le reglage le plus important, mis en valeur (cadre ambre)
+    {
+        auto box = amount.getBounds().toFloat().expanded (4.0f, 0.0f).withTrimmedBottom (-2.0f);
+        g.setColour (col::amber.withAlpha (0.07f));
+        g.fillRoundedRectangle (box, 6.0f);
+        juce::Path frame;
+        frame.addRoundedRectangle (box.reduced (0.5f), 6.0f);
+        CCBLookAndFeel::strokeGlow (g, frame, col::amber.withAlpha (0.55f), 1.0f, 0.4f);
+        // Input / Output : un groupe discret
+        auto io = input.getBounds().getUnion (output.getBounds()).toFloat().expanded (2.0f, 0.0f);
+        g.setColour (col::panel.withAlpha (0.6f));
+        g.fillRoundedRectangle (io, 6.0f);
+    }
+    // RND relie a son Amount : un fil magenta
+    CCBDrawer::drawRndLink (g, rnd.getBounds(), rndAmount.getBounds(), col::magenta);
+
     // Niveaux d'entree / sortie du rack
     auto meters = juce::Rectangle<float> (1252.0f, 18.0f, 128.0f, 32.0f);
     const float lv[2] = { ctx.engine.getInputLevel(), ctx.engine.getOutputLevel() };
@@ -320,7 +373,7 @@ void RackView::paint (juce::Graphics& g)
 
     g.setColour (col::dim);
     g.setFont (L::monoFont (13.0f));
-    g.drawText (footer, juce::Rectangle<float> (20.0f, (float) H - 24.0f, (float) W - 40.0f, 20.0f), juce::Justification::centredLeft);
+    g.drawText (footer, juce::Rectangle<float> (20.0f, (float) H - 24.0f, (float) W - 240.0f, 20.0f), juce::Justification::centredLeft);
 }
 
 void RackView::paintOverChildren (juce::Graphics& g)
@@ -355,6 +408,7 @@ void RackView::startDrag (RackSlot s, const juce::MouseEvent& e)
         return;
     }
     draggingSlot = s;
+    dragPreviewIndex = -1;
     if (auto* c = itemFor (s))
         dragOffsetX = e.getEventRelativeTo (c).getMouseDownX();
     if (popup != nullptr) { popup = nullptr; for (auto& ch : chips) ch->open = false; }
@@ -367,29 +421,43 @@ void RackView::moveDrag (RackSlot s, const juce::MouseEvent& e)
     if (c == nullptr) return;
     const int x = e.getEventRelativeTo (&console).x;
     c->setTopLeftPosition (juce::jlimit (-20, console.getWidth() - c->getWidth() + 20, x - dragOffsetX), 0);
-    // Marqueur d'insertion : entre les deux elements voisins
-    const int idx = insertionIndexFor (c->getBounds().getCentreX(), s);
-    int k = 0, mx = 0;
-    for (auto o : ctx.controller.getOrder())
+
+    // Apercu en direct : on choisit la place dont la position est la plus proche de la
+    // tranche tenue, et les autres se rangent tout de suite comme ils le seraient
+    const float centre = (float) c->getBounds().getCentreX();
+    int best = dragPreviewIndex >= 0 ? dragPreviewIndex : 0;
+    float bestD = 1.0e9f;
+    for (int idx = 0; idx < numRackSlots; ++idx)
     {
-        if (o == s) continue;
-        if (k == idx) { if (auto* oc = itemFor (o)) mx = oc->getX() - gap / 2; break; }
-        if (auto* oc = itemFor (o)) mx = oc->getRight() + gap / 2;
-        ++k;
+        const auto preview = ctx.controller.previewMove (s, idx);
+        const float cx = (float) positionOf (preview, s) + (float) c->getWidth() * 0.5f;
+        const float d = std::abs (cx - centre);
+        if (d < bestD - 0.5f) { bestD = d; best = idx; }
     }
-    insertMarkerX = console.getX() + mx;
-    repaint();
+    if (best != dragPreviewIndex)
+    {
+        dragPreviewIndex = best;
+        layoutOrder (ctx.controller.previewMove (s, best), s, true);
+    }
+    c->toFront (false);
 }
 
 void RackView::endDrag (RackSlot s, const juce::MouseEvent&)
 {
-    if (s != draggingSlot) { layoutConsole (false); return; }
-    auto* c = itemFor (s);
-    const int idx = c != nullptr ? insertionIndexFor (c->getBounds().getCentreX(), s) : 0;
+    if (s != draggingSlot) { layoutConsole (true); return; }
+    const int idx = dragPreviewIndex;
     draggingSlot = RackSlot::count;
+    dragPreviewIndex = -1;
     insertMarkerX = -1;
-    ctx.controller.moveSlot (s, idx);
-    layoutConsole (false);
+    if (idx >= 0)
+        ctx.controller.moveSlot (s, idx);
+    layoutConsole (true);
+    // la tranche lachee se pose a sa place, en douceur
+    if (auto* c = itemFor (s))
+    {
+        const int targetX = positionOf (ctx.controller.getOrder(), s);
+        juce::Desktop::getInstance().getAnimator().animateComponent (c, { targetX, 0, c->getWidth(), consoleH }, 1.0f, 140, false, 0.4, 1.0);
+    }
     repaint();
 }
 
@@ -447,7 +515,15 @@ std::unique_ptr<CCBModuleLayout> RackView::createPanel (RackSlot s)
     }
     CCBModuleLayout::Context pc { ctx.state, outputID, info.onID, RackEngine::IDs::moduleRndAmount,
                                   ctx.drawers != nullptr ? &(*ctx.drawers)[(size_t) s] : nullptr,
-                                  ctx.hostRate, ctx.latency };
+                                  ctx.hostRate, ctx.latency, {} };
+    // Intensite reelle du module (Amount du module x Amount general) : l'ecran montre le son
+    pc.intensity = [st = &ctx.state, s]
+    {
+        auto get = [st] (const char* id) { auto* v = st->getRawParameterValue (id); return v != nullptr ? v->load() * 0.01f : 1.0f; };
+        const float g = get (RackEngine::IDs::amount);
+        const char* m = RackEngine::moduleAmountID (s);
+        return juce::jlimit (0.0f, 1.0f, g * (m != nullptr ? get (m) : 1.0f));
+    };
     auto& en = ctx.engine;
     auto tempo = [&en] { return en.hasHostTempo(); };
     switch (s)
@@ -470,12 +546,18 @@ void RackView::openDetail (RackSlot s)
     if (! isModule (s)) return;
     popup = nullptr;
     for (auto& ch : chips) ch->open = false;
+    detailBypass = nullptr;
     detailPanel = nullptr;
     detailSlot = s;
     detailPanel = createPanel (s);
     if (detailPanel == nullptr) { showOverview(); return; }
     detailHolder.addAndMakeVisible (*detailPanel);
     detailPanel->setBounds (0, 0, CCBModuleLayout::baseWidth, CCBModuleLayout::baseHeight);
+    // BYPASS du module : toujours au meme endroit, en haut a droite hors du panneau,
+    // de la couleur du module
+    detailBypass = std::make_unique<RackBypassButton> (ctx.state, rackSlotInfo (s).onID, rackAccent (s));
+    detailBypass->setTooltip (fr ("Contourne ce module, sans clic (même interrupteur que ON / OFF dans la console)."));
+    addAndMakeVisible (*detailBypass);
     console.setVisible (false);
     nav.setVisible (true);
     detailHolder.setVisible (true);
@@ -486,6 +568,7 @@ void RackView::openDetail (RackSlot s)
 
 void RackView::showOverview()
 {
+    detailBypass = nullptr;
     detailPanel = nullptr;
     detailSlot = RackSlot::count;
     nav.setVisible (false);
@@ -589,12 +672,12 @@ juce::StringArray RackView::findLayoutProblems() const
 {
     juce::StringArray problems;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> items;
-    for (auto* c : std::initializer_list<const juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass })
+    for (auto* c : std::initializer_list<const juce::Component*> { &presets, &rnd, &rndAmount, &input, &output, &amount, &bypass, &zeroLatency })
         items.push_back ({ c->getName().isNotEmpty() ? c->getName() : juce::String ("en-tete"), c->getBounds() });
     items.push_back ({ "titre", { 20, 12, 198, 40 } });
     items.push_back ({ "niveaux", { 1252, 18, 128, 32 } });
     items.push_back ({ "console", console.getBounds() });
-    items.push_back ({ "pied de page", { 20, H - 24, W - 40, 20 } });
+    items.push_back ({ "pied de page", { 20, H - 24, W - 240, 20 } });
     for (size_t i = 0; i < items.size(); ++i)
     {
         if (! getLocalBounds().contains (items[i].second))

@@ -122,12 +122,22 @@ double FilterScreen::curveDb (double f, float driftHp, float driftLp, double rat
 {
     double mag = 1.0;
     const double rc = value (resComp) * 0.01;
+    // Dans CCB Rack, l'Amount du module aplatit le filtre : on dessine le son reel
+    const float k = source.intensity ? juce::jlimit (0.0f, 1.0f, source.intensity()) : 1.0f;
+    if (k < 0.001f)
+        return 0.0;
+    FilterProcessor::Settings eff;
+    eff.hpFreq = value (nodes[0].freq); eff.hpRes = value (nodes[0].res) * 0.01f; eff.hpSlope = value (nodes[0].slope);
+    eff.lpFreq = value (nodes[1].freq); eff.lpRes = value (nodes[1].res) * 0.01f; eff.lpSlope = value (nodes[1].slope);
+    if (k < 0.9999f)
+        FilterProcessor::applyIntensity (eff, k);
     for (int i = 0; i < 2; ++i)
     {
         const auto& n = nodes[(size_t) i];
         if (value (n.on) < 0.5f) continue;
-        const double fc = value (n.freq) * std::exp2 (i == 0 ? driftHp : driftLp);
-        mag *= filtermath::magnitude (n.highPass, f, fc, value (n.slope), value (n.res) * 0.01, rc, rate);
+        const double fc = (i == 0 ? eff.hpFreq : eff.lpFreq) * std::exp2 (i == 0 ? driftHp : driftLp);
+        mag *= filtermath::magnitude (n.highPass, f, fc, i == 0 ? eff.hpSlope : eff.lpSlope,
+                                      i == 0 ? eff.hpRes : eff.lpRes, rc, rate);
     }
     return 20.0 * std::log10 (juce::jmax (1.0e-9, mag));
 }

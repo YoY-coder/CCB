@@ -538,6 +538,29 @@ void testEngine()
         const float floor = b.getMagnitude (0, b.getNumSamples() / 2, b.getNumSamples() / 2);
         rcheck (floor < 2.0e-4f, "pad XY Vintage dans le silence : aucun bruit ajoute (residu " + juce::String (juce::Decibels::gainToDecibels (floor, -120.0f), 1) + " dB)");
     }
+    // Mode zero latence : plus aucune latence, le son reste sain
+    {
+        ccbtest::RackHost h;
+        h.controller.applyPreset (ccb::RackController::initPreset());
+        h.engine.prepare (fs, 512);
+        const int before = h.engine.getLatencySamples();
+        h.engine.setZeroLatency (true);
+        h.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (h, b);
+        const double d = rmsDb (b, (int) fs / 2) - rmsDb (in, (int) fs / 2);
+        rcheck (before > 0 && h.engine.getLatencySamples() == 0 && allFinite (b, 4.0f) && std::abs (d) < 3.0,
+                "mode zero latence : " + juce::String (before) + " -> " + juce::String (h.engine.getLatencySamples())
+                    + " ech., niveau " + juce::String (d, 1) + " dB");
+        // Bypass general en zero latence : sortie = entree exacte
+        h.state.getParameter (RackEngine::IDs::bypass)->setValueNotifyingHost (1.0f);
+        h.engine.prepare (fs, 512);
+        auto c2 = in;
+        runRack (h, c2);
+        float diff = 0.0f;
+        for (int i = 4096; i < c2.getNumSamples(); ++i) diff = std::max (diff, std::abs (c2.getSample (0, i) - in.getSample (0, i)));
+        rcheck (diff < 1.0e-6f, "zero latence + Bypass : sortie identique a l'entree, sans decalage");
+    }
     // Blocs plus grands qu'annonce
     {
         ccbtest::RackHost h;

@@ -28,6 +28,8 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    /** Fil lumineux qui relie un bouton RND a son Amount (slider lineaire, libelle de 18 px). */
+    static void drawRndLink (juce::Graphics&, juce::Rectangle<int> rndBox, juce::Rectangle<int> amountBox, juce::Colour);
     void mouseDown (const juce::MouseEvent&) override {}   // ne laisse pas passer les clics vers l'ecran
 
     /** Hauteur necessaire pour tout afficher (controle de chevauchement). */

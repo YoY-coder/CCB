@@ -11,9 +11,10 @@ namespace
 
     const juce::Colour accent = col::violet;
 
-    FilterScreen::Source screenSource (FilterProcessor& f, const juce::String& analyzerID)
+    FilterScreen::Source screenSource (FilterProcessor& f, const juce::String& analyzerID, std::function<float()> intensity)
     {
         FilterScreen::Source s;
+        s.intensity      = std::move (intensity);
         s.readAnalyzer   = [&f] (float* d, int n) { return f.readAnalyzer (d, n); };
         s.drift          = [&f] (int fi, int c) { return f.getDriftOctaves (fi, c); };
         s.hostRate       = [&f] { return f.getHostRate(); };
@@ -58,7 +59,7 @@ FilterPanel::FilterPanel (const Context& ctx, FilterProcessor& f, const juce::St
                            "(seul cas où le HP peut dépasser 1 kHz et le LP descendre sous 800 Hz)."),
                        fr ("Tire de nouveaux réglages dans des plages musicales. Output, Bypass, Auto Gain "
                            "et Oversampling ne bougent jamais.")),
-      screen (ctx.state, screenSource (f, analyzerID)),
+      screen (ctx.state, screenSource (f, analyzerID, ctx.intensity)),
       modes (ctx.state, IDs::mode,
              { { "LADDER", fr ("Ladder : rond et chaud, la résonance chante.") },
                { "DIODE",  fr ("Diode : acide, nasillard, mordant.") },

@@ -8,7 +8,7 @@ namespace
     /** Parametres qu'un preset ne touche jamais (reglages de travail, pas de son). */
     bool keptByPresets (const juce::String& id)
     {
-        return id == RackEngine::IDs::bypass || id == RackEngine::IDs::rndAmount || id == RackEngine::IDs::moduleRndAmount
+        return id == RackEngine::IDs::bypass || id == RackEngine::IDs::zeroLatency || id == RackEngine::IDs::rndAmount || id == RackEngine::IDs::moduleRndAmount
             || id == RackEngine::IDs::compMeterSource || id == RackEngine::IDs::filterAnalyzer;
     }
 }
@@ -24,19 +24,15 @@ void RackController::setOrder (const RackOrder& o)
     changed();
 }
 
-bool RackController::moveSlot (RackSlot s, int newIndex)
+RackOrder RackController::previewMove (RackSlot s, int newIndex) const
 {
     auto order = engine.getOrder();
     if (isModule (s) && isLocked (s))
-        return false;
+        return order;
     std::vector<RackSlot> list (order.begin(), order.end());
-    const auto it = std::find (list.begin(), list.end(), s);
-    if (it == list.end())
-        return false;
-    const int from = (int) std::distance (list.begin(), it);
+    if (std::find (list.begin(), list.end(), s) == list.end())
+        return order;
     newIndex = juce::jlimit (0, numRackSlots - 1, newIndex);
-    if (from == newIndex)
-        return false;
 
     // Les modules verrouilles gardent leur index : on deplace parmi les autres
     std::vector<int> freeIdx;
@@ -56,6 +52,14 @@ bool RackController::moveSlot (RackSlot s, int newIndex)
         list[(size_t) freeIdx[k]] = movable[k];
 
     for (int i = 0; i < numRackSlots; ++i) order[(size_t) i] = list[(size_t) i];
+    return order;
+}
+
+bool RackController::moveSlot (RackSlot s, int newIndex)
+{
+    const auto order = previewMove (s, newIndex);
+    if (order == engine.getOrder())
+        return false;
     setOrder (order);
     return true;
 }

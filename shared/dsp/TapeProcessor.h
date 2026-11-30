@@ -95,6 +95,8 @@ public:
     void setIntensity (float k) noexcept { intensity.store (juce::jlimit (0.0f, 1.0f, k), std::memory_order_relaxed); }
     /** Rapproche les reglages du neutre selon l'intensite (publique pour les tests). */
     static void applyIntensity (Settings& s, float k) noexcept;
+    /** CCB Rack, mode zero latence : suréchantillonnage force a 1x (en direct). */
+    void setZeroLatency (bool z) noexcept { zeroLatency.store (z, std::memory_order_relaxed); }
 
     void prepare (double sampleRate, int maximumBlockSize);
     void reset();
@@ -113,6 +115,7 @@ private:
     Settings readSettings() const noexcept;
     Settings readRawSettings() const noexcept;
     std::atomic<float> intensity { 1.0f };
+    std::atomic<bool> zeroLatency { false };
     void processChunk (float* const* ch, int numCh, int n) noexcept;
     void applyOversampling (Oversampling os) noexcept;
     void applySpeed (Speed sp) noexcept;

@@ -58,6 +58,7 @@ TapePanel::TapePanel (const Context& ctx, const TapeProcessor& tape, ScopeTap&, 
     rnd.setTooltip (fr ("Tire de nouveaux réglages dans des plages musicales. Output, Bypass, Auto Gain "
                         "et Oversampling ne bougent jamais."));
     rnd.onClick = [this] { randomize(); };
+    addRndLink (rnd, amount);
 
     resized();
     tick();

@@ -107,6 +107,8 @@ public:
     void setIntensity (float k) noexcept { intensity.store (juce::jlimit (0.0f, 1.0f, k), std::memory_order_relaxed); }
     /** Rapproche les reglages du neutre selon l'intensite (publique pour les tests). */
     static void applyIntensity (Settings& s, float k) noexcept;
+    /** CCB Rack, mode zero latence (avant prepare) : couleur sans suréchantillonnage. */
+    void setZeroLatency (bool z) noexcept { opto.setOversampling (! z); vca.setOversampling (! z); fet.setOversampling (! z); }
 
     void prepare (double sampleRate, int maximumBlockSize);
     void reset();

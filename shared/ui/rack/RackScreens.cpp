@@ -92,10 +92,16 @@ void FilterMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p
     frequencyGrid (g, p, filtLo, filtHi);
     drawSpectrum (g, spectrum, p, filtLo, filtHi, col::acid);
     const bool hpOn = raw (state, IDs::hpOn) > 0.5f, lpOn = raw (state, IDs::lpOn) > 0.5f;
-    const double hpF = raw (state, IDs::hpFreq), lpF = raw (state, IDs::lpFreq);
-    const double hpR = raw (state, IDs::hpRes) * 0.01, lpR = raw (state, IDs::lpRes) * 0.01;
-    const double hpS = raw (state, IDs::hpSlope), lpS = raw (state, IDs::lpSlope), rc = raw (state, IDs::resComp) * 0.01;
-    // 0 dB a 60 % de la hauteur, +12 dB en haut, -36 dB en bas
+    // Courbe reelle : l'Amount du module (et l'Amount general) aplatit les pentes
+    const float k = juce::jlimit (0.0f, 1.0f, raw (state, RackEngine::moduleAmountID (RackSlot::filter)) * 0.01f)
+                  * juce::jlimit (0.0f, 1.0f, raw (state, RackEngine::IDs::amount) * 0.01f);
+    FilterProcessor::Settings eff;
+    eff.hpFreq = raw (state, IDs::hpFreq); eff.hpRes = raw (state, IDs::hpRes) * 0.01f; eff.hpSlope = raw (state, IDs::hpSlope);
+    eff.lpFreq = raw (state, IDs::lpFreq); eff.lpRes = raw (state, IDs::lpRes) * 0.01f; eff.lpSlope = raw (state, IDs::lpSlope);
+    if (k < 0.9999f) FilterProcessor::applyIntensity (eff, k);
+    const bool flat = k < 0.001f;
+    const double hpF = eff.hpFreq, lpF = eff.lpFreq, hpR = eff.hpRes, lpR = eff.lpRes;
+    const double hpS = eff.hpSlope, lpS = eff.lpSlope, rc = raw (state, IDs::resComp) * 0.01;
     auto yOf = [p] (double db) { return p.getY() + (float) (12.0 - juce::jlimit (-48.0, 12.0, db)) / 48.0f * p.getHeight(); };
     juce::Path c;
     const int n = juce::jmax (40, (int) p.getWidth());
@@ -104,8 +110,8 @@ void FilterMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p
         const float u = (float) i / (float) n;
         const double f = filtLo * std::pow (filtHi / filtLo, u);
         double mag = 1.0;
-        if (hpOn) mag *= filtermath::magnitude (true, f, hpF, hpS, hpR, rc, 0.0);
-        if (lpOn) mag *= filtermath::magnitude (false, f, lpF, lpS, lpR, rc, 0.0);
+        if (hpOn && ! flat) mag *= filtermath::magnitude (true, f, hpF, hpS, hpR, rc, 0.0);
+        if (lpOn && ! flat) mag *= filtermath::magnitude (false, f, lpF, lpS, lpR, rc, 0.0);
         const float y = yOf (20.0 * std::log10 (juce::jmax (1.0e-6, mag)));
         if (i == 0) c.startNewSubPath (p.getX(), y); else c.lineTo (p.getX() + u * p.getWidth(), y);
     }

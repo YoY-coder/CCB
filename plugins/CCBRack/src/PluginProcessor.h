@@ -55,6 +55,8 @@ private:
     void timerCallback() override;
 
     ccb::RackEngine engine;
+    double preparedRate = 0.0;
+    int preparedBlock = 512;
     juce::AudioProcessorValueTreeState state;
     ccb::RackController controller { state, engine };
 

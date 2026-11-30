@@ -45,6 +45,29 @@ void RackPowerButton::mouseUp (const juce::MouseEvent& e)
 }
 
 //==============================================================================
+RackBypassButton::RackBypassButton (juce::AudioProcessorValueTreeState& st, const juce::String& id, juce::Colour a)
+    : juce::Button ("BYPASS"), accent (a)
+{
+    setClickingTogglesState (true);
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    attachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (st, id, *this);
+}
+
+void RackBypassButton::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const bool bypassed = getToggleState();
+    auto r = getLocalBounds().toFloat().reduced (1.0f);
+    g.setColour (bypassed ? accent.withAlpha (down ? 0.55f : 0.42f) : col::panel.withAlpha (over ? 1.0f : 0.85f));
+    g.fillRoundedRectangle (r, 5.0f);
+    juce::Path frame;
+    frame.addRoundedRectangle (r, 5.0f);
+    CCBLookAndFeel::strokeGlow (g, frame, accent.withAlpha (bypassed || over ? 1.0f : 0.7f), 1.2f, bypassed ? 0.9f : (over ? 0.5f : 0.2f));
+    g.setColour (bypassed ? col::text : accent);
+    g.setFont (CCBLookAndFeel::titleFont (15.0f));
+    g.drawText ("BYPASS", r, juce::Justification::centred);
+}
+
+//==============================================================================
 RackLockButton::RackLockButton (RackController& c, RackSlot s, juce::Colour a) : controller (c), slot (s), accent (a)
 {
     setMouseCursor (juce::MouseCursor::PointingHandCursor);

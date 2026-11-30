@@ -31,6 +31,8 @@ public:
     void setOrder (const RackOrder& o);
     /** Deplace un emplacement a l'index donne (glisser-deposer). Un module verrouille ne bouge pas. */
     bool moveSlot (RackSlot s, int newIndex);
+    /** L'ordre qu'on obtiendrait avec moveSlot, sans l'appliquer (apercu du glisser-deposer). */
+    RackOrder previewMove (RackSlot s, int newIndex) const;
     bool isLocked (RackSlot s) const noexcept { return locks[(size_t) s]; }
     void setLocked (RackSlot s, bool locked);
 

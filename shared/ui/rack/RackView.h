@@ -72,6 +72,8 @@ private:
     void timerCallback() override;
     void handleAsyncUpdate() override;
     void layoutConsole (bool animate);
+    void layoutOrder (const RackOrder&, RackSlot skip, bool animate);
+    int positionOf (const RackOrder&, RackSlot) const;
     juce::Component* itemFor (RackSlot) const;
     int itemWidth (RackSlot) const;
     void startDrag (RackSlot, const juce::MouseEvent&);
@@ -88,7 +90,7 @@ private:
     RackPresetBar presets;
     juce::TextButton rnd { "RND" };
     CCBKnob rndAmount, input, output, amount;
-    CCBToggle bypass;
+    CCBToggle bypass, zeroLatency;
 
     // Console
     juce::Component console;
@@ -100,7 +102,7 @@ private:
 
     // Glisser-deposer
     RackSlot draggingSlot = RackSlot::count;
-    int dragOffsetX = 0, insertMarkerX = -1;
+    int dragOffsetX = 0, insertMarkerX = -1, dragPreviewIndex = -1;
 
     // Vue detaillee
     struct DetailNav : public juce::Component
@@ -116,6 +118,7 @@ private:
     } nav { *this };
     juce::Component detailHolder;
     std::unique_ptr<CCBModuleLayout> detailPanel;
+    std::unique_ptr<RackBypassButton> detailBypass;
     RackSlot detailSlot = RackSlot::count;
 
     juce::String footer;

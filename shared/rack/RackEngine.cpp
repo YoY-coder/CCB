@@ -90,6 +90,8 @@ void RackEngine::addParameters (APVTS::ParameterLayout& layout)
                                                        AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction (
                                                            [] (float v, int) { return v < 20.0f ? String ("OFF") : String (roundToInt (v)) + " Hz"; })));
     layout.add (std::make_unique<AudioParameterBool>  (ParameterID { IDs::bypass, 1 }, "Rack Bypass", false));
+    layout.add (std::make_unique<AudioParameterBool>  (ParameterID { IDs::zeroLatency, 1 }, "Zero Latency", false,
+                                                       AudioParameterBoolAttributes().withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::rndAmount, 1 }, "Rack RND Amount",
                                                        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 40.0f, pct.withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::moduleRndAmount, 1 }, "Module RND Amount",
@@ -242,6 +244,15 @@ void RackEngine::prepare (double sampleRate, int maximumBlockSize)
         sm->reset (fs, smoothingSeconds);
     tiltCoef = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 800.0f / (float) fs);
     reset();
+}
+
+void RackEngine::setZeroLatency (bool z) noexcept
+{
+    zeroLatency = z;
+    filter.setZeroLatency (z);
+    distortion.setZeroLatency (z);
+    tape.setZeroLatency (z);
+    comp.setZeroLatency (z);
 }
 
 void RackEngine::reset()

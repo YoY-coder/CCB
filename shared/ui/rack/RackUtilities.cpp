@@ -245,7 +245,7 @@ RackXyColumn::RackXyColumn (RackUiContext& c)
     : pad (c.state, false),
       analyzer (c.engine.outputTap, c.hostRate),
       width (c.state, RackEngine::IDs::width, "Width", fr ("Largeur stéréo de la sortie : 0 = mono, 100 % = telle quelle, 200 % = élargie."), col::fogBlue),
-      monoBass (c.state, RackEngine::IDs::monoBass, "Mono", fr ("Mono Bass : sous cette fréquence, le grave est remis au centre (OFF tout à gauche)."), col::fogBlue),
+      monoBass (c.state, RackEngine::IDs::monoBass, "Basse Mono", fr ("Basse mono : sous cette fréquence, le grave est remis au centre (OFF tout à gauche)."), col::fogBlue),
       tilt (c.state, RackEngine::IDs::tilt)
 {
     for (auto* comp : std::initializer_list<juce::Component*> { &pad, &analyzer, &width, &monoBass, &tilt })
@@ -266,13 +266,13 @@ void RackXyColumn::resized()
     r.removeFromTop (12);
     outputTitle = r.removeFromTop (18);
     r.removeFromTop (2);
-    analyzer.setBounds (r.removeFromTop (300));
-    r.removeFromTop (12);
-    auto knobs = r.removeFromTop (84);
-    width.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2));
-    monoBass.setBounds (knobs);
-    r.removeFromTop (12);
-    tilt.setBounds (r.removeFromTop (84));
+    analyzer.setBounds (r.removeFromTop (262));
+    r.removeFromTop (10);
+    width.setBounds (r.removeFromTop (78));
+    r.removeFromTop (4);
+    monoBass.setBounds (r.removeFromTop (78));
+    r.removeFromTop (10);
+    tilt.setBounds (r.removeFromTop (r.getHeight() - 4));
 }
 
 void RackXyColumn::paint (juce::Graphics& g)

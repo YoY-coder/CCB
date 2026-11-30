@@ -482,6 +482,8 @@ TapeProcessor::Settings TapeProcessor::readSettings() const noexcept
     const float k = intensity.load (std::memory_order_relaxed);
     if (k < 0.9999f)
         applyIntensity (s, k);
+    if (zeroLatency.load (std::memory_order_relaxed))
+        s.oversampling = Oversampling::x1;
     return s;
 }
 

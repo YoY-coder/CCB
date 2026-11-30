@@ -58,6 +58,8 @@ public:
         std::atomic<bool>* drawerOpen = nullptr;     // memorise l'ouverture du tiroir (optionnel)
         std::function<double()> hostRate;            // pour le pied de page (optionnel)
         std::function<int()> latency;                // idem
+        /** CCB Rack : intensite 0..1 du module (Amount), pour que l'ecran montre le son reel. */
+        std::function<float()> intensity;
     };
 
     CCBModuleLayout (const Info&, const Context&, const juce::String& amountTooltip, const juce::String& rndTooltip);
@@ -104,7 +106,13 @@ public:
     juce::Component* getScreen() const noexcept { return screen; }
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
+
+    /** Relie un bouton RND a son Amount (slider) par un fil lumineux : meme tirage. */
+    void addRndLink (juce::Component& rndButton, juce::Component& amountSlider);
+    /** Dessine ce fil entre deux rectangles (coordonnees du composant qui dessine). */
+    static void drawRndLink (juce::Graphics&, juce::Rectangle<int> rndBox, juce::Rectangle<int> amountBox, juce::Colour);
 
     CCBKnobRow knobRow;
     CCBDrawer drawer;
@@ -127,6 +135,7 @@ private:
     int controlTop() const;
     juce::Rectangle<int> drawerArea() const;
     juce::Rectangle<float> titleNameArea() const;
+    std::vector<std::pair<juce::Component::SafePointer<juce::Component>, juce::Component::SafePointer<juce::Component>>> rndLinks;
     void computeHeaderTexts();
 
     juce::Component* screen = nullptr;

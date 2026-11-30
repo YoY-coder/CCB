@@ -72,9 +72,17 @@ void Engine::prepare (double sampleRate, int maxBlockSize)
     maxBlock = juce::jmax (1, maxBlockSize);
 
     using OS = juce::dsp::Oversampling<float>;
-    os = std::make_unique<OS> (2, 1, OS::filterHalfBandFIREquiripple, true, true);
-    os->initProcessing ((size_t) maxBlock);
-    latencySamples = (int) std::lround (os->getLatencyInSamples());
+    if (oversample)
+    {
+        os = std::make_unique<OS> (2, 1, OS::filterHalfBandFIREquiripple, true, true);
+        os->initProcessing ((size_t) maxBlock);
+        latencySamples = (int) std::lround (os->getLatencyInSamples());
+    }
+    else
+    {
+        os = nullptr;
+        latencySamples = 0;
+    }
 
     makeupEst.assign ((size_t) maxBlock, 0.0f);
     drive.assign ((size_t) maxBlock, 1.0f);
@@ -121,7 +129,14 @@ void Engine::process (const float* const* in, float* const* out, int numCh, int 
         }
     }
 
-    // 3. Saturation du modele, suréchantillonnee 2x (toujours active : latence constante)
+    // 3. Saturation du modele, suréchantillonnee 2x (toujours active : latence constante),
+    //    ou directe en mode zero latence
+    if (os == nullptr)
+    {
+        for (int ch = 0; ch < numCh; ++ch)
+            saturate (out[ch], n, ch);
+        return;
+    }
     juce::dsp::AudioBlock<float> block (out, (size_t) numCh, (size_t) n);
     auto up = os->processSamplesUp (block);
     for (int ch = 0; ch < numCh; ++ch)

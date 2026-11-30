@@ -35,6 +35,18 @@ private:
     juce::Colour accent;
 };
 
+/** Gros bouton BYPASS d'un module (vue detaillee) : a la couleur du module, plein quand
+    le module est contourne. Relie au meme parametre que ON / OFF. */
+class RackBypassButton : public juce::Button
+{
+public:
+    RackBypassButton (juce::AudioProcessorValueTreeState&, const juce::String& paramID, juce::Colour accent);
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+private:
+    juce::Colour accent;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> attachment;
+};
+
 /** Cadenas d'un module : verrouille = ni RND global, ni deplacement. */
 class RackLockButton : public juce::Component, public juce::SettableTooltipClient
 {

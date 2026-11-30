@@ -135,6 +135,9 @@ public:
                   const BlockParams& p, float* gr) noexcept;
 
     int getLatencySamples() const noexcept { return latencySamples; }
+    /** Avant prepare() : false = saturation sans suréchantillonnage (aucune latence,
+        un peu plus de repliement). Mode zero latence de CCB Rack. */
+    void setOversampling (bool shouldOversample) noexcept { oversample = shouldOversample; }
     /** Reduction de gain courante par canal. */
     float currentGr (int c) const noexcept { return lastGr[c]; }
 
@@ -178,6 +181,7 @@ protected:
 private:
     std::unique_ptr<juce::dsp::Oversampling<float>> os;
     int latencySamples = 0;
+    bool oversample = true;
 };
 
 //==============================================================================

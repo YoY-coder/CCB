@@ -30,6 +30,8 @@ public:
         std::function<double()> hostRate;                // frequence de l'hote
         std::function<double()> processingRate;          // frequence interne (suréchantillonnee)
         juce::String analyzerParamID;
+        /** CCB Rack : Amount du module (0 = filtre a plat). Vide = 1. */
+        std::function<float()> intensity;
     };
 
     FilterScreen (juce::AudioProcessorValueTreeState& state, Source source);

@@ -67,6 +67,8 @@ public:
         static constexpr const char* tilt      = "rack_tilt";
         static constexpr const char* width     = "rack_width";
         static constexpr const char* monoBass  = "rack_monoBass";
+        /** Mode zero latence (coupe par defaut) : aucun suréchantillonnage nulle part. */
+        static constexpr const char* zeroLatency = "rack_zeroLatency";
         static constexpr const char* bypass    = "rack_bypass";
         static constexpr const char* rndAmount = "rack_rndAmount";
         /** Parametres des panneaux de module (vue detaillee), communs a tous. */
@@ -89,6 +91,11 @@ public:
     /** bpm : tempo de l'hote s'il est connu. */
     void process (juce::AudioBuffer<float>& buffer, std::optional<double> bpm, NoiseProcessor::Transport transport) noexcept;
     int getLatencySamples() const noexcept { return latency.load (std::memory_order_relaxed); }
+
+    /** Mode zero latence. A appeler hors du fil audio, puis prepare() (le Comp change de
+        moteur de couleur : un court silence au basculement). */
+    void setZeroLatency (bool z) noexcept;
+    bool isZeroLatency() const noexcept { return zeroLatency; }
 
     //==========================================================================
     // Ordre de la chaine (depuis le fil de l'interface ; applique en douceur par le fil audio)
@@ -152,6 +159,7 @@ private:
 
     double fs = 48000.0;
     int maxBlock = 0;
+    bool zeroLatency = false;
     juce::AudioBuffer<float> dryBuf;
     std::vector<float> dryRing[2];
     int ringMask = 0, ringWrite = 0;

@@ -106,10 +106,16 @@ int main (int argc, char** argv)
                                          downConsole - origin, t0, 1, dragged);
             };
             strip->mouseDown (ev (downConsole, false));
-            for (int k = 1; k <= 60; ++k)
+            for (int k = 1; k <= 30; ++k)
+                strip->mouseDrag (ev (downConsole + juce::Point<float> ((float) k * 15.0f, 0.0f), true));
+            // Capture en plein geste : les autres modules se sont deja ranges (apercu)
+            for (auto* c : console.getChildren()) juce::Desktop::getInstance().getAnimator().cancelAnimation (c, true);
+            save (*ed, dir.getChildFile ("ccb_rack_glisser.png"), 1.0f);
+            for (int k = 31; k <= 60; ++k)
                 strip->mouseDrag (ev (downConsole + juce::Point<float> ((float) k * 15.0f, 0.0f), true));
             const int reached = strip->getX();
             strip->mouseUp (ev (downConsole + juce::Point<float> (900.0f, 0.0f), true));
+            for (auto* c : console.getChildren()) juce::Desktop::getInstance().getAnimator().cancelAnimation (c, true);
             animate (2);
             int tapeIndex = 0;
             const auto order = proc->getController().getOrder();
@@ -118,6 +124,30 @@ int main (int argc, char** argv)
                        + juce::String (reached) + ") et arrive en position " + juce::String (tapeIndex));
             juce::ignoreUnused (console);
             proc->getController().setOrder (ccb::RackEngine::defaultOrder());
+            animate (2);
+        }
+
+        // Amount du Filter a 30 % : la courbe s'aplatit
+        {
+            auto* p = proc->getState().getParameter (ccb::RackEngine::moduleAmountID (ccb::RackSlot::filter));
+            auto* lp = proc->getState().getParameter ("filt_lpFreq");
+            auto* hs = proc->getState().getParameter ("filt_hpFreq");
+            lp->setValueNotifyingHost (lp->convertTo0to1 (2500.0f));
+            hs->setValueNotifyingHost (hs->convertTo0to1 (300.0f));
+            p->setValueNotifyingHost (0.3f);
+            animate (3);
+            auto* f = view.getStrip (ccb::RackSlot::filter);
+            auto img = view.createComponentSnapshot (f->getBounds() + view.getConsole().getPosition(), true, 2.0f);
+            juce::FileOutputStream out (dir.getChildFile ("ccb_rack_filtre_amount30.png").getFullPathName());
+            out.setPosition (0); out.truncate();
+            juce::PNGImageFormat().writeImageToStream (img, out);
+            p->setValueNotifyingHost (1.0f);
+            animate (3);
+            auto img2 = view.createComponentSnapshot (f->getBounds() + view.getConsole().getPosition(), true, 2.0f);
+            juce::FileOutputStream out2 (dir.getChildFile ("ccb_rack_filtre_amount100.png").getFullPathName());
+            out2.setPosition (0); out2.truncate();
+            juce::PNGImageFormat().writeImageToStream (img2, out2);
+            proc->getController().applyPreset (ccb::RackController::initPreset());
             animate (2);
         }
 

@@ -27,6 +27,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout CCBRackProcessor::createLayo
 
 void CCBRackProcessor::timerCallback()
 {
+    // Mode zero latence : bascule hors du fil audio (le moteur est re-prepare)
+    const bool wantZero = state.getRawParameterValue (ccb::RackEngine::IDs::zeroLatency)->load() > 0.5f;
+    if (wantZero != engine.isZeroLatency())
+    {
+        suspendProcessing (true);
+        engine.setZeroLatency (wantZero);
+        if (preparedRate > 0.0)
+            engine.prepare (preparedRate, preparedBlock);
+        suspendProcessing (false);
+    }
+
     // La latence change avec le suréchantillonnage des briques : signalee depuis
     // le fil principal, jamais depuis le fil audio.
     const int l = engine.getLatencySamples();
@@ -42,6 +53,9 @@ bool CCBRackProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void CCBRackProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    preparedRate = sampleRate;
+    preparedBlock = samplesPerBlock;
+    engine.setZeroLatency (state.getRawParameterValue (ccb::RackEngine::IDs::zeroLatency)->load() > 0.5f);
     engine.prepare (sampleRate, samplesPerBlock);
     setLatencySamples (engine.getLatencySamples());
 }

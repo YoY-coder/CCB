@@ -44,7 +44,8 @@ ReverbPanel::ReverbPanel (const Context& ctx, const ReverbProcessor& r, std::fun
       freeze     (ctx.state, IDs::freeze,    "FREEZE",    fr ("Fige la queue (elle tient indéfiniment, l'entrée est coupée). Fondu doux à l'entrée et à la sortie."), col::frost),
       mix        (ctx.state, IDs::mix,       "Mix",       fr ("Dosage sec / reverb. Jusqu'à 50 % le son sec reste à plein niveau. 0 % = son sec exact."), accent),
       output     (ctx.state, ctx.outputID,   "Output",    fr ("Volume de sortie (-24 à +12 dB)."), col::cyan, true),
-      amount     (ctx.state, ctx.rndAmountID, "Amount",   fr ("Ampleur du RND : faible = petites variations, élevé = tirage complet."), col::magenta),
+      amount     (ctx.state, ctx.rndAmountID, "Amount",   fr ("Ampleur du RND : faible = petites variations, élevé = tirage complet."), col::magenta,
+                  false, CCBKnob::Style::linear),
       bypass     (ctx.state, ctx.bypassID,   "BYPASS",    fr ("Contourne l'effet, sans clic."), col::magenta)
 {
     setScreen (screen);
@@ -85,9 +86,10 @@ ReverbPanel::ReverbPanel (const Context& ctx, const ReverbProcessor& r, std::fun
     const int out = sections.addSection (fr ("Sortie"), 3, col::magenta);
     sections.add (out, mix, 0, 0);
     sections.add (out, output, 1, 0);
-    sections.add (out, amount, 2, 0);
-    sections.add (out, bypass, 0, 1, 2, Fit::button);
-    sections.add (out, rnd, 2, 1, 1, Fit::button);
+    sections.add (out, bypass, 2, 0, 1, Fit::button);
+    sections.add (out, rnd, 0, 1, 1, Fit::button);
+    sections.add (out, amount, 1, 1, 2, Fit::fill);
+    addRndLink (rnd, amount);
 
     setControlArea (sections, sectionsHeight);
 

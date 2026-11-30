@@ -47,7 +47,28 @@ void CCBDrawer::paint (juce::Graphics& g)
     g.setColour (colours::background.withAlpha (0.96f));
     g.fillRoundedRectangle (r, 6.0f);
     CCBLookAndFeel::drawPanel (g, r, title, accent);
+    // RND et son Amount : relies par un fil lumineux (meme tirage)
+    drawRndLink (g, rnd.getBounds(), amount.getBounds(), colours::magenta);
 }
+
+void CCBDrawer::drawRndLink (juce::Graphics& g, juce::Rectangle<int> rndBox, juce::Rectangle<int> amountBox, juce::Colour c)
+{
+    // Le curseur d'un Amount lineaire est sous son libelle (18 px) : on vise le debut de sa piste
+    const float yR = (float) rndBox.getCentreY();
+    const float yA = (float) amountBox.getY() + 18.0f + (float) (amountBox.getHeight() - 18) * 0.5f;
+    const float x0 = (float) rndBox.getRight() + 1.0f, x1 = (float) amountBox.getX() + 6.0f;
+    juce::Path p;
+    p.startNewSubPath (x0, yR);
+    const float xm = juce::jmax (x0 + 4.0f, (x0 + x1) * 0.5f);
+    p.lineTo (xm, yR);
+    p.lineTo (xm, yA);
+    p.lineTo (x1, yA);
+    CCBLookAndFeel::strokeGlow (g, p, c.withAlpha (0.85f), 1.4f, 0.6f);
+    g.setColour (c);
+    g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ x0, yR }));
+    g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ x1, yA }));
+}
+
 
 void CCBDrawer::resized()
 {
