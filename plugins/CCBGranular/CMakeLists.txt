@@ -31,6 +31,7 @@ target_compile_definitions(CCBGranular PUBLIC
 target_link_libraries(CCBGranular
     PRIVATE
         ccb::dsp
+        ccb::granular
         ccb::util
         ccb::ui
         ccb::panel_filter

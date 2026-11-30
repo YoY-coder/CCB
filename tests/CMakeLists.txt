@@ -10,8 +10,7 @@ target_sources(CCBTests PRIVATE
     DelayTests.cpp
     CrushTests.cpp
     FilterTests.cpp
-    ReverbTests.cpp
-    GranularTests.cpp)
+    ReverbTests.cpp)
 
 target_compile_definitions(CCBTests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -73,6 +72,20 @@ ccb_add_snapshot(Crush      CCBCrush      ccb_crush      crush_mode)
 ccb_add_snapshot(Filter     CCBFilter     ccb_filter     filt_mode)
 ccb_add_snapshot(Reverb     CCBReverb     ccb_reverb     rev_character)
 
+if(CCB_BUILD_GRANULAR)
+# CCB Granular : tests DSP a part (projet hors suite).
+juce_add_console_app(CCBGranularTests PRODUCT_NAME "CCB Granular Tests")
+target_sources(CCBGranularTests PRIVATE GranularMain.cpp GranularTests.cpp)
+target_compile_definitions(CCBGranularTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(CCBGranularTests
+    PRIVATE
+        ccb::granular
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+add_test(NAME CCBGranularTests COMMAND CCBGranularTests)
+
 # CCB Granular : interface propre (pas le gabarit commun), outil de capture a part.
 juce_add_console_app(CCBGranularSnapshot PRODUCT_NAME "CCB Granular Snapshot")
 target_sources(CCBGranularSnapshot PRIVATE
@@ -92,9 +105,11 @@ target_compile_definitions(CCBGranularSnapshot PRIVATE
 target_link_libraries(CCBGranularSnapshot
     PRIVATE
         ccb::dsp
+        ccb::granular
         ccb::ui
         ccb::util
         ccb::panel_filter
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags)
+endif()

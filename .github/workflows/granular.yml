@@ -1,0 +1,173 @@
+name: CCB Granular
+
+# CCB Granular est un projet a part dans l'ecosysteme CCB (pas une brique du Rack) :
+# sa propre compilation, son propre zip, sa propre page de telechargement.
+#
+# Lancer a la main : Actions > CCB Granular > Run workflow (choisir Windows seul ou Windows + Mac).
+
+on:
+  push:
+    paths:
+      - 'plugins/CCBGranular/**'
+      - 'shared/**'
+      - 'tests/Granular*'
+      - 'tests/TestCommon.h'
+      - 'CMakeLists.txt'
+      - 'docs/LISEZMOI-granular.txt'
+      - '.github/workflows/granular.yml'
+  pull_request:
+    paths:
+      - 'plugins/CCBGranular/**'
+      - 'shared/**'
+      - 'tests/Granular*'
+  workflow_dispatch:
+    inputs:
+      systemes:
+        description: Systemes a compiler
+        type: choice
+        options:
+          - Windows
+          - Windows + Mac
+        default: Windows
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configuration
+        shell: bash
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation (CCB Granular seul)
+        run: cmake --build build --config Release --parallel 4 --target CCBGranular_VST3 CCBGranularTests
+
+      - name: Tests DSP
+        run: build\tests\CCBGranularTests_artefacts\Release\CCBGranularTests.exe
+
+      - name: pluginval (validation d'hote, niveau 10)
+        shell: bash
+        run: |
+          curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          unzip -oq pv.zip
+          ./pluginval.exe --strictness-level 10 --validate-in-process --timeout-ms 600000 \
+            "build/plugins/CCBGranular/CCBGranular_artefacts/Release/VST3/CCB Granular.vst3"
+
+      - name: Paquet CCB Granular
+        shell: bash
+        run: |
+          set -e
+          rm -rf livraison && mkdir -p "livraison/CCB Granular/VST3"
+          cp -R "build/plugins/CCBGranular/CCBGranular_artefacts/Release/VST3/CCB Granular.vst3" "livraison/CCB Granular/VST3/"
+          cp docs/LISEZMOI-granular.txt "livraison/CCB Granular/LISEZMOI.txt"
+          echo "Version : $(git describe --always --dirty) du $(date -u +%Y-%m-%d)" >> "livraison/CCB Granular/LISEZMOI.txt"
+          cd livraison && 7z a -tzip -bso0 CCB-Granular-Windows.zip "CCB Granular"
+
+      - name: Mettre le paquet a disposition (Actions > Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCB-Granular-Windows
+          path: livraison/CCB Granular/
+
+      - name: Garder le zip pour la page de telechargement
+        uses: actions/upload-artifact@v4
+        with:
+          name: granular-zip-Windows
+          path: livraison/CCB-Granular-Windows.zip
+          retention-days: 3
+
+  macos:
+    name: macOS
+    if: github.event_name != 'workflow_dispatch' || inputs.systemes == 'Windows + Mac'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configuration
+        run: cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation (CCB Granular seul)
+        run: cmake --build build --config Release --parallel 4 --target CCBGranular_VST3 CCBGranular_AU CCBGranularTests
+
+      - name: Tests DSP
+        run: build/tests/CCBGranularTests_artefacts/Release/CCBGranularTests
+
+      - name: Signer (sans compte developpeur) et verifier le binaire universel
+        run: |
+          set -e
+          for B in "VST3/CCB Granular.vst3" "AU/CCB Granular.component"; do
+            P="build/plugins/CCBGranular/CCBGranular_artefacts/Release/$B"
+            lipo -info "$P/Contents/MacOS/CCB Granular"
+            codesign --force --deep --sign - "$P"
+          done
+
+      - name: pluginval (validation d'hote, niveau 10)
+        run: |
+          curl -sSL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          unzip -oq pv.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --timeout-ms 600000 \
+            "build/plugins/CCBGranular/CCBGranular_artefacts/Release/VST3/CCB Granular.vst3"
+
+      - name: Validation Audio Unit (auval, instrument)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/plugins/CCBGranular/CCBGranular_artefacts/Release/AU/CCB Granular.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu CGrn Ccbx
+
+      - name: Paquet CCB Granular
+        run: |
+          set -e
+          rm -rf livraison && mkdir -p "livraison/CCB Granular/VST3" "livraison/CCB Granular/AU"
+          cp -R "build/plugins/CCBGranular/CCBGranular_artefacts/Release/VST3/CCB Granular.vst3" "livraison/CCB Granular/VST3/"
+          cp -R "build/plugins/CCBGranular/CCBGranular_artefacts/Release/AU/CCB Granular.component" "livraison/CCB Granular/AU/"
+          cp docs/LISEZMOI-granular.txt "livraison/CCB Granular/LISEZMOI.txt"
+          echo "Version : $(git describe --always --dirty) du $(date -u +%Y-%m-%d)" >> "livraison/CCB Granular/LISEZMOI.txt"
+          cd livraison && ditto -c -k --sequesterRsrc --keepParent "CCB Granular" CCB-Granular-macOS.zip
+
+      - name: Mettre le paquet a disposition (Actions > Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCB-Granular-macOS
+          path: livraison/CCB Granular/
+
+      - name: Garder le zip pour la page de telechargement
+        uses: actions/upload-artifact@v4
+        with:
+          name: granular-zip-macOS
+          path: livraison/CCB-Granular-macOS.zip
+          retention-days: 3
+
+  # Page de telechargement fixe de CCB Granular (a chaque envoi sur main qui compile) :
+  #   https://github.com/YoY-coder/CCB/releases/download/granular-derniere-version/CCB-Granular-Windows.zip
+  #   https://github.com/YoY-coder/CCB/releases/download/granular-derniere-version/CCB-Granular-macOS.zip
+  publier:
+    name: Publier la derniere version
+    needs: [windows, macos]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: granular-zip-*
+          merge-multiple: true
+          path: zips
+
+      - name: Remplacer la release granular-derniere-version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l zips
+          gh release delete granular-derniere-version --cleanup-tag --yes || true
+          gh release create granular-derniere-version zips/CCB-Granular-Windows.zip zips/CCB-Granular-macOS.zip \
+            --target "$GITHUB_SHA" --latest=false \
+            --title "CCB Granular (derniere version)" \
+            --notes "CCB Granular, instrument granulaire de l'ecosysteme CCB (a part de la suite d'effets). Compile depuis ${GITHUB_SHA::7}.
+
+          - Windows : CCB-Granular-Windows.zip (VST3)
+          - Mac : CCB-Granular-macOS.zip (VST3 + AU, Intel et Apple Silicon)"

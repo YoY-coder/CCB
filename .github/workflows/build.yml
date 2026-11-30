@@ -2,6 +2,13 @@ name: Compilation
 
 on:
   push:
+    # CCB Granular a sa propre compilation (granular.yml) : ses fichiers ne relancent pas la suite
+    paths-ignore:
+      - 'plugins/CCBGranular/**'
+      - 'shared/dsp/granular/**'
+      - 'tests/Granular*'
+      - 'docs/CCB_GRANULAR.md'
+      - '.github/workflows/granular.yml'
   pull_request:
   workflow_dispatch:
 
@@ -18,7 +25,6 @@ env:
     CCBDelay:CCB Delay:CDly
     CCBCrush:CCB Crush:CCru
     CCBReverb:CCB Reverb:CRvb
-    CCBGranular:CCB Granular:CGrn:aumu
 
 jobs:
   build:
@@ -51,7 +57,7 @@ jobs:
 
       - name: Configuration
         shell: bash
-        run: cmake -S . -B build ${{ matrix.generator }} -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build ${{ matrix.generator }} -DCMAKE_BUILD_TYPE=Release -DCCB_BUILD_GRANULAR=OFF
 
       - name: Compilation
         run: cmake --build build --config Release --parallel 4

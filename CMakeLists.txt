@@ -43,7 +43,12 @@ add_subdirectory(plugins/CCBDelay)
 add_subdirectory(plugins/CCBCrush)
 add_subdirectory(plugins/CCBFilter)
 add_subdirectory(plugins/CCBReverb)
-add_subdirectory(plugins/CCBGranular)
+
+# --- CCB Granular : instrument, projet a part (son propre zip, sa propre CI) ---
+option(CCB_BUILD_GRANULAR "Construire CCB Granular (instrument, hors suite du Rack)" ON)
+if(CCB_BUILD_GRANULAR)
+    add_subdirectory(plugins/CCBGranular)
+endif()
 
 # --- Tests DSP ---------------------------------------------------------------
 if(CCB_BUILD_TESTS)

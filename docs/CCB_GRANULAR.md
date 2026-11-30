@@ -2,6 +2,11 @@
 
 Statut : **v1 codée** (voir « 9. Ce que contient la v1 »). Ce document reste la référence de ce qu'on construit.
 
+**Projet à part dans l'écosystème CCB** : CCB Granular n'est pas une brique du Rack. Il a sa propre compilation
+(`.github/workflows/granular.yml`, lançable à la main avec « Windows seul ») et son propre zip
+(`CCB-Granular-Windows.zip`, `CCB-Granular-macOS.zip`, release `granular-derniere-version`). La suite se compile sans lui
+(`-DCCB_BUILD_GRANULAR=OFF`). Seul lien de code : il réutilise le DSP et l'écran de CCB Filter.
+
 ---
 
 ## 1. En une phrase

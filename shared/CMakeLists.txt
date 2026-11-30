@@ -18,19 +18,25 @@ target_sources(ccb_dsp INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/CrushProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/FilterProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/ReverbProcessor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularParams.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/reverb/HallEngine.cpp)
 target_include_directories(ccb_dsp INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ccb_dsp INTERFACE
     ccb_util
     juce::juce_dsp
-    juce::juce_audio_formats
     juce::juce_audio_processors)
-# CCB Granular charge aussi les MP3 (decodeur de JUCE).
-target_compile_definitions(ccb_dsp INTERFACE JUCE_USE_MP3AUDIOFORMAT=1)
+
+# --- CCB Granular : projet a part dans l'ecosysteme CCB (pas une brique du Rack) ---
+# Moteur de grains, samples, warp. Utilise CCB Filter (ccb_dsp) en fin de chaine.
+add_library(ccb_granular INTERFACE)
+add_library(ccb::granular ALIAS ccb_granular)
+target_sources(ccb_granular INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularParams.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp)
+target_link_libraries(ccb_granular INTERFACE ccb_dsp juce::juce_audio_formats)
+# Charge aussi les MP3 (decodeur de JUCE).
+target_compile_definitions(ccb_granular INTERFACE JUCE_USE_MP3AUDIOFORMAT=1)
 
 # --- Utilitaires (randomisation...) ------------------------------------------
 add_library(ccb_util INTERFACE)

@@ -5,7 +5,6 @@
 //   CCBTests --bench         mesure le cout CPU de CCB Noise
 //   CCBTests --bench-reverb  mesure le cout CPU de CCB Reverb (44.1 a 192 kHz)
 //   CCBTests --reverb        ne lance que les tests de CCB Reverb
-//   CCBTests --granular      ne lance que les tests de CCB Granular
 
 #include "TestCommon.h"
 
@@ -17,8 +16,6 @@ int main (int argc, char** argv)
         return benchNoise();
     if (argc >= 2 && juce::String (argv[1]) == "--bench-reverb")
         return benchReverb();
-    if (argc >= 2 && juce::String (argv[1]) == "--granular")
-        return runGranularTests() == 0 ? 0 : 1;
     if (argc >= 2 && juce::String (argv[1]) == "--reverb")
         return runReverbTests() == 0 ? 0 : 1;
 
@@ -37,7 +34,6 @@ int main (int argc, char** argv)
         renderCrush (dir, dry, fs);
         renderFilter (dir, dry, fs);
         renderReverb (dir, dry, fs);
-        renderGranular (dir, dry, fs);
         return 0;
     }
 
@@ -55,8 +51,6 @@ int main (int argc, char** argv)
     failures += runFilterTests();
     std::printf ("\n");
     failures += runReverbTests();
-    std::printf ("\n");
-    failures += runGranularTests();
 
     std::printf ("\n%s (%d echec%s)\n", failures == 0 ? "TOUT PASSE" : "DES TESTS ECHOUENT",
                  failures, failures > 1 ? "s" : "");
