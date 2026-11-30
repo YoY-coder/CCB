@@ -378,6 +378,43 @@ int runGranularTests()
                && std::abs (syncScanMultiple (-0.5f) + 0.5f) < 1.0e-6f, "Sync : Scan en multiples du tempo, Arret au centre");
     }
 
+    // --- Filtre de lane (coupe-bas / coupe-haut) ---------------------------------------
+    {
+        auto level = [] (float lowCut, float highCut)
+        {
+            GranularEngine e;
+            auto s = baseSettings();
+            auto& L = s.lanes[0];
+            L.mute = false; L.sizeMs = 200.0f; L.density = 10.0f; L.lowCut = lowCut; L.highCut = highCut;
+            e.setSettings (s);
+            e.prepare (fs, block);
+            e.getBank().set (0, makeSine (4.0));
+            auto out = play (e, { 60 }, 0.8);
+            return rms (out, (int) (0.4 * fs), (int) (0.3 * fs));
+        };
+        const float open = level (20.0f, 20000.0f), lc = level (2000.0f, 20000.0f), hc = level (20.0f, 60.0f);
+        check (open > 0.05f && lc < open * 0.03f && hc < open * 0.03f,
+               "Filtre de lane : coupe-bas 2 kHz et coupe-haut 60 Hz eteignent un Do 261 Hz ("
+                   + juce::String (juce::Decibels::gainToDecibels (lc / open), 1) + " / "
+                   + juce::String (juce::Decibels::gainToDecibels (hc / open), 1) + " dB)");
+        check (std::abs (level (20.0f, 20000.0f) / open - 1.0f) < 0.02f, "Filtre de lane grand ouvert : niveau inchange");
+    }
+
+    // --- Plafond de grains ---------------------------------------------------------------
+    {
+        GranularEngine e;
+        auto s = baseSettings();
+        auto& L = s.lanes[0];
+        L.mute = false; L.sizeMs = 600.0f; L.density = 200.0f; L.cloud = false;
+        e.setSettings (s);
+        e.prepare (fs, block);
+        e.getBank().set (0, makeSine (4.0));
+        play (e, { 60 }, 0.8);
+        GranularEngine::GrainEvent ev[1024];
+        const int n = e.popGrainEvents (ev, 1024);
+        check (n > 140, "Plafond de grains remonte : 200 grains/s de 600 ms passent (" + juce::String (n) + " grains en 0.8 s)");
+    }
+
     // --- v3 : warp -------------------------------------------------------------------
     {
         // Boucle de batterie synthetique a 100 BPM, 2 mesures

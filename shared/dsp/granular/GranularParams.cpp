@@ -130,11 +130,11 @@ void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
 
     // --- Enveloppe ------------------------------------------------------------
     const auto timeAttr = FloatAttr().withStringFromValueFunction ([] (float v, int) { return msText (v); });
-    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envAttack, 1 }, "Attack", skewed (0.0f, 8000.0f, 500.0f), 20.0f, timeAttr));
+    layout.add (std::make_unique<Float> (juce::ParameterID { ids::envAttack, 1 }, "Attack", skewed (0.0f, 8000.0f, 500.0f), 0.0f, timeAttr));
     layout.add (std::make_unique<Float> (juce::ParameterID { ids::envHold, 1 }, "Hold", skewed (0.0f, 8000.0f, 500.0f), 0.0f, timeAttr));
     layout.add (std::make_unique<Float> (juce::ParameterID { ids::envDecay, 1 }, "Decay", skewed (1.0f, 8000.0f, 600.0f), 450.0f, timeAttr));
     layout.add (std::make_unique<Float> (juce::ParameterID { ids::envSustain, 1 }, "Sustain",
-                                         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 70.0f,
+                                         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
                                          FloatAttr().withStringFromValueFunction ([] (float v, int) { return pct (v); })));
     layout.add (std::make_unique<Float> (juce::ParameterID { ids::envRelease, 1 }, "Release", skewed (1.0f, 8000.0f, 800.0f), 1200.0f, timeAttr));
     const auto curveAttr = FloatAttr().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2); });
@@ -180,7 +180,7 @@ void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
                                                    if (std::abs (s) < 1.0e-6f) return juce::String (juce::CharPointer_UTF8 ("Arr\xc3\xaat"));
                                                    return (s < 0 ? "-x" : "+x") + juce::String (std::abs (s), 2); })));
         layout.add (std::make_unique<Float> (id (ids::spray), nm ("Spray"),
-                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 10.0f, pctAttr));
+                                             juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f, pctAttr));
         layout.add (std::make_unique<Float> (id (ids::size), nm ("Size"), skewed (1.0f, 2000.0f, 120.0f), 120.0f,
                                              FloatAttr().withStringFromValueFunction ([] (float v, int) { return msText (v); })));
         layout.add (std::make_unique<Float> (id (ids::density), nm ("Density"), skewed (0.5f, 200.0f, 15.0f), 15.0f,
@@ -238,6 +238,14 @@ void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
                                              FloatAttr().withStringFromValueFunction ([] (float v, int) { return juce::String (v, 2) + " BPM"; })));
         layout.add (std::make_unique<Choice> (id (ids::grid), nm ("Grid"), gridNames, 4,
                                               juce::AudioParameterChoiceAttributes().withAutomatable (false)));
+
+        // --- Retours du premier essai ---
+        const auto hzAttr = FloatAttr().withStringFromValueFunction ([] (float v, int)
+            { return v >= 1000.0f ? juce::String (v / 1000.0f, v >= 10000.0f ? 1 : 2) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz"; });
+        layout.add (std::make_unique<Float> (id (ids::lowCut), nm ("Low Cut"), skewed (20.0f, 20000.0f, 640.0f), 20.0f, hzAttr));
+        layout.add (std::make_unique<Float> (id (ids::highCut), nm ("High Cut"), skewed (20.0f, 20000.0f, 640.0f), 20000.0f, hzAttr));
+        layout.add (std::make_unique<Bool> (id (ids::fold), nm ("Folded"), false,
+                                            juce::AudioParameterBoolAttributes().withAutomatable (false)));
     }
 }
 

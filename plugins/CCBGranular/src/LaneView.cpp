@@ -493,14 +493,16 @@ void LaneScreen::mouseMove (const juce::MouseEvent& e)
 //==============================================================================
 LaneView::LaneView (CCBGranularProcessor& p, int l)
     : screen (p, l), proc (p), lane (l), colour (palette::lane (l)),
-      tuneSt (p.getState(), ids::lane (l, ids::tuneSt), "Accord",
+      tuneSt (p.getState(), ids::lane (l, ids::tuneSt), "Acc.",
               u8 ("Accord du sample en demi-tons, pour le remettre dans la bonne tonalit\xc3\xa9 (glisser, molette)."), colour,
               [] (float v) { const int s = juce::roundToInt (v); return (s > 0 ? "+" : "") + juce::String (s) + " st"; }),
       tuneCt (p.getState(), ids::lane (l, ids::tuneCt), "", u8 ("Accord fin du sample en centi\xc3\xa8mes."), colour,
               [] (float v) { const int s = juce::roundToInt (v); return (s > 0 ? "+" : "") + juce::String (s) + " ct"; }),
       mute (p.getState(), ids::lane (l, ids::mute), "M", "Mute", colour),
       solo (p.getState(), ids::lane (l, ids::solo), "S", "Solo", colour),
-      volume (p.getState(), ids::lane (l, ids::volume), "Vol", "Volume de la lane", colour, 34, 70),
+      volume (p.getState(), ids::lane (l, ids::volume), "Vol", "Volume de la lane", colour, 30, 62),
+      panKnob (p.getState(), ids::lane (l, ids::pan), "Panoramique de la lane (double-clic : centre).", colour, true),
+      laneFilter (p.getState(), ids::lane (l, ids::lowCut), ids::lane (l, ids::highCut), colour),
       key (p.getState(), ids::lane (l, ids::key), "Key",
            u8 ("Allum\xc3\xa9 : la note jou\xc3\xa9""e transpose les grains. \xc3\x89teint : hauteur fixe, un seul nuage tant qu'une touche est tenue."), colour),
       sync (p.getState(), ids::lane (l, ids::sync), "Sync",
@@ -527,14 +529,12 @@ LaneView::LaneView (CCBGranularProcessor& p, int l)
       window (p.getState(), ids::lane (l, ids::window), u8 ("Fen\xc3\xaatre"), u8 ("Forme d'un grain : Hann, Gauss, Triangle, Trap\xc3\xa8ze, Percu."), colour),
       shape (p.getState(), ids::lane (l, ids::shape), "Forme",
              u8 ("D\xc3\xa9place le sommet du grain : \xc3\xa0 gauche attaque s\xc3\xa8""che, \xc3\xa0 droite attaque lente."), colour),
-      pitch (p.getState(), ids::lane (l, ids::pitch), "Pitch", "Transposition des grains en demi-tons.", colour, true),
       random (p.getState(), ids::lane (l, ids::random), u8 ("Al\xc3\xa9""a"),
               u8 ("D\xc3\xa9""saccord al\xc3\xa9""atoire de chaque grain, en centi\xc3\xa8mes. Avec Q : arrondi sur la gamme."), colour),
       octave (p.getState(), ids::lane (l, ids::octave), "Octave",
               u8 ("Midi : rien. Gauche : chance qu'un grain sorte une octave plus bas. Droite : une octave plus haut."), colour, true),
       reverse (p.getState(), ids::lane (l, ids::reverse), "Reverse", u8 ("Probabilit\xc3\xa9 qu'un grain soit lu \xc3\xa0 l'envers."), colour),
       spread (p.getState(), ids::lane (l, ids::spread), "Spread", u8 ("Panoramique al\xc3\xa9""atoire de chaque grain."), colour),
-      pan (p.getState(), ids::lane (l, ids::pan), "Pan", "Panoramique de la lane.", colour, true),
       colorDose (p.getState(), ids::lane (l, ids::colorDose), "Dose", u8 ("Probabilit\xc3\xa9 qu'un grain passe par une couleur CCB."), colour),
       colorInt (p.getState(), ids::lane (l, ids::colorInt), u8 ("Intensit\xc3\xa9"), "Force de la couleur sur les grains choisis.", colour),
       quant (p.getState(), ids::lane (l, ids::quant), "Q", u8 ("Q : l'al\xc3\xa9""a tombe sur les notes de la gamme (choisie en haut)."), colour),
@@ -544,14 +544,15 @@ LaneView::LaneView (CCBGranularProcessor& p, int l)
       colorFilter (p.getState(), ids::lane (l, ids::colorFilter), "Filter", u8 ("Passe-bas r\xc3\xa9sonant \xc3\xa0 une fr\xc3\xa9quence tir\xc3\xa9""e au sort."), colour)
 {
     for (auto* c : std::initializer_list<juce::Component*> { &screen, &fileButton, &clearButton, &tuneSt, &tuneCt, &volume, &mute, &solo,
+                                                             &panKnob, &laneFilter, &foldButton,
                                                              &key, &sync, &cloud, &freeze, &warp, &warpMode, &bpm, &grid })
         addAndMakeVisible (c);
 
     groups = {
         { "Lecture", { &position, &scan, &spray } },
         { "Grain", { &size, &density, &window, &shape } },
-        { "Hauteur", { &pitch, &random, &quant, &octave, &reverse } },
-        { "Espace", { &spread, &pan } },
+        { "Hauteur", { &random, &quant, &octave, &reverse } },
+        { "Espace", { &spread } },
         { u8 ("Grains color\xc3\xa9s"), { &colorDose, &colorInt, &colorTape } },
     };
     for (auto& gr : groups)
@@ -572,6 +573,14 @@ LaneView::LaneView (CCBGranularProcessor& p, int l)
         const float a = std::abs (m);
         const juce::String txt = a >= 1.0f ? u8 ("\xc3\x97") + juce::String ((int) a) : u8 ("\xc3\x97") + "1/" + juce::String (juce::roundToInt (1.0f / a));
         return (m < 0 ? u8 ("\xe2\x97\x82 ") : juce::String()) + txt;
+    };
+
+    foldButton.setColour (juce::TextButton::buttonOnColourId, colour);
+    foldButton.setTooltip (u8 ("Replier / d\xc3\xa9plier la lane"));
+    foldButton.onClick = [this]
+    {
+        if (auto* f = proc.getState().getParameter (ids::lane (lane, ids::fold)))
+            setParam (f, isFolded() ? 0.0f : 1.0f);
     };
 
     fileButton.setColour (juce::TextButton::buttonOnColourId, colour);
@@ -596,17 +605,33 @@ void LaneView::updateFileButton()
     clearButton.setVisible (s != nullptr);
 }
 
+bool LaneView::isFolded() const
+{
+    return proc.getState().getRawParameterValue (ids::lane (lane, ids::fold))->load() > 0.5f;
+}
+
 void LaneView::updateVisibility()
 {
     auto& st = proc.getState();
+    shownFold = isFolded();
+    foldButton.setButtonText (shownFold ? juce::String (CharPointer_UTF8 ("\xe2\x96\xb8")) : juce::String (CharPointer_UTF8 ("\xe2\x96\xbe")));
     shownSync = st.getRawParameterValue (ids::lane (lane, ids::sync))->load() > 0.5f;
     shownWarp = st.getRawParameterValue (ids::lane (lane, ids::warp))->load() > 0.5f;
-    size.setVisible (! shownSync);
-    sizeDiv.setVisible (shownSync);
-    density.setVisible (! shownSync);
-    densDiv.setVisible (shownSync);
-    warpMode.setVisible (shownWarp);
-    grid.setVisible (shownWarp);
+    // Lane repliee : seul l'en-tete reste
+    const bool open = ! shownFold;
+    for (auto* c : std::initializer_list<juce::Component*> { &screen, &key, &sync, &cloud, &freeze, &warp, &bpm })
+        c->setVisible (open);
+    for (auto& gr : groups)
+        for (auto* c : gr.items)
+            c->setVisible (open);
+    for (auto* c : std::initializer_list<juce::Component*> { &colorCrush, &colorDrive, &colorFilter })
+        c->setVisible (open);
+    size.setVisible (open && ! shownSync);
+    sizeDiv.setVisible (open && shownSync);
+    density.setVisible (open && ! shownSync);
+    densDiv.setVisible (open && shownSync);
+    warpMode.setVisible (open && shownWarp);
+    grid.setVisible (open && shownWarp);
 }
 
 void LaneView::chooseFile()
@@ -648,26 +673,32 @@ void LaneView::tick (float seconds)
     auto& st = proc.getState();
     const bool syncNow = st.getRawParameterValue (ids::lane (lane, ids::sync))->load() > 0.5f;
     const bool warpNow = st.getRawParameterValue (ids::lane (lane, ids::warp))->load() > 0.5f;
-    if (v != shownVersion || syncNow != shownSync || warpNow != shownWarp)
+    const bool foldNow = isFolded();
+    if (v != shownVersion || syncNow != shownSync || warpNow != shownWarp || foldNow != shownFold)
     {
+        const bool foldChanged = foldNow != shownFold;
         shownVersion = v;
         updateFileButton();
         updateVisibility();
         resized();
+        if (foldChanged && onFoldChanged)
+            onFoldChanged();
     }
-    screen.advance (seconds);
+    if (! shownFold)
+        screen.advance (seconds);
 }
 
 void LaneView::paint (juce::Graphics& g)
 {
+    const float barTop = shownFold ? 8.0f : 14.0f, barH = (float) getHeight() - (shownFold ? 16.0f : 28.0f);
     g.setColour (colour.withAlpha (0.8f));
-    g.fillRect (0.0f, 14.0f, 2.0f, (float) getHeight() - 28.0f);
+    g.fillRect (0.0f, barTop, 2.0f, barH);
     g.setColour (colour.withAlpha (0.18f));
-    g.fillRect (0.0f, 14.0f, 6.0f, (float) getHeight() - 28.0f);
+    g.fillRect (0.0f, barTop, 6.0f, barH);
 
     g.setFont (CCBLookAndFeel::titleFont (17.0f));
     g.setColour (colour);
-    g.drawText ("LANE " + juce::String (lane + 1), juce::Rectangle<int> (18, 6, 90, 28), juce::Justification::centredLeft);
+    g.drawText ("LANE " + juce::String (lane + 1), juce::Rectangle<int> (46, 6, 80, 28), juce::Justification::centredLeft);
 
     g.setFont (CCBLookAndFeel::titleFont (11.5f));
     g.setColour (colours::dim);
@@ -682,26 +713,37 @@ void LaneView::resized()
 {
     auto area = getLocalBounds().withTrimmedLeft (18).withTrimmedRight (14);
 
-    // En-tete : sample, accord / volume, M, S
-    auto head = area.removeFromTop (40).withTrimmedTop (6).withTrimmedBottom (6);
-    head.removeFromLeft (90);
-    const int fileW = juce::jlimit (150, 320, juce::GlyphArrangement::getStringWidthInt (CCBLookAndFeel::titleFont (14.0f), fileButton.getButtonText()) + 34);
+    // En-tete : repli, sample, accord / filtre de lane, pan, volume, M, S
+    auto head = area.removeFromTop (headerH).withTrimmedTop (6).withTrimmedBottom (6);
+    foldButton.setBounds (head.removeFromLeft (24));
+    head.removeFromLeft (96);
+    const int fileW = juce::jlimit (150, 280, juce::GlyphArrangement::getStringWidthInt (CCBLookAndFeel::titleFont (14.0f), fileButton.getButtonText()) + 34);
     fileButton.setBounds (head.removeFromLeft (fileW));
     head.removeFromLeft (4);
     if (clearButton.isVisible())
         clearButton.setBounds (head.removeFromLeft (28));
     else
         head.removeFromLeft (28);
-    head.removeFromLeft (16);
-    tuneSt.setBounds (head.removeFromLeft (142));
-    head.removeFromLeft (4);
-    tuneCt.setBounds (head.removeFromLeft (70));
+    head.removeFromLeft (14);
+    tuneSt.setBounds (head.removeFromLeft (100));
+    head.removeFromLeft (3);
+    tuneCt.setBounds (head.removeFromLeft (58));
 
-    solo.setBounds (head.removeFromRight (30));
+    solo.setBounds (head.removeFromRight (28));
     head.removeFromRight (4);
-    mute.setBounds (head.removeFromRight (30));
-    head.removeFromRight (14);
-    volume.setBounds (head.removeFromRight (240));
+    mute.setBounds (head.removeFromRight (28));
+    head.removeFromRight (12);
+    volume.setBounds (head.removeFromRight (176));
+    head.removeFromRight (6);
+    panKnob.setBounds (head.removeFromRight (30).withSizeKeepingCentre (30, 30));
+    head.removeFromRight (10);
+    laneFilter.setBounds (head.removeFromRight (150));
+
+    if (shownFold)
+    {
+        groupLabels.clear();
+        return;
+    }
 
     // Potards en bas, ecran au milieu
     auto knobs = area.removeFromBottom (108);

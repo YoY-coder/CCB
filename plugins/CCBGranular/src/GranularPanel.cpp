@@ -28,6 +28,13 @@ namespace
 
 GranularPanel::GranularPanel (CCBGranularProcessor& p)
     : proc (p),
+      presets ([&p] { return p.getPresetName(); },
+               [&p] { return p.getPresetList(); },
+               [&p] (const juce::File& f) { p.loadPreset (f); },
+               [&p] (const juce::File& f) { return p.savePreset (f); },
+               [&p] (int d) { p.stepPreset (d); },
+               [&p] { return p.getPresetFile(); },
+               [] { return CCBGranularProcessor::getPresetFolder(); }),
       playMode (p.getState(), ids::playMode, "Jeu", { "Poly", "Mono", "Legato" },
                 CharPointer_UTF8 ("Poly : une voix par note. Mono : une seule voix. Legato : une seule voix, sans r\xc3\xa9""attaque quand les notes se chevauchent."), W),
       voices (p.getState(), ids::voices, "Voix", "Nombre de voix en Poly (glisser, molette).", W,
@@ -56,14 +63,23 @@ GranularPanel::GranularPanel (CCBGranularProcessor& p)
       autoGain (p.getState(), FIDs::autoGain, "Auto Gain", CharPointer_UTF8 ("Garde un niveau constant quand le Drive monte."), V),
       analyzer (p.getState(), CCBGranularProcessor::analyzerID, "Analyseur", "Spectre de la sortie en fond.", V),
       bypass (p.getState(), FIDs::bypass, "Bypass", "Contourne le filtre.", V),
-      oversampling (p.getState(), FIDs::oversampling, "", { "1x", "2x", "4x" }, CharPointer_UTF8 ("Sur\xc3\xa9""chantillonnage du filtre."), V)
+      oversampling (p.getState(), FIDs::oversampling, "", { "1x", "2x", "4x" }, CharPointer_UTF8 ("Sur\xc3\xa9""chantillonnage du filtre."), V),
+      mbOn (p.getState(), ccb::MultibandProcessor::IDs::on, "On", "Allume le multibande (fin de chaine).", W),
+      bandMeters (p.getMultiband()),
+      mbAmount (p.getState(), ccb::MultibandProcessor::IDs::amount, "Amount", "Dosage (en parallele).", W),
+      mbStyle (p.getState(), ccb::MultibandProcessor::IDs::style, "Style", CharPointer_UTF8 ("De la compression multibande classique \xc3\xa0 l'\xc3\xa9""crasement fa\xc3\xa7on OTT."), W),
+      mbTime (p.getState(), ccb::MultibandProcessor::IDs::time, "Time", "Vitesse (rapide a gauche, lent a droite).", W),
+      mbInput (p.getState(), ccb::MultibandProcessor::IDs::input, "Input", CharPointer_UTF8 ("Niveau d'entr\xc3\xa9""e."), W, true),
+      mbOutput (p.getState(), ccb::MultibandProcessor::IDs::output, "Output", "Niveau de sortie.", W, true)
 {
     for (int i = 0; i < numLanes; ++i)
     {
         lanes[(size_t) i] = std::make_unique<LaneView> (p, i);
+        lanes[(size_t) i]->onFoldChanged = [this] { resized(); };
         addAndMakeVisible (*lanes[(size_t) i]);
     }
     for (auto* c : std::initializer_list<juce::Component*> {
+             &presets, &mbOn, &bandMeters, &mbAmount, &mbStyle, &mbTime, &mbInput, &mbOutput,
              &playMode, &voices, &glide, &scaleRoot, &scaleType, &scaleKeys, &master,
              &envScreen, &attack, &hold, &decay, &sustain, &release,
              &filterMode, &filterScreen, &drive, &drift, &fSpread, &mix, &fineButton,
@@ -95,6 +111,12 @@ void GranularPanel::tick (float seconds)
     for (auto& l : lanes)
         l->tick (seconds);
     filterScreen.advance (seconds);
+    bandMeters.repaint();
+    if (proc.getPresetName() != shownPreset)
+    {
+        shownPreset = proc.getPresetName();
+        presets.refresh();
+    }
 
     const int v = engine.getActiveVoices();
     if (v != shownVoices)
@@ -117,9 +139,11 @@ void GranularPanel::paint (juce::Graphics& g)
 
     g.setFont (CCBLookAndFeel::titleFont (22.0f));
     g.setColour (colours::frost);
-    g.drawText ("CCB", juce::Rectangle<float> (22.0f, 0.0f, 60.0f, top.getHeight()), juce::Justification::centredLeft);
+    g.drawText ("CCB", juce::Rectangle<float> (22.0f, 0.0f, 60.0f, 50.0f), juce::Justification::centredLeft);
     g.setColour (colours::dim);
-    g.drawText ("GRANULAR", juce::Rectangle<float> (78.0f, 0.0f, 160.0f, top.getHeight()), juce::Justification::centredLeft);
+    g.drawText ("GRANULAR", juce::Rectangle<float> (78.0f, 0.0f, 160.0f, 50.0f), juce::Justification::centredLeft);
+    g.setColour (colours::panelEdge.withAlpha (0.6f));
+    g.fillRect (juce::Rectangle<float> (16.0f, 50.0f, top.getWidth() - 32.0f, 1.0f));
 
     // Voix actives
     g.setFont (CCBLookAndFeel::titleFont (11.5f));
@@ -160,65 +184,84 @@ void GranularPanel::paint (juce::Graphics& g)
     };
     title (envArea, "ENVELOPPE", "AHDSR", colours::dim);
     title (filterArea, "FILTRE", "CCB FILTER", V);
+    title (mbArea, "MULTIBANDE", "", colours::dim);
+    g.setColour (colours::panelEdge);
+    g.fillRect (juce::Rectangle<float> (cx, (float) mbArea.getY() - 9.0f, (float) columnW, 1.0f));
 }
 
 void GranularPanel::resized()
 {
     auto area = getLocalBounds();
 
-    // --- Barre du haut ----------------------------------------------------------
-    auto top = area.removeFromTop (topH).reduced (16, 9);
-    top.removeFromLeft (196);
-    playMode.setBounds (top.removeFromLeft (200));
-    top.removeFromLeft (12);
-    voices.setBounds (top.removeFromLeft (90).withTrimmedTop (20).withHeight (28));
-    top.removeFromLeft (16);
-    glide.setBounds (top.removeFromLeft (176).withTrimmedTop (20).withHeight (28));
-    top.removeFromLeft (20);
-    scaleRoot.setBounds (top.removeFromLeft (96));
-    top.removeFromLeft (6);
-    scaleType.setBounds (top.removeFromLeft (156).withTrimmedTop (20));
-    top.removeFromLeft (8);
-    scaleKeys.setBounds (top.removeFromLeft (144).withTrimmedTop (20));
-    ledArea = top.removeFromRight (118);
-    top.removeFromRight (18);
-    master.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth())).withTrimmedTop (20).withHeight (28));
+    // --- Barre du haut : ligne 1 (logo, presets, master, voix), ligne 2 (jeu, gamme) -----
+    auto top = area.removeFromTop (topH);
+    auto row1 = top.removeFromTop (50).reduced (16, 9);
+    row1.removeFromLeft (196);
+    presets.setBounds (row1.removeFromLeft (560));
+    ledArea = row1.removeFromRight (118);
+    ledArea = ledArea.withY (4).withHeight (42);
+    row1.removeFromRight (24);
+    master.setBounds (row1.removeFromRight (240).withSizeKeepingCentre (240, 28));
 
-    // --- Colonne de droite -------------------------------------------------------
+    auto row2 = top.reduced (16, 4);
+    playMode.setBounds (row2.removeFromLeft (220));
+    row2.removeFromLeft (20);
+    voices.setBounds (row2.removeFromLeft (96).withTrimmedTop (20).withHeight (28));
+    row2.removeFromLeft (20);
+    glide.setBounds (row2.removeFromLeft (220).withTrimmedTop (20).withHeight (28));
+    row2.removeFromLeft (30);
+    scaleRoot.setBounds (row2.removeFromLeft (110));
+    row2.removeFromLeft (6);
+    scaleType.setBounds (row2.removeFromLeft (180).withTrimmedTop (20));
+    row2.removeFromLeft (10);
+    scaleKeys.setBounds (row2.removeFromLeft (168).withTrimmedTop (20));
+
+    // --- Colonne de droite : enveloppe, filtre, multibande ----------------------------
     auto col = area.removeFromRight (columnW).reduced (18, 0);
-    envArea = col.removeFromTop (330).withTrimmedTop (16);
+    envArea = col.removeFromTop (262).withTrimmedTop (12);
     {
-        auto e = envArea.withTrimmedTop (28);
-        envScreen.setBounds (e.removeFromTop (186));
-        e.removeFromTop (8);
-        auto row = e.removeFromTop (96);
+        auto e = envArea.withTrimmedTop (26);
+        envScreen.setBounds (e.removeFromTop (130));
+        e.removeFromTop (6);
+        auto row = e.removeFromTop (90);
         const int w = row.getWidth() / 5;
         for (auto* k : { &attack, &hold, &decay, &sustain, &release })
             k->setBounds (row.removeFromLeft (w));
     }
-    filterArea = col.withTrimmedTop (16);
+    mbArea = col.removeFromBottom (196).withTrimmedTop (16);
     {
-        auto f = filterArea.withTrimmedTop (28);
-        filterMode.setBounds (f.removeFromTop (52));
-        f.removeFromTop (6);
+        auto m = mbArea;
+        mbOn.setBounds (m.removeFromTop (22).removeFromRight (56));
+        m.removeFromTop (6);
+        bandMeters.setBounds (m.removeFromTop (48));
+        m.removeFromTop (4);
+        auto row = m.removeFromTop (90);
+        const int w = row.getWidth() / 5;
+        for (auto* k : { &mbAmount, &mbStyle, &mbTime, &mbInput, &mbOutput })
+            k->setBounds (row.removeFromLeft (w));
+    }
+    filterArea = col.withTrimmedTop (16).withTrimmedBottom (8);
+    {
+        auto f = filterArea.withTrimmedTop (26);
+        filterMode.setBounds (f.removeFromTop (50));
+        f.removeFromTop (4);
         const bool fine = fineButton.getToggleState();
-        const int screenH = fine ? 216 : 320;
-        filterScreen.setBounds (f.removeFromTop (screenH));
-        f.removeFromTop (10);
-        auto row = f.removeFromTop (96);
+        auto bottom = f.removeFromBottom (fine ? 230 : 126);
+        filterScreen.setBounds (f.withTrimmedBottom (6));
+        auto row = bottom.removeFromTop (90);
         const int w = row.getWidth() / 4;
         for (auto* k : { &drive, &drift, &fSpread, &mix })
             k->setBounds (row.removeFromLeft (w));
-        f.removeFromTop (8);
-        fineButton.setBounds (f.removeFromTop (30).removeFromLeft (170));
-        f.removeFromTop (10);
+        bottom.removeFromTop (6);
+        fineButton.setBounds (bottom.removeFromTop (28).removeFromLeft (170));
         for (auto* c : std::initializer_list<juce::Component*> { &resComp, &output, &autoGain, &analyzer, &bypass, &oversampling })
             c->setVisible (fine);
         if (fine)
         {
-            auto r = f.removeFromTop (96);
-            resComp.setBounds (r.removeFromLeft (80));
-            output.setBounds (r.removeFromLeft (80));
+            bottom.removeFromTop (8);
+            auto r = bottom.removeFromTop (90);
+            resComp.setBounds (r.removeFromLeft (76));
+            output.setBounds (r.removeFromLeft (76));
             r.removeFromLeft (8);
             auto toggles = r.removeFromTop (30);
             autoGain.setBounds (toggles.removeFromLeft (r.getWidth() / 2).reduced (2, 0));
@@ -229,10 +272,46 @@ void GranularPanel::resized()
         }
     }
 
-    // --- Lanes ---------------------------------------------------------------------
-    const int laneH = area.getHeight() / numLanes;
+    // --- Lanes : une lane repliee ne garde que son en-tete, les autres se partagent la place
+    int open = 0;
+    for (auto& l : lanes) open += l->isFolded() ? 0 : 1;
+    const int foldedH = LaneView::headerH + 4;
+    const int openH = open > 0 ? (area.getHeight() - (numLanes - open) * foldedH) / open : 0;
     for (int i = 0; i < numLanes; ++i)
-        lanes[(size_t) i]->setBounds (i == numLanes - 1 ? area : area.removeFromTop (laneH));
+    {
+        auto& l = lanes[(size_t) i];
+        const bool last = i == numLanes - 1;
+        const int h = l->isFolded() ? foldedH : openH;
+        l->setBounds (last && ! l->isFolded() ? area : area.removeFromTop (h));
+    }
+}
+
+void GranularPanel::BandMeters::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    const char* names[] = { "BAS", "MED", "HAUT" };
+    const float rowH = b.getHeight() / 3.0f;
+    const float labelW = 40.0f, valueW = 58.0f;
+    for (int i = 0; i < 3; ++i)
+    {
+        auto r = juce::Rectangle<float> (b.getX(), b.getY() + rowH * (float) i, b.getWidth(), rowH).reduced (0.0f, 2.0f);
+        g.setFont (CCBLookAndFeel::titleFont (11.0f));
+        g.setColour (colours::dim);
+        g.drawText (names[i], r.removeFromLeft (labelW), juce::Justification::centredLeft);
+        const float db = mb.getBandGainDb (i);
+        g.setFont (CCBLookAndFeel::monoFont (11.5f));
+        g.setColour (colours::text);
+        g.drawText ((db > 0.05f ? "+" : "") + juce::String (db, 1) + " dB", r.removeFromRight (valueW), juce::Justification::centredRight);
+        r = r.reduced (4.0f, 2.0f);
+        g.setColour (colours::panel);
+        g.fillRoundedRectangle (r, 2.0f);
+        const float mid = r.getCentreX();
+        const float w = juce::jlimit (-1.0f, 1.0f, db / 18.0f) * r.getWidth() * 0.5f;
+        g.setColour ((db >= 0.0f ? colours::acid : colours::violet).withAlpha (0.85f));
+        g.fillRect (juce::Rectangle<float> (juce::jmin (mid, mid + w), r.getY(), std::abs (w), r.getHeight()));
+        g.setColour (colours::line);
+        g.fillRect (mid, r.getY() - 1.0f, 1.0f, r.getHeight() + 2.0f);
+    }
 }
 
 juce::StringArray GranularPanel::findLayoutProblems() const

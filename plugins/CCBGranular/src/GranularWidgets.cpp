@@ -21,7 +21,7 @@ namespace
     {
         auto t = p->getCurrentValueAsText();
         const auto unit = p->getLabel();
-        return unit.isEmpty() ? t : t + " " + unit;
+        return unit.isEmpty() || t.endsWith (unit) ? t : t + " " + unit;
     }
 }
 
@@ -195,6 +195,263 @@ ParamTwoState::ParamTwoState (juce::AudioProcessorValueTreeState& state, const j
         setToggleState (true, juce::dontSendNotification);
         attachment->setValueAsCompleteGesture (isOn ? 0.0f : 1.0f);
     };
+}
+
+//==============================================================================
+MiniKnob::MiniKnob (juce::AudioProcessorValueTreeState& state, const juce::String& paramID, const juce::String& tooltip,
+                    juce::Colour accent, bool bipolar)
+{
+    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    slider.setColour (juce::Slider::rotarySliderFillColourId, accent);
+    slider.setRotaryParameters (juce::degreesToRadians (225.0f), juce::degreesToRadians (495.0f), true);
+    slider.setMouseDragSensitivity (CCBFineSlider::normalSensitivity);
+    slider.getProperties().set ("bipolar", bipolar);
+    slider.setTooltip (tooltip);
+    slider.setPopupDisplayEnabled (true, true, nullptr);
+    slider.setAlpha (0.0f);   // invisible mais cliquable : le potard est dessine par MiniKnob::paint
+    slider.onValueChange = [this] { repaint(); };
+    addAndMakeVisible (slider);
+    colour = accent;
+    isBipolar = bipolar;
+    attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (state, paramID, slider);
+    if (auto* p = state.getParameter (paramID))
+        slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
+}
+
+void MiniKnob::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (1.5f);
+    const float r = juce::jmin (b.getWidth(), b.getHeight()) * 0.5f;
+    const auto c = b.getCentre();
+    const float a0 = juce::degreesToRadians (225.0f), a1 = juce::degreesToRadians (495.0f);
+    const float pos = (float) slider.valueToProportionOfLength (slider.getValue());
+    const float ang = a0 + pos * (a1 - a0);
+    juce::Path track;
+    track.addCentredArc (c.x, c.y, r - 1.5f, r - 1.5f, 0.0f, a0, a1, true);
+    g.setColour (ccb::colours::line);
+    g.strokePath (track, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    const float from = isBipolar ? (a0 + a1) * 0.5f : a0;
+    if (std::abs (ang - from) > 0.02f)
+    {
+        juce::Path v;
+        v.addCentredArc (c.x, c.y, r - 1.5f, r - 1.5f, 0.0f, juce::jmin (from, ang), juce::jmax (from, ang), true);
+        ccb::CCBLookAndFeel::strokeGlow (g, v, colour, 2.0f, slider.isMouseOverOrDragging() ? 1.2f : 0.6f);
+    }
+    g.setColour (juce::Colour (0xff151821));
+    g.fillEllipse (c.x - r * 0.55f, c.y - r * 0.55f, r * 1.1f, r * 1.1f);
+    juce::Path needle;
+    needle.startNewSubPath (c.getPointOnCircumference (r * 0.1f, ang));
+    needle.lineTo (c.getPointOnCircumference (r * 0.55f, ang));
+    g.setColour (slider.isMouseOverOrDragging() ? colour : ccb::colours::frost);
+    g.strokePath (needle, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+//==============================================================================
+LaneFilterMini::LaneFilterMini (juce::AudioProcessorValueTreeState& state, const juce::String& lowID, const juce::String& highID,
+                                juce::Colour a)
+    : low (state.getParameter (lowID)), high (state.getParameter (highID)), accent (a)
+{
+    setTooltip (juce::CharPointer_UTF8 ("Filtre de la lane : tire le n\xc5\x93ud de gauche (coupe-bas) ou de droite (coupe-haut). "
+                                        "Double-clic : grand ouvert."));
+    lowAtt = std::make_unique<juce::ParameterAttachment> (*low, [this] (float) { repaint(); });
+    highAtt = std::make_unique<juce::ParameterAttachment> (*high, [this] (float) { repaint(); });
+}
+
+float LaneFilterMini::xOf (float hz) const
+{
+    return 4.0f + (float) (getWidth() - 8) * std::log (juce::jlimit (20.0f, 20000.0f, hz) / 20.0f) / std::log (1000.0f);
+}
+
+float LaneFilterMini::hzOf (float x) const
+{
+    return 20.0f * std::pow (1000.0f, juce::jlimit (0.0f, 1.0f, (x - 4.0f) / (float) (getWidth() - 8)));
+}
+
+int LaneFilterMini::nodeAt (juce::Point<float> p) const
+{
+    const float lx = xOf (low->convertFrom0to1 (low->getValue())), hx = xOf (high->convertFrom0to1 (high->getValue()));
+    const float dl = std::abs (p.x - lx), dh = std::abs (p.x - hx);
+    if (juce::jmin (dl, dh) > 14.0f)
+        return p.x < (lx + hx) * 0.5f ? 0 : 1;   // ailleurs : le noeud le plus proche du cote clique
+    return dl <= dh ? 0 : 1;
+}
+
+void LaneFilterMini::paint (juce::Graphics& g)
+{
+    auto b = getLocalBounds().toFloat();
+    g.setColour (juce::Colour (0xff06070a));
+    g.fillRoundedRectangle (b, 4.0f);
+    const float lo = low->convertFrom0to1 (low->getValue()), hi = high->convertFrom0to1 (high->getValue());
+    const float top = 6.0f, bottom = b.getHeight() - 3.0f;
+
+    // Courbe : coupe-bas et coupe-haut 24 dB/oct, ecrasee sur ~ 36 dB
+    juce::Path p;
+    for (int x = 2; x <= getWidth() - 2; ++x)
+    {
+        const float f = hzOf ((float) x);
+        const float rl = f / juce::jmax (1.0f, lo), rh = juce::jmax (1.0f, hi) / f;
+        const float db = -10.0f * std::log10 (1.0f + std::pow (rl, -8.0f)) - 10.0f * std::log10 (1.0f + std::pow (rh, -8.0f));
+        const float y = juce::jlimit (top, bottom, top + (-db / 36.0f) * (bottom - top));
+        if (x == 2) p.startNewSubPath ((float) x, y); else p.lineTo ((float) x, y);
+    }
+    auto fill = p;
+    fill.lineTo ((float) getWidth() - 2.0f, bottom);
+    fill.lineTo (2.0f, bottom);
+    fill.closeSubPath();
+    g.setColour (accent.withAlpha (0.12f));
+    g.fillPath (fill);
+    ccb::CCBLookAndFeel::strokeGlow (g, p, accent, 1.3f, 0.6f);
+
+    for (int n = 0; n < 2; ++n)
+    {
+        const float x = xOf (n == 0 ? lo : hi);
+        const bool on = hover == n || dragging == n;
+        g.setColour (on ? accent : juce::Colour (0xff06070a));
+        g.fillEllipse (x - 4.0f, top - 2.0f, 8.0f, 8.0f);
+        g.setColour (accent);
+        g.drawEllipse (x - 4.0f, top - 2.0f, 8.0f, 8.0f, 1.2f);
+    }
+
+    const int shown = dragging >= 0 ? dragging : hover;
+    if (shown >= 0)
+    {
+        g.setFont (ccb::CCBLookAndFeel::monoFont (11.0f));
+        g.setColour (ccb::colours::frost);
+        const auto* prm = shown == 0 ? low : high;
+        g.drawText ((shown == 0 ? "LC " : "HC ") + prm->getCurrentValueAsText(), b.reduced (4.0f, 1.0f),
+                    shown == 0 ? juce::Justification::bottomRight : juce::Justification::bottomLeft);
+    }
+    g.setColour (hover >= 0 ? accent.withAlpha (0.6f) : ccb::colours::line);
+    g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, 1.0f);
+}
+
+void LaneFilterMini::mouseMove (const juce::MouseEvent& e) { hover = nodeAt (e.position); setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); repaint(); }
+void LaneFilterMini::mouseExit (const juce::MouseEvent&) { hover = -1; repaint(); }
+
+void LaneFilterMini::mouseDown (const juce::MouseEvent& e)
+{
+    dragging = nodeAt (e.position);
+    (dragging == 0 ? lowAtt : highAtt)->beginGesture();
+    mouseDrag (e);
+}
+
+void LaneFilterMini::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragging < 0) return;
+    float hz = hzOf (e.position.x);
+    if (dragging == 0) hz = juce::jmin (hz, high->convertFrom0to1 (high->getValue()));
+    else hz = juce::jmax (hz, low->convertFrom0to1 (low->getValue()));
+    (dragging == 0 ? lowAtt : highAtt)->setValueAsPartOfGesture (hz);
+}
+
+void LaneFilterMini::mouseUp (const juce::MouseEvent&)
+{
+    if (dragging >= 0)
+        (dragging == 0 ? lowAtt : highAtt)->endGesture();
+    dragging = -1;
+}
+
+void LaneFilterMini::mouseDoubleClick (const juce::MouseEvent&)
+{
+    lowAtt->setValueAsCompleteGesture (20.0f);
+    highAtt->setValueAsCompleteGesture (20000.0f);
+}
+
+//==============================================================================
+PresetBar::PresetBar (std::function<juce::String()> n, std::function<juce::Array<juce::File>()> l,
+                      std::function<void (const juce::File&)> ld, std::function<bool (const juce::File&)> sv,
+                      std::function<void (int)> st, std::function<juce::File()> cur, std::function<juce::File()> fold)
+    : getName (std::move (n)), getList (std::move (l)), load (std::move (ld)), save (std::move (sv)),
+      step (std::move (st)), current (std::move (cur)), folder (std::move (fold))
+{
+    for (auto* b : { &prev, &next, &nameButton, &saveButton, &saveAsButton })
+    {
+        b->setColour (juce::TextButton::buttonOnColourId, ccb::colours::frost);
+        addAndMakeVisible (b);
+    }
+    prev.setTooltip (juce::CharPointer_UTF8 ("Preset pr\xc3\xa9""c\xc3\xa9""dent"));
+    next.setTooltip ("Preset suivant");
+    nameButton.setTooltip ("Choisir un preset");
+    saveButton.setTooltip (juce::CharPointer_UTF8 ("Enregistrer le preset (samples compris). Nouveau preset : demande un nom."));
+    saveAsButton.setTooltip ("Enregistrer sous un nouveau nom");
+    prev.onClick = [this] { step (-1); refresh(); };
+    next.onClick = [this] { step (1); refresh(); };
+    nameButton.onClick = [this] { showMenu(); };
+    saveButton.onClick = [this]
+    {
+        const auto f = current();
+        if (f.existsAsFile()) { save (f); refresh(); }
+        else saveAs();
+    };
+    saveAsButton.onClick = [this] { saveAs(); };
+    refresh();
+}
+
+void PresetBar::paint (juce::Graphics& g)
+{
+    g.setFont (ccb::CCBLookAndFeel::titleFont (11.5f));
+    g.setColour (ccb::colours::dim);
+    g.drawText ("PRESET", getLocalBounds().removeFromLeft (52), juce::Justification::centredLeft);
+}
+
+void PresetBar::resized()
+{
+    auto r = getLocalBounds();
+    r.removeFromLeft (52);
+    prev.setBounds (r.removeFromLeft (28));
+    r.removeFromLeft (3);
+    saveAsButton.setBounds (r.removeFromRight (96));
+    r.removeFromRight (4);
+    saveButton.setBounds (r.removeFromRight (70));
+    r.removeFromRight (8);
+    next.setBounds (r.removeFromRight (28));
+    r.removeFromRight (3);
+    nameButton.setBounds (r);
+}
+
+void PresetBar::showMenu()
+{
+    juce::PopupMenu m;
+    const auto list = getList();
+    const auto base = folder();
+    const auto cur = current();
+    juce::String lastDir;
+    for (int i = 0; i < list.size(); ++i)
+    {
+        const auto dir = list[i].getParentDirectory().getRelativePathFrom (base);
+        if (dir != "." && dir != lastDir)
+        {
+            m.addSectionHeader (dir);
+            lastDir = dir;
+        }
+        m.addItem (i + 1, list[i].getFileNameWithoutExtension(), true, list[i] == cur);
+    }
+    if (list.isEmpty())
+        m.addItem (-1, juce::CharPointer_UTF8 ("Aucun preset : \xc2\xab Sauver sous \xc2\xbb pour en cr\xc3\xa9""er un"), false);
+    m.addSeparator();
+    m.addItem (10000, "Ouvrir le dossier des presets");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (nameButton), [this, list, base] (int r)
+    {
+        if (r == 10000) base.startAsProcess();
+        else if (r >= 1 && r <= list.size()) { load (list[r - 1]); refresh(); }
+    });
+}
+
+void PresetBar::saveAs()
+{
+    chooser = std::make_unique<juce::FileChooser> ("Enregistrer le preset", folder().getChildFile (getName() + ".ccbgran"), "*.ccbgran");
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [this] (const juce::FileChooser& fc)
+                          {
+                              const auto f = fc.getResult();
+                              if (f != juce::File())
+                              {
+                                  save (f);
+                                  refresh();
+                              }
+                          });
 }
 
 //==============================================================================

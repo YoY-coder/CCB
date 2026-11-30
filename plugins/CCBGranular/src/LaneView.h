@@ -85,6 +85,10 @@ public:
     void filesDropped (const juce::StringArray& files, int, int) override;
 
     void tick (float seconds);
+    /** Lane repliee : seul l'en-tete reste (les autres lanes prennent la place). */
+    bool isFolded() const;
+    static constexpr int headerH = 40;
+    std::function<void()> onFoldChanged;
     LaneScreen screen;
 
 private:
@@ -97,12 +101,15 @@ private:
     juce::Colour colour;
     std::unique_ptr<juce::FileChooser> chooser;
     int shownVersion = -1;
-    bool shownSync = false, shownWarp = false;
+    bool shownSync = false, shownWarp = false, shownFold = false;
 
     juce::TextButton fileButton, clearButton { juce::CharPointer_UTF8 ("\xc3\x97") };
     ParamNumber tuneSt, tuneCt;
     ccb::CCBToggle mute, solo;
     ParamSlider volume;
+    MiniKnob panKnob;
+    LaneFilterMini laneFilter;
+    juce::TextButton foldButton;
 
     // Pied de l'ecran
     ccb::CCBToggle key, sync, freeze, warp;
@@ -111,7 +118,7 @@ private:
     ParamNumber bpm;
 
     ParamKnob position, scan, spray, size, sizeDiv, density, densDiv, window, shape,
-              pitch, random, octave, reverse, spread, pan, colorDose, colorInt;
+              random, octave, reverse, spread, colorDose, colorInt;
     ccb::CCBToggle quant, colorTape, colorCrush, colorDrive, colorFilter;
 
     struct Group { juce::String name; std::vector<juce::Component*> items; };

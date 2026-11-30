@@ -263,7 +263,7 @@ Fichiers : `shared/dsp/granular/` (moteur, paramètres, samples, warp), `plugins
 
 ---
 
-## 10. Retours en attente (premier essai dans Ableton, à faire au prochain build)
+## 10. Retours du premier essai dans Ableton (faits)
 
 Premier essai : « ça sonne bien ». À faire :
 
@@ -285,3 +285,10 @@ Premier essai : « ça sonne bien ». À faire :
 10. **Gestionnaire de presets** (précédent / suivant, menu, Sauver, Sauver sous ; dossier `Documents/CCB Granular/Presets`,
     samples embarqués comme dans les projets) ; pas de presets d'usine, l'utilisateur les fera.
 11. **Enveloppe par défaut** : attaque 0 ms, sustain 100 %.
+
+**Fait :** pan et filtre de lane (coupe-bas / coupe-haut 24 dB/oct, sans résonance) en miniature dans l'en-tête ;
+accord compact ; potard Pitch retiré de « Hauteur » (le paramètre reste, à 0) ; Spray à 0 ; plafond de grains 128 par lane
+et par voix, 1536 au total ; multibande du Rack sous le filtre (désactivé par défaut) ; filtre et enveloppe plus petits ;
+bouton ▾ / ▸ pour replier une lane ; barre de presets (◂ nom ▸, Sauver, Sauver sous, dossier
+`Documents/CCB Granular/Presets`, extension `.ccbgran`, samples embarqués) ; enveloppe par défaut attaque 0 ms, sustain 100 %.
+La barre du haut passe sur deux lignes (presets et Master en haut, Jeu et Gamme en dessous).

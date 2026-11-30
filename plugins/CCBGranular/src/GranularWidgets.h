@@ -123,6 +123,72 @@ private:
     juce::RangedAudioParameter *root, *type, *mask;
 };
 
+/** Tout petit potard sans texte (la valeur s'affiche en bulle pendant le reglage). */
+class MiniKnob : public juce::Component
+{
+public:
+    MiniKnob (juce::AudioProcessorValueTreeState&, const juce::String& paramID, const juce::String& tooltip,
+              juce::Colour accent, bool bipolar = false);
+    void resized() override { slider.setBounds (getLocalBounds()); }
+    void paint (juce::Graphics&) override;
+    ccb::CCBFineSlider slider;
+
+private:
+    juce::Colour colour;
+    bool isBipolar = false;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+};
+
+/** Filtre de lane en miniature : coupe-bas et coupe-haut (deux noeuds a tirer
+    horizontalement, double-clic = grand ouvert), courbe ecrasee, sans spectre. */
+class LaneFilterMini : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    LaneFilterMini (juce::AudioProcessorValueTreeState&, const juce::String& lowCutID, const juce::String& highCutID,
+                    juce::Colour accent);
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+
+private:
+    float xOf (float hz) const;
+    float hzOf (float x) const;
+    int nodeAt (juce::Point<float>) const;
+    juce::RangedAudioParameter *low, *high;
+    std::unique_ptr<juce::ParameterAttachment> lowAtt, highAtt;
+    juce::Colour accent;
+    int hover = -1, dragging = -1;
+};
+
+/** Gestionnaire de presets : precedent / nom (menu) / suivant, Sauver, Sauver sous. */
+class PresetBar : public juce::Component
+{
+public:
+    PresetBar (std::function<juce::String()> name, std::function<juce::Array<juce::File>()> list,
+               std::function<void (const juce::File&)> load, std::function<bool (const juce::File&)> save,
+               std::function<void (int)> step, std::function<juce::File()> current, std::function<juce::File()> folder);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void refresh() { nameButton.setButtonText (getName()); repaint(); }
+
+private:
+    void showMenu();
+    void saveAs();
+    std::function<juce::String()> getName;
+    std::function<juce::Array<juce::File>()> getList;
+    std::function<void (const juce::File&)> load;
+    std::function<bool (const juce::File&)> save;
+    std::function<void (int)> step;
+    std::function<juce::File()> current, folder;
+    juce::TextButton prev { juce::CharPointer_UTF8 ("\xe2\x97\x82") }, next { juce::CharPointer_UTF8 ("\xe2\x96\xb8") },
+                     nameButton, saveButton { "Sauver" }, saveAsButton { "Sauver sous" };
+    std::unique_ptr<juce::FileChooser> chooser;
+};
+
 /** Ecrit un parametre depuis l'interface, en geste complet (automation). */
 void setParam (juce::RangedAudioParameter*, float realValue);
 

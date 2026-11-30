@@ -161,6 +161,7 @@ void GranularEngine::attach (juce::AudioProcessorValueTreeState& state)
         l.colorDose = r (ids::colorDose); l.colorInt = r (ids::colorInt);
         l.colors = { r (ids::colorTape), r (ids::colorCrush), r (ids::colorDrive), r (ids::colorFilter) };
         l.warp = r (ids::warp); l.bpm = r (ids::bpm);
+        l.lowCut = r (ids::lowCut); l.highCut = r (ids::highCut);
     }
     isAttached = true;
 }
@@ -199,6 +200,7 @@ GranularEngine::Settings GranularEngine::readSettings() const noexcept
         l.colorDose = load (p.colorDose, 0) * 0.01f;  l.colorInt = load (p.colorInt, 50) * 0.01f;
         for (size_t c = 0; c < 4; ++c) l.colors[c] = load (p.colors[c], 0) > 0.5f;
         l.warp = load (p.warp, 0) > 0.5f;  l.bpm = load (p.bpm, 120);
+        l.lowCut = load (p.lowCut, 20.0f);  l.highCut = load (p.highCut, 20000.0f);
     }
     return s;
 }
@@ -214,6 +216,10 @@ void GranularEngine::prepare (double fs, int maximumBlockSize)
     }
     voiceL.assign ((size_t) maxBlock, 0.0f);
     voiceR.assign ((size_t) maxBlock, 0.0f);
+    for (int l = 0; l < numLanes; ++l)
+        for (auto* v : { &laneVoiceL[(size_t) l], &laneVoiceR[(size_t) l], &laneOutL[(size_t) l], &laneOutR[(size_t) l] })
+            v->assign ((size_t) maxBlock, 0.0f);
+    for (auto& f : laneFilters) { f.reset(); f.ready = false; }
     reset();
 }
 
@@ -228,6 +234,7 @@ void GranularEngine::reset()
     }
     fixed.env.kill();
     for (auto& c : fixed.clouds) c.clear();
+    for (auto& f : laneFilters) { f.reset(); f.ready = false; }
     fixedHeld = 0;
     stackSize = 0;
     keyDown.fill (false);
@@ -430,11 +437,14 @@ void GranularEngine::spawnGrain (Cloud& c, int lane, const SampleData& s, float 
 {
     const auto& L = cur.lanes[(size_t) lane];
 
+    if (activeGrains >= maxActiveGrains)
+        return;   // plafond global atteint : on saute ce grain
     Grain* g = nullptr;
     for (auto& candidate : c.grains)
         if (! candidate.active) { g = &candidate; break; }
     if (g == nullptr)
         return;   // nuage plein : on saute ce grain
+    ++activeGrains;
 
     // Hauteur : note jouee (ou 60) + Pitch + alea (quantifie ou non) + octave + accord du sample
     float musical = noteValue + (float) L.pitch + (nextRandom() * 2.0f - 1.0f) * L.randomCt * 0.01f;
@@ -620,8 +630,8 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
     const float* srcL = s->audio.getReadPointer (0);
     const float* srcR = s->audio.getNumChannels() > 1 ? s->audio.getReadPointer (1) : srcL;
     const float* ramp = laneRamp[(size_t) lane].data() + start;
-    float* outL = voiceL.data() + start;
-    float* outR = voiceR.data() + start;
+    float* outL = laneVoiceL[(size_t) lane].data() + start;
+    float* outR = laneVoiceR[(size_t) lane].data() + start;
 
     for (auto& g : c.grains)
     {
@@ -649,12 +659,67 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
             g.pos += inc;
         }
         if (g.age >= g.len)
+        {
             g.active = false;
+            --activeGrains;
+        }
+    }
+}
+
+void GranularEngine::filterLane (int lane, int start, int n) noexcept
+{
+    auto& f = laneFilters[(size_t) lane];
+    const auto& L = cur.lanes[(size_t) lane];
+    const float nyq = (float) sampleRate * 0.45f;
+    const float targetLow = std::log2 (juce::jlimit (10.0f, nyq, L.lowCut));
+    const float targetHigh = std::log2 (juce::jlimit (20.0f, nyq, L.highCut));
+    if (! f.ready) { f.logLow = targetLow; f.logHigh = targetHigh; f.ready = true; }
+
+    float* d[2] = { laneOutL[(size_t) lane].data() + start, laneOutR[(size_t) lane].data() + start };
+    constexpr int sub = 32;
+    constexpr float k[2] = { 1.8478f, 0.7654f };   // Butterworth 4e ordre : deux sections (1/Q)
+    const float smooth = 1.0f - std::exp (-(float) sub / (0.02f * (float) sampleRate));
+    for (int s0 = 0; s0 < n; s0 += sub)
+    {
+        const int m = juce::jmin (sub, n - s0);
+        f.logLow += smooth * (targetLow - f.logLow);
+        f.logHigh += smooth * (targetHigh - f.logHigh);
+        const float gl = std::tan (juce::MathConstants<float>::pi * std::exp2 (f.logLow) / (float) sampleRate);
+        const float gh = std::tan (juce::MathConstants<float>::pi * std::exp2 (f.logHigh) / (float) sampleRate);
+        for (int sec = 0; sec < 2; ++sec)
+        {
+            const float a1h = 1.0f / (1.0f + gl * (gl + k[sec])), a2h = gl * a1h, a3h = gl * a2h;
+            const float a1l = 1.0f / (1.0f + gh * (gh + k[sec])), a2l = gh * a1l, a3l = gh * a2l;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float* x = d[ch] + s0;
+                float* h = f.hp[sec][ch];
+                float* lo = f.lp[sec][ch];
+                for (int i = 0; i < m; ++i)
+                {
+                    // passe-haut
+                    float v3 = x[i] - h[1];
+                    float v1 = a1h * h[0] + a2h * v3;
+                    float v2 = h[1] + a2h * h[0] + a3h * v3;
+                    h[0] = 2.0f * v1 - h[0];
+                    h[1] = 2.0f * v2 - h[1];
+                    const float hpOut = x[i] - k[sec] * v1 - v2;
+                    // passe-bas
+                    v3 = hpOut - lo[1];
+                    v1 = a1l * lo[0] + a2l * v3;
+                    v2 = lo[1] + a2l * lo[0] + a3l * v3;
+                    lo[0] = 2.0f * v1 - lo[0];
+                    lo[1] = 2.0f * v2 - lo[1];
+                    x[i] = v2;
+                }
+            }
+        }
     }
 }
 
 void GranularEngine::renderSegment (float* outL, float* outR, int start, int n) noexcept
 {
+    juce::ignoreUnused (outL, outR);   // les lanes passent par leurs bus (laneOut), sommes apres filtrage
     if (n <= 0)
         return;
 
@@ -663,19 +728,29 @@ void GranularEngine::renderSegment (float* outL, float* outR, int start, int n) 
 
     auto renderVoiceLike = [&] (Env& env, std::array<Cloud, numLanes>& clouds, float noteValue, float velocity, bool keyLanes)
     {
-        std::fill (voiceL.begin() + start, voiceL.begin() + start + n, 0.0f);
-        std::fill (voiceR.begin() + start, voiceR.begin() + start + n, 0.0f);
         const float velGain = 0.25f + 0.75f * velocity;
         for (int l = 0; l < numLanes; ++l)
         {
+            std::fill (laneVoiceL[(size_t) l].begin() + start, laneVoiceL[(size_t) l].begin() + start + n, 0.0f);
+            std::fill (laneVoiceR[(size_t) l].begin() + start, laneVoiceR[(size_t) l].begin() + start + n, 0.0f);
             const bool mine = cur.lanes[(size_t) l].key == keyLanes;
             renderCloud (clouds[(size_t) l], l, keyLanes ? noteValue : 60.0f, velGain, mine && env.isActive(), start, n);
         }
+        // Enveloppe de la voix, puis chaque lane dans son bus (filtre de lane ensuite)
         for (int i = 0; i < n; ++i)
+            voiceL[(size_t) (start + i)] = env.next();
+        for (int l = 0; l < numLanes; ++l)
         {
-            const float e = env.next();
-            outL[start + i] += voiceL[(size_t) (start + i)] * e;
-            outR[start + i] += voiceR[(size_t) (start + i)] * e;
+            const float* vl = laneVoiceL[(size_t) l].data() + start;
+            const float* vr = laneVoiceR[(size_t) l].data() + start;
+            float* ol = laneOutL[(size_t) l].data() + start;
+            float* orr = laneOutR[(size_t) l].data() + start;
+            const float* e = voiceL.data() + start;
+            for (int i = 0; i < n; ++i)
+            {
+                ol[i] += vl[i] * e[i];
+                orr[i] += vr[i] * e[i];
+            }
         }
     };
 
@@ -708,6 +783,12 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
         return;
 
     cur = readSettings();
+
+    // Grains actifs (plafond global)
+    activeGrains = 0;
+    auto countCloud = [this] (const Cloud& c) { for (auto& g : c.grains) activeGrains += g.active ? 1 : 0; };
+    for (auto& v : voices) for (auto& c : v.clouds) countCloud (c);
+    for (auto& c : fixed.clouds) countCloud (c);
     for (auto& v : voices) v.env.configure (cur.env, sampleRate);
     fixed.env.configure (cur.env, sampleRate);
     tailSeconds = cur.env.releaseMs * 0.001 + 2.0;
@@ -770,6 +851,11 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
             for (int i = 0; i < len; ++i)
                 r[(size_t) i] = laneGain[(size_t) l].getNextValue();
         }
+        for (int l = 0; l < numLanes; ++l)
+        {
+            std::fill (laneOutL[(size_t) l].begin(), laneOutL[(size_t) l].begin() + len, 0.0f);
+            std::fill (laneOutR[(size_t) l].begin(), laneOutR[(size_t) l].begin() + len, 0.0f);
+        }
         int pos = 0;
         while (it != midi.cend() && (*it).samplePosition < chunk + len)
         {
@@ -780,6 +866,13 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
             ++it;
         }
         renderSegment (outL + chunk, outR + chunk, pos, len - pos);
+        // Filtre de chaque lane, puis somme
+        for (int l = 0; l < numLanes; ++l)
+        {
+            filterLane (l, 0, len);
+            juce::FloatVectorOperations::add (outL + chunk, laneOutL[(size_t) l].data(), len);
+            juce::FloatVectorOperations::add (outR + chunk, laneOutR[(size_t) l].data(), len);
+        }
         chunk += len;
     }
     for (; it != midi.cend(); ++it)   // evenements hors du bloc (hote fantaisiste)

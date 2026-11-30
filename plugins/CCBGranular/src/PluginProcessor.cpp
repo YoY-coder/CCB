@@ -9,6 +9,7 @@ CCBGranularProcessor::CCBGranularProcessor()
 {
     engine.attach (state);
     filter.attach (state);
+    multiband.attach (state);
     masterParam = state.getRawParameterValue (ids::master);
     for (auto& l : loading) l.store (0);
     startTimerHz (10);
@@ -25,6 +26,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout CCBGranularProcessor::create
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     addParameters (layout);
     ccb::FilterProcessor::addParameters (layout);
+    ccb::MultibandProcessor::addParameters (layout);
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { analyzerID, 1 }, "Analyzer", true,
         juce::AudioParameterBoolAttributes().withAutomatable (false)));
@@ -52,6 +54,7 @@ void CCBGranularProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 {
     engine.prepare (sampleRate, samplesPerBlock);
     filter.prepare (sampleRate, samplesPerBlock);
+    multiband.prepare (sampleRate, samplesPerBlock);
     masterGain.reset (sampleRate, 0.03);
     masterGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (masterParam->load(), -59.9f));
     setLatencySamples (filter.getLatencySamples());
@@ -72,6 +75,7 @@ void CCBGranularProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     engine.setTransport (bpm, ppq, playing);
     engine.process (buffer, midi);
     filter.process (buffer);
+    multiband.process (buffer);
 
     masterGain.setTargetValue (juce::Decibels::decibelsToGain (masterParam->load(), -59.9f));
     if (masterGain.isSmoothing())
@@ -240,6 +244,7 @@ void CCBGranularProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto copy = state.copyState();
     copy.setProperty ("version_etat", stateVersion, nullptr);
     copy.setProperty ("uiWidth", uiWidth.load(), nullptr);
+    copy.setProperty ("presetName", presetName, nullptr);
 
     juce::ValueTree samples ("SAMPLES");
     for (int i = 0; i < numLanes; ++i)
@@ -298,6 +303,7 @@ void CCBGranularProcessor::setStateInformation (const void* data, int sizeInByte
     uiWidth = w;
     uiHeight = juce::roundToInt (w * (double) baseHeight / baseWidth);
 
+    presetName = tree.getProperty ("presetName", "Sans titre").toString();
     const auto samples = tree.getChildWithName ("SAMPLES");
     tree.removeChild (samples, nullptr);
     const auto warpTree = tree.getChildWithName ("WARP");
@@ -352,6 +358,66 @@ void CCBGranularProcessor::setStateInformation (const void* data, int sizeInByte
         warpStates[(size_t) i] = ws;
         warpStates[(size_t) i].rendering = busy;
     }
+}
+
+//==============================================================================
+// Presets
+
+juce::File CCBGranularProcessor::getPresetFolder()
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                   .getChildFile ("CCB Granular").getChildFile ("Presets");
+    dir.createDirectory();
+    return dir;
+}
+
+juce::Array<juce::File> CCBGranularProcessor::getPresetList() const
+{
+    auto files = getPresetFolder().findChildFiles (juce::File::findFiles, true, juce::String ("*") + presetExtension);
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+               { return a.getFullPathName().compareNatural (b.getFullPathName()) < 0; });
+    return files;
+}
+
+bool CCBGranularProcessor::loadPreset (const juce::File& f)
+{
+    juce::MemoryBlock data;
+    if (! f.loadFileAsData (data) || data.getSize() == 0)
+        return false;
+    // Un preset ne change pas la taille de la fenetre
+    const int w = uiWidth.load(), h = uiHeight.load();
+    setStateInformation (data.getData(), (int) data.getSize());
+    uiWidth = w;
+    uiHeight = h;
+    presetName = f.getFileNameWithoutExtension();
+    presetFile = f;
+    return true;
+}
+
+bool CCBGranularProcessor::savePreset (const juce::File& f)
+{
+    const auto target = f.withFileExtension (presetExtension);
+    const auto previous = presetName;
+    presetName = target.getFileNameWithoutExtension();
+    juce::MemoryBlock data;
+    getStateInformation (data);
+    if (! target.getParentDirectory().createDirectory() || ! target.replaceWithData (data.getData(), data.getSize()))
+    {
+        presetName = previous;
+        return false;
+    }
+    presetFile = target;
+    return true;
+}
+
+void CCBGranularProcessor::stepPreset (int delta)
+{
+    const auto list = getPresetList();
+    if (list.isEmpty())
+        return;
+    int i = list.indexOf (presetFile);
+    i = i < 0 ? (delta > 0 ? 0 : list.size() - 1) : (i + delta + list.size()) % list.size();
+    loadPreset (list[i]);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

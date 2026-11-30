@@ -78,6 +78,11 @@ namespace ids
     inline constexpr const char* bpm      = "bpm";        // tempo d'origine du sample
     inline constexpr const char* grid     = "grid";       // sous-division de l'aimant
 
+    // Retours du premier essai
+    inline constexpr const char* lowCut  = "lowCut";      // filtre de lane : coupe-bas (Hz)
+    inline constexpr const char* highCut = "highCut";     // filtre de lane : coupe-haut (Hz)
+    inline constexpr const char* fold    = "fold";        // lane repliee (interface)
+
     /** "lane2_size"... (lane de 0 a 2). */
     inline juce::String lane (int laneIndex, const char* suffix)
     {

@@ -24,7 +24,9 @@ namespace ccb::granular
 class GranularEngine
 {
 public:
-    static constexpr int maxGrainsPerCloud = 40;
+    static constexpr int maxGrainsPerCloud = 128;
+    /** Plafond global (toutes lanes et voix) : protege le processeur. */
+    static constexpr int maxActiveGrains = 1536;
 
     struct Lane
     {
@@ -33,7 +35,7 @@ public:
         float volumeDb = -3.0f, pan = 0.0f;
         float position = 0.25f;   // 0..1
         float scan = 0.0f;        // -1..+1 (reglage brut)
-        float spray = 0.1f;       // 0..1
+        float spray = 0.0f;       // 0..1
         float sizeMs = 120.0f, density = 15.0f;
         float shape = 0.5f;       // 0..1 (0.5 = fenetre symetrique)
         float randomCt = 0.0f;
@@ -50,11 +52,14 @@ public:
         // v3
         bool  warp = false;
         float bpm = 120.0f;                      // tempo d'origine du sample
+
+        // Filtre de lane (coupe-bas / coupe-haut, 24 dB/oct, sans resonance)
+        float lowCut = 20.0f, highCut = 20000.0f;
     };
 
     struct Envelope
     {
-        float attackMs = 20.0f, holdMs = 0.0f, decayMs = 450.0f, sustain = 0.7f, releaseMs = 1200.0f;
+        float attackMs = 0.0f, holdMs = 0.0f, decayMs = 450.0f, sustain = 1.0f, releaseMs = 1200.0f;
         float curveA = -0.3f, curveD = 0.5f, curveR = 0.5f;
     };
 
@@ -227,6 +232,7 @@ private:
             std::atomic<float>* colorDose = nullptr; std::atomic<float>* colorInt = nullptr;
             std::array<std::atomic<float>*, 4> colors {};
             std::atomic<float>* warp = nullptr; std::atomic<float>* bpm = nullptr;
+            std::atomic<float>* lowCut = nullptr; std::atomic<float>* highCut = nullptr;
         };
         std::array<LaneP, numLanes> lanes {};
     };
@@ -267,6 +273,20 @@ private:
     std::array<juce::SmoothedValue<float>, numLanes> laneGain;
     std::array<std::vector<float>, numLanes> laneRamp;
     std::vector<float> voiceL, voiceR;
+    // Une paire de bus par lane : grains de la voix courante, puis somme de toutes les voix (filtree)
+    std::array<std::vector<float>, numLanes> laneVoiceL, laneVoiceR, laneOutL, laneOutR;
+    int activeGrains = 0;
+
+    /** Filtre de lane : 2 sections du 2e ordre en passe-haut + 2 en passe-bas (TPT), par canal. */
+    struct LaneFilter
+    {
+        float logLow = 0.0f, logHigh = 0.0f;   // frequences lissees (log2 Hz)
+        float hp[2][2][2] {}, lp[2][2][2] {};   // [section][canal][etat]
+        bool ready = false;
+        void reset() noexcept { for (auto* a : { &hp, &lp }) for (auto& s : *a) for (auto& c : s) c[0] = c[1] = 0.0f; }
+    };
+    std::array<LaneFilter, numLanes> laneFilters;
+    void filterLane (int lane, int start, int n) noexcept;
 
     juce::uint32 rng = 0x9E3779B9u;
     std::atomic<int> activeVoices { 0 };

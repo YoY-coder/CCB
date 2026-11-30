@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/FilterProcessor.h"
+#include "dsp/MultibandProcessor.h"
 #include "dsp/granular/GranularEngine.h"
 #include "dsp/granular/GranularWarp.h"
 
@@ -41,6 +42,20 @@ public:
     juce::AudioProcessorValueTreeState& getState() noexcept { return state; }
     ccb::granular::GranularEngine& getEngine() noexcept { return engine; }
     ccb::FilterProcessor& getFilter() noexcept { return filter; }
+    ccb::MultibandProcessor& getMultiband() noexcept { return multiband; }
+
+    //==========================================================================
+    // Presets (fil de l'interface). Un preset = l'etat complet (samples embarques compris),
+    // dans Documents/CCB Granular/Presets, extension .ccbgran.
+    static juce::File getPresetFolder();
+    static constexpr const char* presetExtension = ".ccbgran";
+    juce::Array<juce::File> getPresetList() const;
+    bool loadPreset (const juce::File&);
+    bool savePreset (const juce::File&);
+    /** Preset suivant / precedent dans le dossier (en boucle). */
+    void stepPreset (int delta);
+    juce::String getPresetName() const { return presetName; }
+    juce::File getPresetFile() const { return presetFile; }
 
     //==========================================================================
     // Samples (fil de l'interface)
@@ -83,6 +98,9 @@ private:
     juce::AudioProcessorValueTreeState state;
     ccb::granular::GranularEngine engine;
     ccb::FilterProcessor filter;
+    ccb::MultibandProcessor multiband;
+    juce::String presetName { "Sans titre" };
+    juce::File presetFile;
     std::atomic<float>* masterParam = nullptr;
     juce::SmoothedValue<float> masterGain;
 

@@ -144,6 +144,9 @@ int main (int argc, char** argv)
     setValue (st, ids::lane (1, ids::sync), 1.0f);       setValue (st, ids::lane (1, ids::sizeDiv), 3.0f);
     setValue (st, ids::lane (1, ids::densDiv), 5.0f);    setValue (st, ids::lane (1, ids::scan), 0.7f);
     setValue (st, ids::lane (2, ids::zoneStart), 22.0f); setValue (st, ids::lane (2, ids::zoneEnd), 64.0f);
+    setValue (st, ids::lane (0, ids::lowCut), 180.0f);   setValue (st, ids::lane (0, ids::highCut), 7000.0f);
+    setValue (st, ids::lane (1, ids::pan), -0.3f);
+    setValue (st, ccb::MultibandProcessor::IDs::on, 1.0f);
     setValue (st, ids::scaleRoot, 9.0f);                 setValue (st, ids::scaleType, 2.0f);
     setValue (st, ccb::FilterProcessor::IDs::lpFreq, 2400.0f);  setValue (st, ccb::FilterProcessor::IDs::lpRes, 40.0f);
     setValue (st, ccb::FilterProcessor::IDs::hpFreq, 60.0f);
@@ -217,6 +220,29 @@ int main (int argc, char** argv)
         std::printf ("    %s\n", p.toRawUTF8());
     check (problems2.isEmpty(), "Reglages fins ouverts : sans chevauchement");
     check (save (*editor, dir.getChildFile ("ccb_granular_reglages_fins.png"), 1.0f), "Capture reglages fins");
+
+    // Lane 3 repliee : les deux autres prennent la place
+    setValue (st, ids::lane (2, ids::fold), 1.0f);
+    editor->step (1.0f / 30.0f);
+    const auto problems3 = panel.findLayoutProblems();
+    for (auto& p : problems3)
+        std::printf ("    %s\n", p.toRawUTF8());
+    check (problems3.isEmpty() && panel.lanes[2]->getHeight() < 60 && panel.lanes[0]->getHeight() > 350,
+           "Lane repliee : en-tete seul, les autres s'agrandissent (" + juce::String (panel.lanes[0]->getHeight()) + " px)");
+    check (save (*editor, dir.getChildFile ("ccb_granular_repliee.png"), 1.0f), "Capture lane repliee");
+    setValue (st, ids::lane (2, ids::fold), 0.0f);
+    editor->step (1.0f / 30.0f);
+
+    // Presets : sauver, changer un reglage, recharger
+    {
+        const auto pf = tmp.getChildFile ("Test preset.ccbgran");
+        check (proc->savePreset (pf) && pf.existsAsFile(), "Preset : sauvegarde (" + juce::String ((int) pf.getSize() / 1024) + " Ko, samples compris)");
+        setValue (st, ids::lane (0, ids::spray), 77.0f);
+        const int w = proc->uiWidth.load();
+        check (proc->loadPreset (pf) && std::abs (st.getRawParameterValue (ids::lane (0, ids::spray))->load() - 30.0f) < 0.01f
+                   && proc->getPresetName() == "Test preset" && proc->uiWidth.load() == w,
+               "Preset : rechargement (reglages, nom, taille de fenetre gardee)");
+    }
 
     editor->setSize (W / 2, H / 2);
     check (editor->getWidth() == W / 2, "Taille minimale (50 %)");

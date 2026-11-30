@@ -33,7 +33,11 @@ target_sources(ccb_granular INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularParams.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp
+    # Multibande repris tel quel du CCB Rack (branche claude/sharp-cerf-0wawb0) :
+    # a la fusion avec le Rack, ces deux fichiers passeront dans ccb_dsp.
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/EqProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/MultibandProcessor.cpp)
 target_link_libraries(ccb_granular INTERFACE ccb_dsp juce::juce_audio_formats)
 # Charge aussi les MP3 (decodeur de JUCE).
 target_compile_definitions(ccb_granular INTERFACE JUCE_USE_MP3AUDIOFORMAT=1)

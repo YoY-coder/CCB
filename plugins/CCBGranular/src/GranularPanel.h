@@ -19,7 +19,7 @@ class GranularPanel : public juce::Component
 {
 public:
     static constexpr int baseWidth = CCBGranularProcessor::baseWidth, baseHeight = CCBGranularProcessor::baseHeight;
-    static constexpr int topH = 70, columnW = 344;
+    static constexpr int topH = 110, columnW = 344;
 
     explicit GranularPanel (CCBGranularProcessor&);
 
@@ -38,6 +38,7 @@ private:
     CCBGranularProcessor& proc;
 
     // Barre du haut
+    PresetBar presets;
     ccb::CCBChoice playMode;
     ParamNumber voices;
     ParamSlider glide;
@@ -58,7 +59,21 @@ private:
     ccb::CCBToggle autoGain, analyzer, bypass;
     ccb::CCBChoice oversampling;
 
-    juce::Rectangle<int> envArea, filterArea, ledArea;
+    // Multibande (repris du CCB Rack)
+    class BandMeters : public juce::Component
+    {
+    public:
+        explicit BandMeters (ccb::MultibandProcessor& m) : mb (m) {}
+        void paint (juce::Graphics&) override;
+    private:
+        ccb::MultibandProcessor& mb;
+    };
+    ccb::CCBToggle mbOn;
+    BandMeters bandMeters;
+    ParamKnob mbAmount, mbStyle, mbTime, mbInput, mbOutput;
+
+    juce::Rectangle<int> envArea, filterArea, mbArea, ledArea;
+    juce::String shownPreset;
     std::vector<ccb::granular::GranularEngine::GrainEvent> eventBuffer;
     int shownVoices = -1;
 };
