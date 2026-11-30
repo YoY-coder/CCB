@@ -29,12 +29,17 @@ std::vector<float> computePeaksOf (const juce::AudioBuffer<float>& audio, int nu
     return peaks;
 }
 
-SampleLayers::Ptr separateLayers (const SampleData& s, const std::atomic<bool>* cancel)
+namespace
 {
+    // Constantes hors de la fonction : MSVC refuse de les capturer implicitement dans les lambdas
     constexpr int order = 11, N = 1 << order, hop = N / 4, bins = N / 2 + 1;
     constexpr int timeLen = 17, freqLen = 17;      // longueurs des medianes (trames, cases)
     constexpr float margin = 2.0f;                 // le tonal doit depasser les transitoires de x2
     constexpr int half = timeLen / 2;
+}
+
+SampleLayers::Ptr separateLayers (const SampleData& s, const std::atomic<bool>* cancel)
+{
 
     const int n = s.numFrames(), chans = s.audio.getNumChannels();
     SampleLayers::Ptr out = new SampleLayers();
