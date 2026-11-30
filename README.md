@@ -14,6 +14,10 @@ Suite d'effets de coloration vintage / lo-fi pour rendre des synthes trop propre
 | CCB Reverb | termine (hall onirique : FDN 16 lignes, Focus spectral, Freeze, Modern / Vintage) |
 | CCB Rack | a venir (assemble toutes les briques) |
 
+> **CCB Shaper** (shaper de volume rythmique) est un module **a part** : il n'est pas dans le zip
+> ci-dessous, il a son propre build et son propre telechargement. Voir
+> [standalone/CCBShaper](standalone/CCBShaper/README.md).
+
 ## Telecharger (tous les plugins, un seul zip, liens fixes)
 
 - Windows : https://github.com/YoY-coder/CCB/releases/download/derniere-version/CCB-Windows.zip
