@@ -34,6 +34,7 @@ target_sources(ccb_granular INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularSample.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularEngine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularWarp.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/dsp/granular/GranularTonal.cpp
     # Multibande repris tel quel du CCB Rack (branche claude/sharp-cerf-0wawb0) :
     # a la fusion avec le Rack, ces deux fichiers passeront dans ccb_dsp.
     ${CMAKE_CURRENT_SOURCE_DIR}/dsp/EqProcessor.cpp

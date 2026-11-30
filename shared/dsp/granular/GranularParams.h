@@ -82,6 +82,8 @@ namespace ids
     inline constexpr const char* lowCut  = "lowCut";      // filtre de lane : coupe-bas (Hz)
     inline constexpr const char* highCut = "highCut";     // filtre de lane : coupe-haut (Hz)
     inline constexpr const char* fold    = "fold";        // lane repliee (interface)
+    inline constexpr const char* tonal   = "tonal";       // -1 = transitoires seules, 0 = original, +1 = tonal seul
+    inline constexpr const char* trim    = "trim";        // volume du sample (dB)
 
     /** "lane2_size"... (lane de 0 a 2). */
     inline juce::String lane (int laneIndex, const char* suffix)

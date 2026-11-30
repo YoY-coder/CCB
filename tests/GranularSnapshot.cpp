@@ -117,7 +117,7 @@ int main (int argc, char** argv)
         {
             proc->pollBackgroundWork();
             bool busy = false;
-            for (int i = 0; i < numLanes; ++i) busy |= proc->isLoading (i);
+            for (int i = 0; i < numLanes; ++i) busy |= proc->isLoading (i) || proc->isSeparating (i);
             for (int i = 0; i < numLanes; ++i) busy |= proc->getState().getRawParameterValue (ids::lane (i, ids::warp))->load() > 0.5f && proc->isWarpPending (i);
             if (! busy) return true;
             juce::Thread::sleep (25);
@@ -146,6 +146,8 @@ int main (int argc, char** argv)
     setValue (st, ids::lane (2, ids::zoneStart), 22.0f); setValue (st, ids::lane (2, ids::zoneEnd), 64.0f);
     setValue (st, ids::lane (0, ids::lowCut), 180.0f);   setValue (st, ids::lane (0, ids::highCut), 7000.0f);
     setValue (st, ids::lane (1, ids::pan), -0.3f);
+    setValue (st, ids::lane (1, ids::tonal), 70.0f);
+    setValue (st, ids::lane (2, ids::trim), 9.0f);
     setValue (st, ccb::MultibandProcessor::IDs::on, 1.0f);
     setValue (st, ids::scaleRoot, 9.0f);                 setValue (st, ids::scaleType, 2.0f);
     setValue (st, ccb::FilterProcessor::IDs::lpFreq, 2400.0f);  setValue (st, ccb::FilterProcessor::IDs::lpRes, 40.0f);
@@ -164,6 +166,9 @@ int main (int argc, char** argv)
     }
     check (waitIdle(), "Warp : version calculee en arriere-plan");
     check (proc->getEngine().getBank().getSharedWarped (1) != nullptr, "Warp : version warpee installee");
+    check (waitIdle() && proc->getEngine().getBank().getSharedLayers (1) != nullptr
+               && proc->getEngine().getBank().getSharedLayers (1)->source == proc->getEngine().getBank().getSharedWarped (1).get(),
+           "Tonal : couches calculees sur la version warpee");
 
     juce::AudioBuffer<float> buf (2, 512);
     juce::MidiBuffer midi;

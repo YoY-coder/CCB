@@ -34,6 +34,8 @@ struct SampleData : public juce::ReferenceCountedObject
     void computePeaks();
 };
 
+struct SampleLayers;
+
 /** Formats lisibles : WAV, AIFF, FLAC, Ogg et MP3. */
 juce::AudioFormatManager& formatManager();
 
@@ -70,6 +72,10 @@ public:
     const SampleData* get (int lane) const noexcept { return current[(size_t) lane].load (std::memory_order_acquire); }
     /** Fil audio : version warpee du sample courant (ou nullptr si pas encore calculee). */
     const SampleData* getWarped (int lane) const noexcept { return warped[(size_t) lane].load (std::memory_order_acquire); }
+    /** Fil audio : couches tonal / transitoires (ou nullptr). Valables si layers->source est le sample joue. */
+    const SampleLayers* getLayers (int lane) const noexcept { return layers[(size_t) lane].load (std::memory_order_acquire); }
+    void setLayers (int lane, juce::ReferenceCountedObjectPtr<SampleLayers> l);
+    juce::ReferenceCountedObjectPtr<SampleLayers> getSharedLayers (int lane) const;
 
     /** Fil interface / chargement : installe un sample (nullptr = vider la lane).
         La version warpee est effacee (elle sera recalculee). */
@@ -87,9 +93,16 @@ public:
     int getVersion (int lane) const noexcept { return versions[(size_t) lane].load(); }
 
 private:
-    struct Retired { SampleData::Ptr sample; juce::uint32 time; };
+    struct Retired { juce::ReferenceCountedObjectPtr<juce::ReferenceCountedObject> object; juce::uint32 time; };
 
-    void retire (SampleData::Ptr& slot);
+    template <typename P> void retire (P& slot)
+    {
+        if (slot != nullptr)
+            retired.push_back ({ juce::ReferenceCountedObjectPtr<juce::ReferenceCountedObject> (slot.get()), juce::Time::getMillisecondCounter() });
+        slot = nullptr;
+    }
+    std::array<std::atomic<SampleLayers*>, 3> layers {};
+    std::array<juce::ReferenceCountedObjectPtr<SampleLayers>, 3> ownedLayers;
 
     std::array<std::atomic<SampleData*>, 3> current {}, warped {};
     std::array<SampleData::Ptr, 3> owned, ownedWarped;

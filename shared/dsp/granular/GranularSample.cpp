@@ -1,4 +1,5 @@
 #include "GranularSample.h"
+#include "GranularTonal.h"
 
 namespace ccb::granular
 {
@@ -122,13 +123,21 @@ SampleBank::SampleBank()
 {
     for (auto& c : current) c.store (nullptr);
     for (auto& w : warped) w.store (nullptr);
+    for (auto& l : layers) l.store (nullptr);
 }
 
-void SampleBank::retire (SampleData::Ptr& slot)
+void SampleBank::setLayers (int lane, juce::ReferenceCountedObjectPtr<SampleLayers> l)
 {
-    if (slot != nullptr)
-        retired.push_back ({ slot, juce::Time::getMillisecondCounter() });
-    slot = nullptr;
+    const juce::ScopedLock sl (lock);
+    layers[(size_t) lane].store (l.get(), std::memory_order_release);
+    retire (ownedLayers[(size_t) lane]);
+    ownedLayers[(size_t) lane] = l;
+}
+
+juce::ReferenceCountedObjectPtr<SampleLayers> SampleBank::getSharedLayers (int lane) const
+{
+    const juce::ScopedLock sl (lock);
+    return ownedLayers[(size_t) lane];
 }
 
 void SampleBank::setWarped (int lane, SampleData::Ptr w, int forVersion)
@@ -136,6 +145,12 @@ void SampleBank::setWarped (int lane, SampleData::Ptr w, int forVersion)
     const juce::ScopedLock sl (lock);
     if (forVersion != versions[(size_t) lane].load())
         return;   // le sample a change entre-temps
+    // Couches calculees sur l'ancienne version warpee : perimees
+    if (ownedLayers[(size_t) lane] != nullptr && ownedLayers[(size_t) lane]->source != owned[(size_t) lane].get())
+    {
+        layers[(size_t) lane].store (nullptr, std::memory_order_release);
+        retire (ownedLayers[(size_t) lane]);
+    }
     warped[(size_t) lane].store (w.get(), std::memory_order_release);
     retire (ownedWarped[(size_t) lane]);
     ownedWarped[(size_t) lane] = w;
@@ -153,7 +168,9 @@ void SampleBank::set (int lane, SampleData::Ptr sample)
 {
     const juce::ScopedLock sl (lock);
     warped[(size_t) lane].store (nullptr, std::memory_order_release);
+    layers[(size_t) lane].store (nullptr, std::memory_order_release);
     current[(size_t) lane].store (sample.get(), std::memory_order_release);
+    retire (ownedLayers[(size_t) lane]);
     retire (ownedWarped[(size_t) lane]);
     retire (owned[(size_t) lane]);
     owned[(size_t) lane] = sample;

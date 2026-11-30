@@ -3,6 +3,7 @@
 #include "TestCommon.h"
 #include "dsp/granular/GranularEngine.h"
 #include "dsp/granular/GranularWarp.h"
+#include "dsp/granular/GranularTonal.h"
 
 using namespace ccb::granular;
 
@@ -416,6 +417,86 @@ int runGranularTests()
         GranularEngine::GrainEvent ev[1024];
         const int n = e.popGrainEvents (ev, 1024);
         check (n > 140, "Plafond de grains remonte : 200 grains/s de 600 ms passent (" + juce::String (n) + " grains en 0.8 s)");
+    }
+
+    // --- Separation tonal / transitoires -------------------------------------------------
+    {
+        // Un La 220 Hz tenu + des clics secs toutes les 250 ms
+        SampleData::Ptr smp = new SampleData();
+        const int n = (int) (2.0 * fs);
+        smp->audio.setSize (2, n);
+        juce::Random rr (9);
+        for (int i = 0; i < n; ++i)
+        {
+            float v = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / fs);
+            const int ph = i % (int) (0.25 * fs);
+            if (ph < 96) v += (rr.nextFloat() * 2.0f - 1.0f) * 0.9f * std::exp (-(float) ph / 20.0f);
+            smp->audio.setSample (0, i, v);
+            smp->audio.setSample (1, i, v);
+        }
+        smp->sampleRate = fs;
+        smp->computePeaks();
+        auto layers = separateLayers (*smp);
+        check (layers != nullptr && layers->tonal.getNumSamples() == n, "Separation : couches calculees");
+        if (layers != nullptr)
+        {
+            float sumErr = 0.0f;
+            for (int i = 0; i < n; i += 3)
+                sumErr = juce::jmax (sumErr, std::abs (layers->tonal.getSample (0, i) + layers->transient.getSample (0, i) - smp->audio.getSample (0, i)));
+            check (sumErr < 1.0e-5f, "Separation : tonal + transitoires = original");
+
+            // Energie des clics (ecart au La pur, autour de chaque clic) et du La (entre les clics)
+            auto clickRms = [&] (const juce::AudioBuffer<float>& b)
+            {
+                double acc = 0; int cnt = 0;
+                for (int c = 1; c < 7; ++c)
+                    for (int i = -256; i < 512; ++i)
+                    {
+                        const int k = c * (int) (0.25 * fs) + i;
+                        const float x = b.getSample (0, k) - 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * k / fs);
+                        acc += x * x; ++cnt;
+                    }
+                return std::sqrt (acc / cnt);
+            };
+            auto toneRms = [&] (const juce::AudioBuffer<float>& b)
+            {
+                double acc = 0; int cnt = 0;
+                for (int c = 1; c < 7; ++c)
+                    for (int i = 3000; i < 8000; ++i) { const float x = b.getSample (0, c * (int) (0.25 * fs) + i); acc += x * x; ++cnt; }
+                return std::sqrt (acc / cnt);
+            };
+            const double clicksIn = clickRms (smp->audio), clicksTonal = clickRms (layers->tonal);
+            const double toneIn = toneRms (smp->audio), toneTonal = toneRms (layers->tonal), toneTrans = toneRms (layers->transient);
+            check (clicksTonal < clicksIn * 0.3, "Separation : les clics quittent la couche tonale ("
+                   + juce::String (juce::Decibels::gainToDecibels ((float) (clicksTonal / clicksIn)), 1) + " dB)");
+            check (toneTonal > toneIn * 0.85 && toneTrans < toneIn * 0.25, "Separation : le La reste dans la couche tonale ("
+                   + juce::String ((float) (toneTonal / toneIn), 2) + ", transitoires " + juce::String ((float) (toneTrans / toneIn), 2) + ")");
+        }
+
+        // Dans le moteur : Tonal a fond = les clics disparaissent des grains, Trim +12 dB = 4x plus fort
+        auto run = [&] (float tonal, float trimDb, bool withLayers)
+        {
+            GranularEngine e;
+            auto st = baseSettings();
+            auto& L = st.lanes[0];
+            L.mute = false; L.sizeMs = 400.0f; L.density = 8.0f; L.tonal = tonal; L.trimDb = trimDb; L.spray = 1.0f; L.cloud = true;
+            e.setSettings (st);
+            e.prepare (fs, block);
+            e.getBank().set (0, smp);
+            if (withLayers) e.getBank().setLayers (0, layers);
+            auto out = play (e, { 60 }, 1.5);
+            return out;
+        };
+        const auto plain = run (0.0f, 0.0f, true), smooth = run (1.0f, 0.0f, true), loud = run (0.0f, 12.0f, true);
+        auto crest = [&] (const juce::AudioBuffer<float>& b)
+        {
+            const int a0 = (int) (0.4 * fs), len = (int) (1.0 * fs);
+            return b.getMagnitude (0, a0, len) / juce::jmax (1.0e-6f, rms (b, a0, len));
+        };
+        check (crest (smooth) < crest (plain) * 0.75f, "Tonal a fond : grains plus lisses (facteur de crete "
+               + juce::String (crest (plain), 1) + " -> " + juce::String (crest (smooth), 1) + ")");
+        const float ratio = rms (loud, (int) (0.4 * fs), (int) fs) / rms (plain, (int) (0.4 * fs), (int) fs);
+        check (std::abs (ratio - 3.98f) < 0.2f, "Trim +12 dB : grains 4x plus forts (x" + juce::String (ratio, 2) + ")");
     }
 
     // --- v3 : warp -------------------------------------------------------------------

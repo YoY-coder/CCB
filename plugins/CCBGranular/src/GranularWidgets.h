@@ -139,6 +139,27 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
 };
 
+/** Le potard Tonal, mis en avant : bipolaire, a gauche les transitoires seules
+    (orange), a droite le tonal seul (couleur de la lane), au centre l'original.
+    Halo qui grandit avec le reglage, valeur en clair dessous. */
+class TonalKnob : public juce::Component
+{
+public:
+    TonalKnob (juce::AudioProcessorValueTreeState&, const juce::String& paramID, juce::Colour laneColour);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    /** Pendant le calcul des couches, la valeur laisse la place a "calcul...". */
+    std::function<bool()> isBusy;
+    ccb::CCBFineSlider slider;
+
+private:
+    juce::RangedAudioParameter* param;
+    juce::Colour colour;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+};
+
 /** Filtre de lane en miniature : coupe-bas et coupe-haut (deux noeuds a tirer
     horizontalement, double-clic = grand ouvert), courbe ecrasee, sans spectre. */
 class LaneFilterMini : public juce::Component, public juce::SettableTooltipClient

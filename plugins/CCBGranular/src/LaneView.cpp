@@ -40,6 +40,7 @@ LaneScreen::LaneScreen (CCBGranularProcessor& p, int l)
     window = get (ids::window);  shape = get (ids::shape);  sync = get (ids::sync);
     zoneStart = get (ids::zoneStart);  zoneEnd = get (ids::zoneEnd);
     warp = get (ids::warp);  warpMode = get (ids::warpMode);  bpm = get (ids::bpm);  grid = get (ids::grid);
+    trim = get (ids::trim);  tonal = get (ids::tonal);
     grains.reserve (512);
     setTooltip (u8 ("Glisse sur la forme d'onde : les grains suivent la t\xc3\xaate de lecture. Crochets du bas : zone des grains "
                     "(double-clic : tout le sample). Warp : triangles du haut = marqueurs (Alt = aimant, clic droit = retirer), "
@@ -175,6 +176,17 @@ void LaneScreen::paint (juce::Graphics& g)
         const int cols = juce::jmax (1, (int) (wave.getWidth() / 2.0f));
         const auto& peaks = sample->peaks;
         const int np = (int) peaks.size() / 2;
+        // Trim : la forme d'onde grossit avec le volume du sample
+        const float trimGain = juce::Decibels::decibelsToGain (paramValue (trim));
+        // Tonal : forme d'onde de la couche gardee, melangee selon le reglage
+        const float tv = paramValue (tonal) * 0.01f;
+        auto layers = engine.getBank().getSharedLayers (lane);
+        auto warpedSample = engine.getBank().getSharedWarped (lane);
+        const bool layersOnOriginal = layers != nullptr && layers->source == sample.get();
+        const bool layersOnWarped = layers != nullptr && warped && warpedSample != nullptr && layers->source == warpedSample.get();
+        const std::vector<float>* layerPeaks = (layersOnOriginal || layersOnWarped) && std::abs (tv) > 0.005f
+                                                 ? (tv > 0.0f ? &layers->tonalPeaks : &layers->transientPeaks) : nullptr;
+        const int nlp = layerPeaks != nullptr ? (int) layerPeaks->size() / 2 : 0;
         const float z0 = juce::jmin (paramValue (zoneStart), paramValue (zoneEnd)) * 0.01f;
         const float z1 = juce::jmax (paramValue (zoneStart), paramValue (zoneEnd)) * 0.01f;
         for (int i = 0; i < cols; ++i)
@@ -194,6 +206,24 @@ void LaneScreen::paint (juce::Graphics& g)
                 lo = juce::jmin (lo, peaks[(size_t) k * 2]);
                 hi = juce::jmax (hi, peaks[(size_t) k * 2 + 1]);
             }
+            if (layerPeaks != nullptr && nlp > 0)
+            {
+                // Couche calculee sur la version warpee : meme axe que l'ecran (temps musical)
+                const double l0 = layersOnWarped ? t0 : s0, l1 = layersOnWarped ? t1 : s1;
+                const int la = juce::jlimit (0, nlp - 1, (int) (l0 * nlp));
+                const int lb = juce::jlimit (la + 1, nlp, (int) (l1 * nlp) + 1);
+                float llo = 0.0f, lhi = 0.0f;
+                for (int k = la; k < lb; ++k)
+                {
+                    llo = juce::jmin (llo, (*layerPeaks)[(size_t) k * 2]);
+                    lhi = juce::jmax (lhi, (*layerPeaks)[(size_t) k * 2 + 1]);
+                }
+                const float m = std::abs (tv);
+                lo += (llo - lo) * m;
+                hi += (lhi - hi) * m;
+            }
+            lo *= trimGain;
+            hi *= trimGain;
             float d = std::abs (t0 - head);
             d = juce::jmin (d, 1.0f - d);
             const float near = std::exp (-d * d * 144.0f);
@@ -541,7 +571,9 @@ LaneView::LaneView (CCBGranularProcessor& p, int l)
       colorTape (p.getState(), ids::lane (l, ids::colorTape), "Tape", u8 ("Pleurage, saturation douce, aigus \xc3\xa9mouss\xc3\xa9s."), colour),
       colorCrush (p.getState(), ids::lane (l, ids::colorCrush), "Crush", u8 ("Bits et fr\xc3\xa9quence d'\xc3\xa9""chantillonnage r\xc3\xa9""duits."), colour),
       colorDrive (p.getState(), ids::lane (l, ids::colorDrive), "Drive", "Saturation.", colour),
-      colorFilter (p.getState(), ids::lane (l, ids::colorFilter), "Filter", u8 ("Passe-bas r\xc3\xa9sonant \xc3\xa0 une fr\xc3\xa9quence tir\xc3\xa9""e au sort."), colour)
+      colorFilter (p.getState(), ids::lane (l, ids::colorFilter), "Filter", u8 ("Passe-bas r\xc3\xa9sonant \xc3\xa0 une fr\xc3\xa9quence tir\xc3\xa9""e au sort."), colour),
+      tonalKnob (p.getState(), ids::lane (l, ids::tonal), colour),
+      trimKnob (p.getState(), ids::lane (l, ids::trim), u8 ("Trim : volume du sample (remonte aussi sa forme d'onde). Double-clic : 0 dB."), colour)
 {
     for (auto* c : std::initializer_list<juce::Component*> { &screen, &fileButton, &clearButton, &tuneSt, &tuneCt, &volume, &mute, &solo,
                                                              &panKnob, &laneFilter, &foldButton,
@@ -554,7 +586,15 @@ LaneView::LaneView (CCBGranularProcessor& p, int l)
         { "Hauteur", { &random, &quant, &octave, &reverse } },
         { "Espace", { &spread } },
         { u8 ("Grains color\xc3\xa9s"), { &colorDose, &colorInt, &colorTape } },
+        { "", { &tonalKnob } },
     };
+    addAndMakeVisible (trimKnob);
+    trimText.setFont (CCBLookAndFeel::titleFont (11.0f));
+    trimText.setColour (juce::Label::textColourId, colours::dim);
+    trimText.setJustificationType (juce::Justification::centredRight);
+    trimText.setInterceptsMouseClicks (false, false);
+    addAndMakeVisible (trimText);
+    tonalKnob.isBusy = [this] { return proc.isSeparating (lane); };
     for (auto& gr : groups)
         for (auto* c : gr.items)
             addAndMakeVisible (c);
@@ -619,7 +659,7 @@ void LaneView::updateVisibility()
     shownWarp = st.getRawParameterValue (ids::lane (lane, ids::warp))->load() > 0.5f;
     // Lane repliee : seul l'en-tete reste
     const bool open = ! shownFold;
-    for (auto* c : std::initializer_list<juce::Component*> { &screen, &key, &sync, &cloud, &freeze, &warp, &bpm })
+    for (auto* c : std::initializer_list<juce::Component*> { &screen, &key, &sync, &cloud, &freeze, &warp, &bpm, &trimKnob, &trimText })
         c->setVisible (open);
     for (auto& gr : groups)
         for (auto* c : gr.items)
@@ -758,6 +798,9 @@ void LaneView::resized()
         b->setBounds (foot.removeFromLeft (w));
         foot.removeFromLeft (4);
     }
+    trimText.setBounds (foot.removeFromLeft (40));
+    trimKnob.setBounds (foot.removeFromLeft (26).withSizeKeepingCentre (26, 26));
+    foot.removeFromLeft (8);
     if (shownWarp)
     {
         grid.setBounds (foot.removeFromRight (104));
@@ -777,12 +820,12 @@ void LaneView::resized()
     // Rangee de potards
     groupLabels.clear();
     auto row = knobs.withTrimmedTop (2);
-    constexpr int knobW = 58, gap = 14, qW = 28, togglesW = 108;
+    constexpr int knobW = 58, gap = 14, qW = 28, togglesW = 108, tonalW = 96;
     for (auto& gr : groups)
     {
         int w = 0;
         for (auto* c : gr.items)
-            w += c == &quant ? qW : (c == &colorTape ? togglesW : knobW);
+            w += c == &quant ? qW : (c == &colorTape ? togglesW : (c == &tonalKnob ? tonalW : knobW));
         auto block = row.removeFromLeft (w);
         row.removeFromLeft (gap);
         groupLabels.push_back (block.removeFromTop (18));
@@ -790,6 +833,8 @@ void LaneView::resized()
         {
             if (c == &quant)
                 c->setBounds (block.removeFromLeft (qW).withSizeKeepingCentre (26, 24).translated (0, -14));
+            else if (c == &tonalKnob)
+                tonalKnob.setBounds (block.removeFromLeft (tonalW).withTrimmedTop (-16));
             else if (c == &colorTape)
             {
                 auto t = block.removeFromLeft (togglesW).withTrimmedTop (6).withHeight (58);

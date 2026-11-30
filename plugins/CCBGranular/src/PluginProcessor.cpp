@@ -12,12 +12,14 @@ CCBGranularProcessor::CCBGranularProcessor()
     multiband.attach (state);
     masterParam = state.getRawParameterValue (ids::master);
     for (auto& l : loading) l.store (0);
+    for (auto& s : separating) s.store (false);
     startTimerHz (10);
 }
 
 CCBGranularProcessor::~CCBGranularProcessor()
 {
     stopTimer();
+    shuttingDown = true;
     loader.removeAllJobs (true, 5000);
 }
 
@@ -37,7 +39,10 @@ void CCBGranularProcessor::timerCallback()
 {
     engine.getBank().collectGarbage();
     for (int i = 0; i < numLanes; ++i)
+    {
         updateWarp (i);
+        updateLayers (i);
+    }
     // Latence du filtre (suréchantillonnage) : signalee depuis le fil principal
     const int l = filter.getLatencySamples();
     if (l != getLatencySamples())
@@ -227,6 +232,33 @@ void CCBGranularProcessor::updateWarp (int lane)
         const juce::ScopedLock l2 (warpLock);
         warpStates[(size_t) lane].renderedKey = key;
         warpStates[(size_t) lane].rendering = false;
+    });
+}
+
+void CCBGranularProcessor::updateLayers (int lane)
+{
+    // Couches tonal / transitoires : calculees a la demande (potard Tonal decentre),
+    // sur le sample joue (la version warpee si le warp est actif et pret).
+    if (std::abs (state.getRawParameterValue (ids::lane (lane, ids::tonal))->load()) < 0.05f || separating[(size_t) lane].load())
+        return;
+    auto& bank = engine.getBank();
+    const bool warpOn = state.getRawParameterValue (ids::lane (lane, ids::warp))->load() > 0.5f;
+    auto warped = bank.getSharedWarped (lane);
+    auto target = warpOn && warped != nullptr ? warped : bank.getShared (lane);
+    if (target == nullptr)
+        return;
+    auto current = bank.getSharedLayers (lane);
+    if (current != nullptr && current->source == target.get())
+        return;
+
+    separating[(size_t) lane] = true;
+    loader.addJob ([this, lane, target]
+    {
+        auto layers = separateLayers (*target, &shuttingDown);
+        auto& b = engine.getBank();
+        if (layers != nullptr && (b.getShared (lane) == target || b.getSharedWarped (lane) == target))
+            b.setLayers (lane, layers);
+        separating[(size_t) lane] = false;
     });
 }
 

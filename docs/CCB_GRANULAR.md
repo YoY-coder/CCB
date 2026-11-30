@@ -292,3 +292,14 @@ et par voix, 1536 au total ; multibande du Rack sous le filtre (désactivé par 
 bouton ▾ / ▸ pour replier une lane ; barre de presets (◂ nom ▸, Sauver, Sauver sous, dossier
 `Documents/CCB Granular/Presets`, extension `.ccbgran`, samples embarqués) ; enveloppe par défaut attaque 0 ms, sustain 100 %.
 La barre du haut passe sur deux lignes (presets et Master en haut, Jeu et Gamme en dessous).
+
+## 11. Tonal et Trim (deuxième essai)
+
+- **Tonal** (par lane, potard mis en avant à droite des couleurs de grains) : à droite, il ne reste que la partie tonale du
+  sample ; tout ce qui ressemble à une transitoire (attaques, clics, souffle, bruits) part. À gauche, il ne reste que les
+  transitoires. Au centre : l'original. Séparation spectrale (médianes temps / fréquence, masque sévère, marge ×2) calculée
+  en arrière-plan sur le sample joué (version warpée comprise) ; tonal + transitoires = original. La forme d'onde suit.
+  Mesure de test : clics −25 dB dans la couche tonale, son tenu intact.
+- **Trim** (par lane, petit potard sous la forme d'onde, à côté de Freeze) : −12 à +24 dB sur le volume du sample ;
+  la forme d'onde grossit d'autant.
+- Plus tard si besoin : éviter que les grains démarrent sur une attaque.

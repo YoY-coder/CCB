@@ -58,6 +58,7 @@ private:
     juce::Colour colour, alt;
     juce::Image glow, glowAlt;
     std::vector<VisualGrain> grains;
+    juce::RangedAudioParameter *trim, *tonal;
     juce::RangedAudioParameter *position, *freeze, *scan, *key, *window, *shape, *sync,
                                *zoneStart, *zoneEnd, *warp, *warpMode, *bpm, *grid;
     juce::Rectangle<int> stateArea;
@@ -120,6 +121,9 @@ private:
     ParamKnob position, scan, spray, size, sizeDiv, density, densDiv, window, shape,
               random, octave, reverse, spread, colorDose, colorInt;
     ccb::CCBToggle quant, colorTape, colorCrush, colorDrive, colorFilter;
+    TonalKnob tonalKnob;
+    MiniKnob trimKnob;
+    juce::Label trimText { {}, "TRIM" };
 
     struct Group { juce::String name; std::vector<juce::Component*> items; };
     std::vector<Group> groups;

@@ -76,6 +76,8 @@ public:
     std::vector<double> getTransients (int lane) const;
     /** Vrai tant que la version warpee n'est pas a jour. */
     bool isWarpPending (int lane) const;
+    /** Vrai pendant le calcul des couches tonal / transitoires. */
+    bool isSeparating (int lane) const noexcept { return separating[(size_t) lane].load(); }
     /** Travail de fond du fil principal (corbeille, tempo detecte, warp) : appele par
         le timer, ou directement par les outils de test sans boucle de messages. */
     void pollBackgroundWork() { timerCallback(); }
@@ -92,6 +94,7 @@ public:
 private:
     void timerCallback() override;
     void updateWarp (int lane);
+    void updateLayers (int lane);
     juce::String warpKey (int lane) const;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
@@ -121,6 +124,8 @@ private:
     };
     std::array<WarpState, ccb::granular::numLanes> warpStates;
     mutable juce::CriticalSection warpLock;
+    std::array<std::atomic<bool>, ccb::granular::numLanes> separating {};
+    std::atomic<bool> shuttingDown { false };
     mutable juce::CriticalSection errorLock;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBGranularProcessor)

@@ -246,6 +246,14 @@ void addParameters (juce::AudioProcessorValueTreeState::ParameterLayout& layout)
         layout.add (std::make_unique<Float> (id (ids::highCut), nm ("High Cut"), skewed (20.0f, 20000.0f, 640.0f), 20000.0f, hzAttr));
         layout.add (std::make_unique<Bool> (id (ids::fold), nm ("Folded"), false,
                                             juce::AudioParameterBoolAttributes().withAutomatable (false)));
+        layout.add (std::make_unique<Float> (id (ids::tonal), nm ("Tonal"), juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { const int p = juce::roundToInt (v);
+                                                   if (p == 0) return juce::String ("Original");
+                                                   return p > 0 ? "Tonal " + juce::String (p) + " %" : "Attaques " + juce::String (-p) + " %"; })));
+        layout.add (std::make_unique<Float> (id (ids::trim), nm ("Trim"), juce::NormalisableRange<float> (-12.0f, 24.0f, 0.1f), 0.0f,
+                                             FloatAttr().withStringFromValueFunction ([] (float v, int)
+                                                 { return (v > 0.04f ? "+" : "") + juce::String (v, 1) + " dB"; })));
     }
 }
 

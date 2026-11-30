@@ -163,6 +163,7 @@ void GranularEngine::attach (juce::AudioProcessorValueTreeState& state)
         l.colors = { r (ids::colorTape), r (ids::colorCrush), r (ids::colorDrive), r (ids::colorFilter) };
         l.warp = r (ids::warp); l.bpm = r (ids::bpm);
         l.lowCut = r (ids::lowCut); l.highCut = r (ids::highCut);
+        l.tonal = r (ids::tonal); l.trim = r (ids::trim);
     }
     isAttached = true;
 }
@@ -202,6 +203,7 @@ GranularEngine::Settings GranularEngine::readSettings() const noexcept
         for (size_t c = 0; c < 4; ++c) l.colors[c] = load (p.colors[c], 0) > 0.5f;
         l.warp = load (p.warp, 0) > 0.5f;  l.bpm = load (p.bpm, 120);
         l.lowCut = load (p.lowCut, 20.0f);  l.highCut = load (p.highCut, 20000.0f);
+        l.tonal = load (p.tonal, 0.0f) * 0.01f;  l.trimDb = load (p.trim, 0.0f);
     }
     return s;
 }
@@ -478,7 +480,7 @@ void GranularEngine::spawnGrain (Cloud& c, int lane, const SampleData& s, float 
     // Niveau : les grains qui se recouvrent s'additionnent, on compense
     const float rate = (float) (sampleRate / juce::jmax (1.0, blockInterval[(size_t) lane]));
     const float overlap = juce::jmax (1.0f, rate * sizeSec);
-    const float amp = velGain / std::sqrt (overlap);
+    const float amp = velGain * trimGain[(size_t) lane] / std::sqrt (overlap);
 
     float pan = juce::jlimit (-1.0f, 1.0f, L.pan + L.spread * (nextRandom() * 2.0f - 1.0f));
     if (s.audio.getNumChannels() > 1)
@@ -630,6 +632,13 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
     const int frames = s->numFrames();
     const float* srcL = s->audio.getReadPointer (0);
     const float* srcR = s->audio.getNumChannels() > 1 ? s->audio.getReadPointer (1) : srcL;
+    const auto* layers = blockLayers[(size_t) lane];
+    const bool stereo = s->audio.getNumChannels() > 1;
+    const float* tonL = layers != nullptr ? layers->tonal.getReadPointer (0) : nullptr;
+    const float* tonR = layers != nullptr && stereo ? layers->tonal.getReadPointer (1) : tonL;
+    const float* traL = layers != nullptr ? layers->transient.getReadPointer (0) : nullptr;
+    const float* traR = layers != nullptr && stereo ? layers->transient.getReadPointer (1) : traL;
+    const float gT = gainTonal[(size_t) lane], gP = gainTransient[(size_t) lane];
     const float* ramp = laneRamp[(size_t) lane].data() + start;
     float* outL = laneVoiceL[(size_t) lane].data() + start;
     float* outR = laneVoiceR[(size_t) lane].data() + start;
@@ -643,8 +652,17 @@ void GranularEngine::renderCloud (Cloud& c, int lane, float noteValue, float vel
         for (; i < n && g.age < g.len; ++i, ++g.age)
         {
             const float w = windowValue (g.window, (float) g.age * g.invLen, g.shape) * ramp[i];
-            float l = readHermite (srcL, frames, g.pos);
-            float r = srcR == srcL ? l : readHermite (srcR, frames, g.pos);
+            float l, r;
+            if (layers == nullptr)
+            {
+                l = readHermite (srcL, frames, g.pos);
+                r = stereo ? readHermite (srcR, frames, g.pos) : l;
+            }
+            else
+            {
+                l = gT * readHermite (tonL, frames, g.pos) + gP * readHermite (traL, frames, g.pos);
+                r = stereo ? gT * readHermite (tonR, frames, g.pos) + gP * readHermite (traR, frames, g.pos) : l;
+            }
             double inc = g.inc;
             if (g.colour >= 0)
             {
@@ -799,6 +817,19 @@ void GranularEngine::process (juce::AudioBuffer<float>& buffer, const juce::Midi
         const auto& L = cur.lanes[(size_t) l];
         const SampleData* warped = L.warp ? bank.getWarped (l) : nullptr;
         blockSample[(size_t) l] = warped != nullptr ? warped : bank.get (l);
+
+        // Couches tonal / transitoires : seulement si elles correspondent au sample joue
+        const auto* layers = bank.getLayers (l);
+        const auto* s = blockSample[(size_t) l];
+        const bool useLayers = layers != nullptr && s != nullptr && layers->source == s
+                            && layers->tonal.getNumSamples() == s->numFrames()
+                            && layers->tonal.getNumChannels() == s->audio.getNumChannels()
+                            && std::abs (L.tonal) > 0.001f;
+        blockLayers[(size_t) l] = useLayers ? layers : nullptr;
+        // tonal + transitoires = original : on retire progressivement l'une des deux couches
+        gainTonal[(size_t) l] = L.tonal >= 0.0f ? 1.0f : 1.0f + L.tonal;
+        gainTransient[(size_t) l] = L.tonal <= 0.0f ? 1.0f : 1.0f - L.tonal;
+        trimGain[(size_t) l] = juce::Decibels::decibelsToGain (L.trimDb);
         const double beat = 60.0 / hostBpm;
         blockSizeSec[(size_t) l] = L.sync ? divisions()[(size_t) L.sizeDiv].beats * beat : L.sizeMs * 0.001;
         blockInterval[(size_t) l] = L.sync ? divisions()[(size_t) L.densDiv].beats * beat * sampleRate

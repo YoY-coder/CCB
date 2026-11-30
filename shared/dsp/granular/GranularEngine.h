@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "GranularParams.h"
 #include "GranularSample.h"
+#include "GranularTonal.h"
 #include <array>
 #include <atomic>
 #include <memory>
@@ -57,6 +58,9 @@ public:
 
         // Filtre de lane (coupe-bas / coupe-haut, 24 dB/oct, sans resonance)
         float lowCut = 20.0f, highCut = 20000.0f;
+
+        // Separation tonal / transitoires (-1..+1) et volume du sample
+        float tonal = 0.0f, trimDb = 0.0f;
     };
 
     struct Envelope
@@ -235,6 +239,7 @@ private:
             std::array<std::atomic<float>*, 4> colors {};
             std::atomic<float>* warp = nullptr; std::atomic<float>* bpm = nullptr;
             std::atomic<float>* lowCut = nullptr; std::atomic<float>* highCut = nullptr;
+            std::atomic<float>* tonal = nullptr; std::atomic<float>* trim = nullptr;
         };
         std::array<LaneP, numLanes> lanes {};
     };
@@ -245,6 +250,8 @@ private:
 
     SampleBank bank;
     std::array<const SampleData*, numLanes> blockSample {};
+    std::array<const SampleLayers*, numLanes> blockLayers {};   // nullptr = on lit le sample tel quel
+    std::array<float, numLanes> gainTonal {}, gainTransient {}, trimGain {};
     std::array<double, numLanes> blockSizeSec {}, blockInterval {};   // taille / intervalle effectifs (Sync)
 
     double hostBpm = 120.0, hostPpq = 0.0;
