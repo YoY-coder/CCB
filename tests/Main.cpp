@@ -16,6 +16,8 @@ int main (int argc, char** argv)
         return benchNoise();
     if (argc >= 2 && juce::String (argv[1]) == "--bench-reverb")
         return benchReverb();
+    if (argc >= 2 && juce::String (argv[1]) == "--delay")
+        return measureDelay();
     if (argc >= 2 && juce::String (argv[1]) == "--mb")
         return measureMultiband();
     if (argc >= 2 && juce::String (argv[1]) == "--params")

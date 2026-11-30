@@ -569,6 +569,47 @@ int measureMultiband()
     return 0;
 }
 
+/** Mesure du Delay dans le rack : niveau des echos (fenetre apres une note courte). */
+int measureDelay()
+{
+    const double fs = 48000.0;
+    // une note de 150 ms puis silence
+    const int len = (int) (fs * 3.0);
+    juce::AudioBuffer<float> in (2, len);
+    in.clear();
+    auto note = synth (fs, 0.15);
+    for (int c = 0; c < 2; ++c) in.copyFrom (c, 0, note, c, 0, note.getNumSamples());
+    const double noteDb = rmsDb (note, 0);
+
+    struct Case { const char* name; std::vector<std::pair<const char*, float>> v; bool init; };
+    const Case cases[] = {
+        { "delay seul, defauts (mix 25)", {}, false },
+        { "delay seul, mix 50", { { "dly_mix", 50.0f } }, false },
+        { "delay seul, mix 75", { { "dly_mix", 75.0f } }, false },
+        { "delay seul, mix 100", { { "dly_mix", 100.0f } }, false },
+        { "rack Init (tout allume), mix 100", { { "dly_mix", 100.0f } }, true },
+        { "rack Init, mix 100, duck 50", { { "dly_mix", 100.0f }, { "dly_duck", 50.0f } }, true },
+        { "rack Init, mix 100, Mid-Side focus +70", { { "dly_mix", 100.0f }, { "dly_mode", 2.0f }, { "dly_msFocus", 70.0f } }, true },
+        { "rack Init, mix 100, Mid-Side focus 0", { { "dly_mix", 100.0f }, { "dly_mode", 2.0f } }, true },
+        { "rack Init, mix 100, Ping-Pong", { { "dly_mix", 100.0f }, { "dly_mode", 1.0f } }, true },
+    };
+    for (const auto& c : cases)
+    {
+        ccbtest::RackHost h;
+        if (c.init) h.controller.applyPreset (ccb::RackController::initPreset());
+        else for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, i == (int) RackSlot::delay);
+        for (const auto& [id, v] : c.v) { auto* p = h.state.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); }
+        h.engine.prepare (fs, 512);
+        auto b = in;
+        runRack (h, b);
+        // echos : entre 0.3 s et 1.5 s (la note est finie)
+        juce::AudioBuffer<float> tail (2, (int) (fs * 1.2));
+        for (int ch = 0; ch < 2; ++ch) tail.copyFrom (ch, 0, b, ch, (int) (fs * 0.3), tail.getNumSamples());
+        std::printf ("  %-42s echos %+6.1f dB (par rapport a la note), latence %d\n", c.name, rmsDb (tail, 0) - noteDb, h.engine.getLatencySamples());
+    }
+    return 0;
+}
+
 int runRackEngineTests()
 {
     rackFailures = 0;
