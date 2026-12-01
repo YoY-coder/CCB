@@ -15,10 +15,12 @@
 #include "util/Randomizer.h"
 #include "util/ScopeTap.h"
 #include "util/StereoTap.h"
+#include "RackLfo.h"
 #include <array>
 #include <atomic>
 #include <optional>
 #include <vector>
+#include <map>
 
 namespace ccb
 {
@@ -88,8 +90,19 @@ public:
 
     void prepare (double sampleRate, int maximumBlockSize);
     void reset();
-    /** bpm : tempo de l'hote s'il est connu. */
-    void process (juce::AudioBuffer<float>& buffer, std::optional<double> bpm, NoiseProcessor::Transport transport) noexcept;
+    /** Position de lecture de l'hote (tempo, position en noires, lecture / arret). */
+    struct HostTransport
+    {
+        std::optional<double> bpm;
+        std::optional<double> ppq;
+        NoiseProcessor::Transport state = NoiseProcessor::Transport::unknown;
+    };
+    void process (juce::AudioBuffer<float>& buffer, const HostTransport& transport) noexcept;
+    /** bpm : tempo de l'hote s'il est connu (sans position : les LFO tournent sur leur horloge). */
+    void process (juce::AudioBuffer<float>& buffer, std::optional<double> bpm, NoiseProcessor::Transport transport) noexcept
+    {
+        process (buffer, HostTransport { bpm, std::nullopt, transport });
+    }
     int getLatencySamples() const noexcept { return latency.load (std::memory_order_relaxed); }
 
     /** Mode zero latence. A appeler hors du fil audio, puis prepare() (le Comp change de
@@ -133,6 +146,35 @@ public:
     ScopeTap distortionTap, tapeTap, eq1Tap, eq2Tap;
     StereoTap outputTap;
 
+    //==========================================================================
+    // LFO (CCB Shaper) et modulation des potards
+    std::array<std::unique_ptr<RackLfo>, RackLfo::numLfos> lfos;
+
+    /** Une affectation : le LFO "lfo" module le parametre "paramID".
+        amount (-1..1, en part de la course du potard) : plage et direction.
+        Unipolaire : le potard va de sa valeur a valeur + amount. Bipolaire : +/- amount. */
+    struct LfoAssignment
+    {
+        int lfo = 0;
+        juce::String paramID;
+        float amount = 0.5f;
+        bool bipolar = false;
+        bool operator== (const LfoAssignment& o) const noexcept
+        {
+            return lfo == o.lfo && paramID == o.paramID && juce::exactlyEqual (amount, o.amount) && bipolar == o.bipolar;
+        }
+    };
+    static constexpr int maxAssignments = 48;
+    /** Fil de l'interface : remplace la table des affectations (prise en compte au bloc suivant). */
+    void setAssignments (const std::vector<LfoAssignment>&);
+    /** Valeur modulee courante (0..1 de la course) de l'affectation i, pour l'affichage. */
+    float getModulatedValue (int i) const noexcept
+    {
+        return i >= 0 && i < maxAssignments ? modShown[(size_t) i].load (std::memory_order_relaxed) : 0.0f;
+    }
+    /** Un parametre peut-il etre module (potard continu du rack) ? */
+    bool isModulatable (const juce::String& paramID) const;
+
     /** Randomiseur d'un module (plages de sa brique), pour le RND global et la vue detaillee. */
     static void addModuleRandomRanges (RackSlot s, Randomizer& r);
 
@@ -147,6 +189,23 @@ private:
     enum class Fade { none, out, in } fade = Fade::none;
 
     void applyIntensities() noexcept;
+    void applyModulation (int sampleIndex) noexcept;
+
+    // Valeurs relais lues par les briques : potard (hote) + modulation
+    struct ModTable
+    {
+        int count = 0;
+        struct Entry { int param = -1, lfo = 0; float amount = 0.0f; bool bipolar = false; } e[maxAssignments];
+    };
+    std::vector<juce::RangedAudioParameter*> modParams;
+    std::vector<std::atomic<float>*> baseValues;
+    std::unique_ptr<std::atomic<float>[]> relay;
+    std::vector<float> normScratch;
+    std::map<juce::String, int> paramIndex;
+    shaper::TripleBuffer<ModTable> modTable;
+    std::array<std::atomic<float>, maxAssignments> modShown {};
+    std::vector<float> lfoBuf[RackLfo::numLfos];
+    const ModTable* currentTable = nullptr;
     void processOutputStage (juce::AudioBuffer<float>&) noexcept;
 
     std::atomic<float>* pInput = nullptr, *pOutput = nullptr, *pAmount = nullptr, *pBypass = nullptr;

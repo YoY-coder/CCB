@@ -37,6 +37,8 @@ public:
     static constexpr float crossLowHz = 120.0f, crossHighHz = 2500.0f;
     /** Niveau de bande ressorti a l'identique (compensation automatique du Style). */
     static constexpr float makeupReferenceDb = -14.0f;
+    /** Part de la reduction compensee (0.39 : ~+6 dB a fond vers OTT). */
+    static constexpr float makeupAmount = 0.39f;
 
     struct Settings
     {

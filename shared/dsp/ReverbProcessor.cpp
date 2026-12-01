@@ -1,4 +1,5 @@
 #include "ReverbProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -243,27 +244,27 @@ void ReverbProcessor::addRandomRanges (Randomizer& r, bool syncMode)
 
 void ReverbProcessor::attach (APVTS& state)
 {
-    params.decay        = state.getRawParameterValue (IDs::decay);
-    params.size         = state.getRawParameterValue (IDs::size);
-    params.predelay     = state.getRawParameterValue (IDs::predelay);
-    params.predelaySync = state.getRawParameterValue (IDs::predelaySync);
-    params.predelayDiv  = state.getRawParameterValue (IDs::predelayDiv);
-    params.diffusion    = state.getRawParameterValue (IDs::diffusion);
-    params.damping      = state.getRawParameterValue (IDs::damping);
-    params.bassMult     = state.getRawParameterValue (IDs::bassMult);
-    params.erLevel      = state.getRawParameterValue (IDs::erLevel);
-    params.modDepth     = state.getRawParameterValue (IDs::modDepth);
-    params.modRate      = state.getRawParameterValue (IDs::modRate);
-    params.focusLow     = state.getRawParameterValue (IDs::focusLow);
-    params.focusHigh    = state.getRawParameterValue (IDs::focusHigh);
-    params.width        = state.getRawParameterValue (IDs::width);
-    params.freeze       = state.getRawParameterValue (IDs::freeze);
-    params.duckAmount   = state.getRawParameterValue (IDs::duckAmount);
-    params.duckRelease  = state.getRawParameterValue (IDs::duckRelease);
-    params.character    = state.getRawParameterValue (IDs::character);
-    params.mix          = state.getRawParameterValue (IDs::mix);
-    params.output       = state.getRawParameterValue (IDs::output);
-    params.bypass       = state.getRawParameterValue (IDs::bypass);
+    params.decay        = ccb::rawParam (state, IDs::decay);
+    params.size         = ccb::rawParam (state, IDs::size);
+    params.predelay     = ccb::rawParam (state, IDs::predelay);
+    params.predelaySync = ccb::rawParam (state, IDs::predelaySync);
+    params.predelayDiv  = ccb::rawParam (state, IDs::predelayDiv);
+    params.diffusion    = ccb::rawParam (state, IDs::diffusion);
+    params.damping      = ccb::rawParam (state, IDs::damping);
+    params.bassMult     = ccb::rawParam (state, IDs::bassMult);
+    params.erLevel      = ccb::rawParam (state, IDs::erLevel);
+    params.modDepth     = ccb::rawParam (state, IDs::modDepth);
+    params.modRate      = ccb::rawParam (state, IDs::modRate);
+    params.focusLow     = ccb::rawParam (state, IDs::focusLow);
+    params.focusHigh    = ccb::rawParam (state, IDs::focusHigh);
+    params.width        = ccb::rawParam (state, IDs::width);
+    params.freeze       = ccb::rawParam (state, IDs::freeze);
+    params.duckAmount   = ccb::rawParam (state, IDs::duckAmount);
+    params.duckRelease  = ccb::rawParam (state, IDs::duckRelease);
+    params.character    = ccb::rawParam (state, IDs::character);
+    params.mix          = ccb::rawParam (state, IDs::mix);
+    params.output       = ccb::rawParam (state, IDs::output);
+    params.bypass       = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 

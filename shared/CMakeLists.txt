@@ -28,15 +28,36 @@ target_link_libraries(ccb_dsp INTERFACE
     juce::juce_dsp
     juce::juce_audio_processors)
 
+# --- CCB Shaper : coeur (patterns, generateur, moteur) et interface (grille) ----
+# Repris du projet autonome standalone/CCBShaper (branche du Shaper) derriere une
+# interface d'hote (ShaperHost) : sert aux LFO de CCB Rack.
+add_library(ccb_shaper_core INTERFACE)
+target_sources(ccb_shaper_core INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/core/Pattern.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/core/ShaperEngine.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/core/Generator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/core/FactoryBank.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/core/PatternStore.cpp)
+target_include_directories(ccb_shaper_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/shaper ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(ccb_shaper_core INTERFACE juce::juce_audio_processors juce::juce_dsp)
+
+add_library(ccb_shaper_ui INTERFACE)
+target_sources(ccb_shaper_ui INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/ui/GridView.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/ui/ShaperScreen.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/shaper/ui/SlotBar.cpp)
+target_link_libraries(ccb_shaper_ui INTERFACE ccb_shaper_core ccb_ui ccb_util)
+
 # --- CCB Rack : moteur (chaine reordonnable, presets) ------------------------
 add_library(ccb_rack INTERFACE)
 add_library(ccb::rack ALIAS ccb_rack)
 target_sources(ccb_rack INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackEngine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackController.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackPresets.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackPresets.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/rack/RackLfo.cpp)
 target_include_directories(ccb_rack INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(ccb_rack INTERFACE ccb_dsp ccb_util)
+target_link_libraries(ccb_rack INTERFACE ccb_dsp ccb_util ccb_shaper_core)
 
 # --- Utilitaires (randomisation...) ------------------------------------------
 add_library(ccb_util INTERFACE)
@@ -113,6 +134,6 @@ target_sources(ccb_rack_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackUtilities.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackView.cpp)
 target_link_libraries(ccb_rack_ui INTERFACE
-    ccb_rack ccb_ui
+    ccb_rack ccb_ui ccb_shaper_ui
     ccb_panel_tape ccb_panel_distortion ccb_panel_comp ccb_panel_noise
     ccb_panel_delay ccb_panel_crush ccb_panel_filter ccb_panel_reverb)

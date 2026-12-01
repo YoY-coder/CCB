@@ -1,4 +1,5 @@
 #include "CompProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -167,23 +168,23 @@ void CompProcessor::addRandomRanges (Randomizer& r)
 
 void CompProcessor::attach (APVTS& state)
 {
-    params.mode        = state.getRawParameterValue (IDs::mode);
-    params.threshold   = state.getRawParameterValue (IDs::threshold);
-    params.ratio       = state.getRawParameterValue (IDs::ratio);
-    params.allButtons  = state.getRawParameterValue (IDs::allButtons);
-    params.attack      = state.getRawParameterValue (IDs::attack);
-    params.release     = state.getRawParameterValue (IDs::release);
-    params.autoRelease = state.getRawParameterValue (IDs::autoRelease);
-    params.knee        = state.getRawParameterValue (IDs::knee);
-    params.detect      = state.getRawParameterValue (IDs::detect);
-    params.scHpf       = state.getRawParameterValue (IDs::scHpf);
-    params.stereoLink  = state.getRawParameterValue (IDs::stereoLink);
-    params.color       = state.getRawParameterValue (IDs::color);
-    params.makeup      = state.getRawParameterValue (IDs::makeup);
-    params.autoMakeup  = state.getRawParameterValue (IDs::autoMakeup);
-    params.mix         = state.getRawParameterValue (IDs::mix);
-    params.output      = state.getRawParameterValue (IDs::output);
-    params.bypass      = state.getRawParameterValue (IDs::bypass);
+    params.mode        = ccb::rawParam (state, IDs::mode);
+    params.threshold   = ccb::rawParam (state, IDs::threshold);
+    params.ratio       = ccb::rawParam (state, IDs::ratio);
+    params.allButtons  = ccb::rawParam (state, IDs::allButtons);
+    params.attack      = ccb::rawParam (state, IDs::attack);
+    params.release     = ccb::rawParam (state, IDs::release);
+    params.autoRelease = ccb::rawParam (state, IDs::autoRelease);
+    params.knee        = ccb::rawParam (state, IDs::knee);
+    params.detect      = ccb::rawParam (state, IDs::detect);
+    params.scHpf       = ccb::rawParam (state, IDs::scHpf);
+    params.stereoLink  = ccb::rawParam (state, IDs::stereoLink);
+    params.color       = ccb::rawParam (state, IDs::color);
+    params.makeup      = ccb::rawParam (state, IDs::makeup);
+    params.autoMakeup  = ccb::rawParam (state, IDs::autoMakeup);
+    params.mix         = ccb::rawParam (state, IDs::mix);
+    params.output      = ccb::rawParam (state, IDs::output);
+    params.bypass      = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 

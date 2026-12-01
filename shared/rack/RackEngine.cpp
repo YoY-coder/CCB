@@ -1,4 +1,5 @@
 #include "RackEngine.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -53,6 +54,8 @@ const RackSlotInfo& rackSlotInfo (RackSlot s) noexcept
 
 RackEngine::RackEngine() : requestedOrder (pack (defaultOrder()))
 {
+    for (int i = 0; i < RackLfo::numLfos; ++i)
+        lfos[(size_t) i] = std::make_unique<RackLfo> (i);
     activeOrder = requestedOrder.load();
 }
 
@@ -72,6 +75,8 @@ void RackEngine::addParameters (APVTS::ParameterLayout& layout)
     EqProcessor::addParameters (layout, "eq2_", "EQ2 ");
     MultibandProcessor::addParameters (layout);
     XyProcessor::addParameters (layout);
+    for (int i = 0; i < RackLfo::numLfos; ++i)
+        RackLfo::addParameters (layout, i);
 
     auto db  = AudioParameterFloatAttributes().withLabel ("dB").withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; });
     auto pct = AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " %"; });
@@ -106,6 +111,28 @@ void RackEngine::addParameters (APVTS::ParameterLayout& layout)
 
 void RackEngine::attach (APVTS& state)
 {
+    // Valeurs relais : chaque parametre est recopie a chaque bloc (et module par les LFO).
+    // Les briques et le rack lisent ces relais, jamais directement l'hote.
+    modParams.clear();
+    baseValues.clear();
+    paramIndex.clear();
+    for (auto* p : state.processor.getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+        {
+            paramIndex[rp->getParameterID()] = (int) modParams.size();
+            modParams.push_back (rp);
+            baseValues.push_back (state.getRawParameterValue (rp->getParameterID()));
+        }
+    relay = std::make_unique<std::atomic<float>[]> (modParams.size());
+    for (size_t i = 0; i < modParams.size(); ++i)
+        relay[i].store (baseValues[i] != nullptr ? baseValues[i]->load() : 0.0f);
+    normScratch.assign (modParams.size(), 0.0f);
+
+    ParamSource::setRedirect (state, [this] (const juce::String& id) -> std::atomic<float>*
+    {
+        auto it = paramIndex.find (id);
+        return it != paramIndex.end() ? &relay[(size_t) it->second] : nullptr;
+    });
     filter.attach (state);
     distortion.attach (state);
     tape.attach (state);
@@ -118,17 +145,70 @@ void RackEngine::attach (APVTS& state)
     eq2.attach (state);
     multiband.attach (state);
     xy.attach (state);
-    pInput  = state.getRawParameterValue (IDs::input);
-    pOutput = state.getRawParameterValue (IDs::output);
-    pAmount = state.getRawParameterValue (IDs::amount);
-    pTilt     = state.getRawParameterValue (IDs::tilt);
-    pWidth    = state.getRawParameterValue (IDs::width);
-    pMonoBass = state.getRawParameterValue (IDs::monoBass);
+    pInput  = rawParam (state, IDs::input);
+    pOutput = rawParam (state, IDs::output);
+    pAmount = rawParam (state, IDs::amount);
+    pTilt     = rawParam (state, IDs::tilt);
+    pWidth    = rawParam (state, IDs::width);
+    pMonoBass = rawParam (state, IDs::monoBass);
     for (int i = 0; i < numRackModules; ++i)
         if (auto* id = moduleAmountID ((RackSlot) i))
-            pModuleAmount[(size_t) i] = state.getRawParameterValue (id);
-    pBypass = state.getRawParameterValue (IDs::bypass);
+            pModuleAmount[(size_t) i] = rawParam (state, id);
+    pBypass = rawParam (state, IDs::bypass);
+    ParamSource::clearRedirect (state);
     jassert (pInput && pOutput && pAmount && pBypass && pTilt && pWidth && pMonoBass);
+    for (auto& l : lfos) l->attach (state);
+}
+
+bool RackEngine::isModulatable (const juce::String& id) const
+{
+    auto it = paramIndex.find (id);
+    if (it == paramIndex.end()) return false;
+    if (dynamic_cast<juce::AudioParameterFloat*> (modParams[(size_t) it->second]) == nullptr) return false;
+    // Pas les reglages de travail ni les LFO eux-memes
+    return ! (id.startsWith ("lfo") || id == IDs::rndAmount || id == IDs::moduleRndAmount);
+}
+
+void RackEngine::setAssignments (const std::vector<LfoAssignment>& list)
+{
+    auto& t = modTable.writeBuffer();
+    t.count = 0;
+    for (const auto& a : list)
+    {
+        if (t.count >= maxAssignments) break;
+        auto it = paramIndex.find (a.paramID);
+        if (it == paramIndex.end() || a.lfo < 0 || a.lfo >= RackLfo::numLfos) continue;
+        auto& e = t.e[t.count++];
+        e.param = it->second;
+        e.lfo = a.lfo;
+        e.amount = juce::jlimit (-1.0f, 1.0f, a.amount);
+        e.bipolar = a.bipolar;
+    }
+    modTable.publish();
+}
+
+void RackEngine::applyModulation (int sampleIndex) noexcept
+{
+    const auto& t = *currentTable;
+    // 1. Valeur de base de chaque cible (0..1 de la course), 2. somme des modulations
+    for (int i = 0; i < t.count; ++i)
+    {
+        const auto& e = t.e[i];
+        normScratch[(size_t) e.param] = modParams[(size_t) e.param]->convertTo0to1 (baseValues[(size_t) e.param]->load());
+    }
+    for (int i = 0; i < t.count; ++i)
+    {
+        const auto& e = t.e[i];
+        const float v = lfoBuf[e.lfo][(size_t) sampleIndex];
+        normScratch[(size_t) e.param] += e.amount * (e.bipolar ? 2.0f * v - 1.0f : v);
+    }
+    for (int i = 0; i < t.count; ++i)
+    {
+        const auto& e = t.e[i];
+        const float norm = juce::jlimit (0.0f, 1.0f, normScratch[(size_t) e.param]);
+        relay[(size_t) e.param].store (modParams[(size_t) e.param]->convertFrom0to1 (norm), std::memory_order_relaxed);
+        modShown[(size_t) i].store (norm, std::memory_order_relaxed);
+    }
 }
 
 void RackEngine::addModuleRandomRanges (RackSlot s, Randomizer& r)
@@ -236,6 +316,8 @@ void RackEngine::prepare (double sampleRate, int maximumBlockSize)
     eq2.prepare (fs, maxBlock);
     multiband.prepare (fs, maxBlock);
     xy.prepare (fs, maxBlock);
+    for (auto& l : lfos) l->prepare (fs, maxBlock);
+    for (auto& b : lfoBuf) b.assign ((size_t) maxBlock, 0.0f);
 
     dryBuf.setSize (2, maxBlock, false, false, true);
     for (auto& r : dryRing) r.assign ((size_t) ringSize, 0.0f);
@@ -364,21 +446,43 @@ void RackEngine::processSlot (RackSlot s, juce::AudioBuffer<float>& b) noexcept
     }
 }
 
-void RackEngine::process (juce::AudioBuffer<float>& buffer, std::optional<double> bpm, NoiseProcessor::Transport transport) noexcept
+void RackEngine::process (juce::AudioBuffer<float>& buffer, const HostTransport& host) noexcept
 {
+    const auto& bpm = host.bpm;
+    const auto transport = host.state;
     const int numCh = juce::jmin (2, buffer.getNumChannels());
     const int n = buffer.getNumSamples();
     if (numCh == 0 || n == 0)
         return;
     if (n > maxBlock)
     {
-        // Bloc plus grand qu'annonce : on le traite en morceaux
+        // Bloc plus grand qu'annonce : on le traite en morceaux (la position avance)
         for (int pos = 0; pos < n; pos += maxBlock)
         {
             juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), numCh, pos, juce::jmin (maxBlock, n - pos));
-            process (view, bpm, transport);
+            auto t = host;
+            if (t.ppq.has_value())
+                *t.ppq += (double) pos * bpm.value_or (120.0) / 60.0 / fs;
+            process (view, t);
         }
         return;
+    }
+
+    // Relais : valeurs des potards pour ce bloc (avant modulation)
+    for (size_t i = 0; i < modParams.size(); ++i)
+        if (baseValues[i] != nullptr)
+            relay[i].store (baseValues[i]->load(), std::memory_order_relaxed);
+    currentTable = &modTable.read();
+    const bool modulating = currentTable->count > 0;
+    if (modulating)
+    {
+        shaper::ShaperEngine::Transport t;
+        t.bpm = bpm.value_or (120.0);
+        t.playing = transport == NoiseProcessor::Transport::playing && host.ppq.has_value();
+        t.ppq = host.ppq.value_or (0.0);
+        for (int l = 0; l < RackLfo::numLfos; ++l)
+            lfos[(size_t) l]->render (lfoBuf[l].data(), n, t);
+        applyModulation (0);
     }
 
     if (bpm.has_value())
@@ -415,11 +519,37 @@ void RackEngine::process (juce::AudioBuffer<float>& buffer, std::optional<double
         fade = Fade::out;
 
     const auto order = unpack (activeOrder);
-    for (auto s : order)
+    if (! modulating)
     {
-        juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), numCh, n);
-        processSlot (s, view);
-        slotLevel[(size_t) s].store (peakOf (buffer), std::memory_order_relaxed);
+        for (auto s : order)
+        {
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), numCh, n);
+            processSlot (s, view);
+            slotLevel[(size_t) s].store (peakOf (buffer), std::memory_order_relaxed);
+        }
+    }
+    else
+    {
+        // Modulation : la chaine avance par petits blocs, les relais suivent les LFO
+        constexpr int chunk = 64;
+        float peaks[numRackSlots] {};
+        for (int start = 0; start < n; start += chunk)
+        {
+            const int len = juce::jmin (chunk, n - start);
+            if (start > 0)
+            {
+                applyModulation (start);
+                applyIntensities();
+            }
+            juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), numCh, start, len);
+            for (auto s : order)
+            {
+                processSlot (s, view);
+                peaks[(int) s] = juce::jmax (peaks[(int) s], peakOf (view));
+            }
+        }
+        for (int i = 0; i < numRackSlots; ++i)
+            slotLevel[(size_t) i].store (peaks[i], std::memory_order_relaxed);
     }
     xy.process (buffer);
     processOutputStage (buffer);

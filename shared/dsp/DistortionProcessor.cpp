@@ -1,4 +1,5 @@
 #include "DistortionProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -142,19 +143,19 @@ void DistortionProcessor::addRandomRanges (Randomizer& r)
 
 void DistortionProcessor::attach (APVTS& state)
 {
-    params.drive        = state.getRawParameterValue (IDs::drive);
-    params.mode         = state.getRawParameterValue (IDs::mode);
-    params.character    = state.getRawParameterValue (IDs::character);
-    params.bias         = state.getRawParameterValue (IDs::bias);
-    params.tight        = state.getRawParameterValue (IDs::tight);
-    params.downsample   = state.getRawParameterValue (IDs::downsample);
-    params.tone         = state.getRawParameterValue (IDs::tone);
-    params.lowpass      = state.getRawParameterValue (IDs::lowpass);
-    params.autoGain     = state.getRawParameterValue (IDs::autoGain);
-    params.oversampling = state.getRawParameterValue (IDs::oversampling);
-    params.mix          = state.getRawParameterValue (IDs::mix);
-    params.output       = state.getRawParameterValue (IDs::output);
-    params.bypass       = state.getRawParameterValue (IDs::bypass);
+    params.drive        = ccb::rawParam (state, IDs::drive);
+    params.mode         = ccb::rawParam (state, IDs::mode);
+    params.character    = ccb::rawParam (state, IDs::character);
+    params.bias         = ccb::rawParam (state, IDs::bias);
+    params.tight        = ccb::rawParam (state, IDs::tight);
+    params.downsample   = ccb::rawParam (state, IDs::downsample);
+    params.tone         = ccb::rawParam (state, IDs::tone);
+    params.lowpass      = ccb::rawParam (state, IDs::lowpass);
+    params.autoGain     = ccb::rawParam (state, IDs::autoGain);
+    params.oversampling = ccb::rawParam (state, IDs::oversampling);
+    params.mix          = ccb::rawParam (state, IDs::mix);
+    params.output       = ccb::rawParam (state, IDs::output);
+    params.bypass       = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 

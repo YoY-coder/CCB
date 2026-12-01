@@ -1,4 +1,5 @@
 #include "FilterProcessor.h"
+#include "util/ParamSource.h"
 #include <complex>
 
 namespace ccb
@@ -310,7 +311,7 @@ void FilterProcessor::addRandomRanges (Randomizer& r)
 
 void FilterProcessor::attach (APVTS& state)
 {
-    auto get = [&state] (const char* id) { return state.getRawParameterValue (id); };
+    auto get = [&state] (const char* id) { return ccb::rawParam (state, id); };
     params.hpOn = get (IDs::hpOn);   params.hpFreq = get (IDs::hpFreq);
     params.hpRes = get (IDs::hpRes); params.hpSlope = get (IDs::hpSlope);
     params.lpOn = get (IDs::lpOn);   params.lpFreq = get (IDs::lpFreq);

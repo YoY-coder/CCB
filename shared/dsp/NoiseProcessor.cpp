@@ -1,4 +1,5 @@
 #include "NoiseProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -166,32 +167,32 @@ void NoiseProcessor::attach (APVTS& state)
     {
         const auto& id = slotIDs (s);
         auto& p = params.slot[s];
-        p.on        = state.getRawParameterValue (id.on);
-        p.type      = state.getRawParameterValue (id.type);
-        p.level     = state.getRawParameterValue (id.level);
-        p.texture   = state.getRawParameterValue (id.texture);
-        p.age       = state.getRawParameterValue (id.age);
-        p.hp        = state.getRawParameterValue (id.hp);
-        p.lp        = state.getRawParameterValue (id.lp);
-        p.width     = state.getRawParameterValue (id.width);
-        p.envFollow = state.getRawParameterValue (id.envFollow);
+        p.on        = ccb::rawParam (state, id.on);
+        p.type      = ccb::rawParam (state, id.type);
+        p.level     = ccb::rawParam (state, id.level);
+        p.texture   = ccb::rawParam (state, id.texture);
+        p.age       = ccb::rawParam (state, id.age);
+        p.hp        = ccb::rawParam (state, id.hp);
+        p.lp        = ccb::rawParam (state, id.lp);
+        p.width     = ccb::rawParam (state, id.width);
+        p.envFollow = ccb::rawParam (state, id.envFollow);
     }
-    params.humFreq           = state.getRawParameterValue (IDs::humFreq);
-    params.detectSource      = state.getRawParameterValue (IDs::detectSource);
-    params.detectHpf         = state.getRawParameterValue (IDs::detectHpf);
-    params.attack            = state.getRawParameterValue (IDs::attack);
-    params.release           = state.getRawParameterValue (IDs::release);
-    params.sensitivity       = state.getRawParameterValue (IDs::sensitivity);
-    params.threshold         = state.getRawParameterValue (IDs::threshold);
-    params.envAmount         = state.getRawParameterValue (IDs::envAmount);
-    params.floor             = state.getRawParameterValue (IDs::floor);
-    params.envToTone         = state.getRawParameterValue (IDs::envToTone);
-    params.mix               = state.getRawParameterValue (IDs::mix);
-    params.dry               = state.getRawParameterValue (IDs::dry);
-    params.noiseOnly         = state.getRawParameterValue (IDs::noiseOnly);
-    params.stopWithTransport = state.getRawParameterValue (IDs::stopWithTransport);
-    params.output            = state.getRawParameterValue (IDs::output);
-    params.bypass            = state.getRawParameterValue (IDs::bypass);
+    params.humFreq           = ccb::rawParam (state, IDs::humFreq);
+    params.detectSource      = ccb::rawParam (state, IDs::detectSource);
+    params.detectHpf         = ccb::rawParam (state, IDs::detectHpf);
+    params.attack            = ccb::rawParam (state, IDs::attack);
+    params.release           = ccb::rawParam (state, IDs::release);
+    params.sensitivity       = ccb::rawParam (state, IDs::sensitivity);
+    params.threshold         = ccb::rawParam (state, IDs::threshold);
+    params.envAmount         = ccb::rawParam (state, IDs::envAmount);
+    params.floor             = ccb::rawParam (state, IDs::floor);
+    params.envToTone         = ccb::rawParam (state, IDs::envToTone);
+    params.mix               = ccb::rawParam (state, IDs::mix);
+    params.dry               = ccb::rawParam (state, IDs::dry);
+    params.noiseOnly         = ccb::rawParam (state, IDs::noiseOnly);
+    params.stopWithTransport = ccb::rawParam (state, IDs::stopWithTransport);
+    params.output            = ccb::rawParam (state, IDs::output);
+    params.bypass            = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 

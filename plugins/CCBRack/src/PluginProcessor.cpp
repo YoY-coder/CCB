@@ -64,7 +64,14 @@ void CCBRackProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
     auto* ph = getPlayHead();
-    engine.process (buffer, ccb::DelayProcessor::tempoFrom (ph), ccb::NoiseProcessor::transportFrom (ph));
+    ccb::RackEngine::HostTransport t;
+    t.bpm = ccb::DelayProcessor::tempoFrom (ph);
+    t.state = ccb::NoiseProcessor::transportFrom (ph);
+    if (ph != nullptr)
+        if (const auto pos = ph->getPosition())
+            if (const auto ppq = pos->getPpqPosition())
+                t.ppq = *ppq;
+    engine.process (buffer, t);
 }
 
 juce::AudioProcessorEditor* CCBRackProcessor::createEditor()

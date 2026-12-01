@@ -1,4 +1,5 @@
 #include "DelayProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -208,22 +209,22 @@ void DelayProcessor::addRandomRanges (Randomizer& r, bool syncMode)
 
 void DelayProcessor::attach (APVTS& state)
 {
-    params.time          = state.getRawParameterValue (IDs::time);
-    params.sync          = state.getRawParameterValue (IDs::sync);
-    params.division      = state.getRawParameterValue (IDs::division);
-    params.feedback      = state.getRawParameterValue (IDs::feedback);
-    params.tone          = state.getRawParameterValue (IDs::tone);
-    params.age           = state.getRawParameterValue (IDs::age);
-    params.width         = state.getRawParameterValue (IDs::width);
-    params.msFocus       = state.getRawParameterValue (IDs::msFocus);
-    params.mode          = state.getRawParameterValue (IDs::mode);
-    params.mix           = state.getRawParameterValue (IDs::mix);
-    params.offset        = state.getRawParameterValue (IDs::offset);
-    params.duck          = state.getRawParameterValue (IDs::duck);
-    params.timeChange    = state.getRawParameterValue (IDs::timeChange);
-    params.pingPongStart = state.getRawParameterValue (IDs::pingPongStart);
-    params.output        = state.getRawParameterValue (IDs::output);
-    params.bypass        = state.getRawParameterValue (IDs::bypass);
+    params.time          = ccb::rawParam (state, IDs::time);
+    params.sync          = ccb::rawParam (state, IDs::sync);
+    params.division      = ccb::rawParam (state, IDs::division);
+    params.feedback      = ccb::rawParam (state, IDs::feedback);
+    params.tone          = ccb::rawParam (state, IDs::tone);
+    params.age           = ccb::rawParam (state, IDs::age);
+    params.width         = ccb::rawParam (state, IDs::width);
+    params.msFocus       = ccb::rawParam (state, IDs::msFocus);
+    params.mode          = ccb::rawParam (state, IDs::mode);
+    params.mix           = ccb::rawParam (state, IDs::mix);
+    params.offset        = ccb::rawParam (state, IDs::offset);
+    params.duck          = ccb::rawParam (state, IDs::duck);
+    params.timeChange    = ccb::rawParam (state, IDs::timeChange);
+    params.pingPongStart = ccb::rawParam (state, IDs::pingPongStart);
+    params.output        = ccb::rawParam (state, IDs::output);
+    params.bypass        = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 

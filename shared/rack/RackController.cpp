@@ -156,6 +156,8 @@ void RackController::applyPreset (const RackPreset& preset)
                 locks[(size_t) i] = true;
 
     engine.setOrder (preset.order.isEmpty() ? RackEngine::defaultOrder() : RackEngine::orderFromString (preset.order));
+    // LFO : ceux du preset, sinon remis a neuf (aucune affectation)
+    modulationFromTree (preset.modulation);
     currentPreset = preset.name;
     currentCategory = preset.category;
     changed();
@@ -171,6 +173,7 @@ RackPreset RackController::capturePreset (const juce::String& category, const ju
     for (int i = 0; i < numRackSlots; ++i)
         if (locks[(size_t) i]) l.add (rackSlotInfo ((RackSlot) i).key);
     p.locks = l.joinIntoString (",");
+    p.modulation = modulationToTree();
     for (auto* prm : state.processor.getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm))
             if (! keptByPresets (rp->getParameterID()))
@@ -186,6 +189,8 @@ juce::ValueTree RackController::presetToTree (const RackPreset& p)
     t.setProperty ("name", p.name, nullptr);
     t.setProperty ("order", p.order, nullptr);
     t.setProperty ("locks", p.locks, nullptr);
+    if (p.modulation.isValid())
+        t.appendChild (p.modulation.createCopy(), nullptr);
     for (const auto& [id, v] : p.values)
     {
         juce::ValueTree v2 ("P");
@@ -203,6 +208,7 @@ RackPreset RackController::presetFromTree (const juce::ValueTree& t)
     p.name     = t.getProperty ("name", "Sans nom").toString();
     p.order    = t.getProperty ("order").toString();
     p.locks    = t.getProperty ("locks").toString();
+    p.modulation = t.getChildWithName ("Modulation").createCopy();
     for (const auto& c : t)
         if (c.hasType ("P"))
             p.values.push_back ({ c.getProperty ("id").toString(), (float) c.getProperty ("v") });
@@ -248,6 +254,95 @@ std::vector<RackPreset> RackController::loadUserPresets() const
 }
 
 //==============================================================================
+// LFO
+void RackController::publishAssignments()
+{
+    engine.setAssignments (assignments);
+    changed();
+}
+
+bool RackController::assign (int lfo, const juce::String& paramID, float amount, bool bipolar)
+{
+    if (lfo < 0 || lfo >= RackLfo::numLfos || ! engine.isModulatable (paramID))
+        return false;
+    for (auto& a : assignments)
+        if (a.lfo == lfo && a.paramID == paramID)
+        {
+            a.amount = juce::jlimit (-1.0f, 1.0f, amount);
+            a.bipolar = bipolar;
+            publishAssignments();
+            return true;
+        }
+    if ((int) assignments.size() >= RackEngine::maxAssignments)
+        return false;
+    assignments.push_back ({ lfo, paramID, juce::jlimit (-1.0f, 1.0f, amount), bipolar });
+    publishAssignments();
+    return true;
+}
+
+void RackController::setAssignmentAmount (int index, float amount)
+{
+    if (index < 0 || index >= (int) assignments.size()) return;
+    assignments[(size_t) index].amount = juce::jlimit (-1.0f, 1.0f, amount);
+    publishAssignments();
+}
+
+void RackController::removeAssignment (int index)
+{
+    if (index < 0 || index >= (int) assignments.size()) return;
+    assignments.erase (assignments.begin() + index);
+    publishAssignments();
+}
+
+void RackController::clearAssignments()
+{
+    assignments.clear();
+    publishAssignments();
+}
+
+juce::ValueTree RackController::modulationToTree() const
+{
+    juce::ValueTree t ("Modulation");
+    for (auto& l : engine.lfos)
+        t.appendChild (l->toTree(), nullptr);
+    juce::ValueTree list ("Assignments");
+    for (const auto& a : assignments)
+    {
+        juce::ValueTree e ("A");
+        e.setProperty ("lfo", a.lfo, nullptr);
+        e.setProperty ("param", a.paramID, nullptr);
+        e.setProperty ("amount", a.amount, nullptr);
+        e.setProperty ("bipolar", a.bipolar, nullptr);
+        list.appendChild (e, nullptr);
+    }
+    t.appendChild (list, nullptr);
+    return t;
+}
+
+void RackController::modulationFromTree (const juce::ValueTree& t)
+{
+    assignments.clear();
+    for (auto& l : engine.lfos)
+    {
+        juce::ValueTree found;
+        for (const auto& c : t)
+            if (c.hasType ("LFO") && (int) c.getProperty ("index", -1) == l->getIndex())
+                found = c;
+        if (found.isValid()) l->fromTree (found);
+        else                 l->resetPatterns();
+    }
+    for (const auto& e : t.getChildWithName ("Assignments"))
+    {
+        const int lfo = e.getProperty ("lfo", 0);
+        const auto id = e.getProperty ("param").toString();
+        if (lfo >= 0 && lfo < RackLfo::numLfos && engine.isModulatable (id) && (int) assignments.size() < RackEngine::maxAssignments)
+            assignments.push_back ({ lfo, id, juce::jlimit (-1.0f, 1.0f, (float) e.getProperty ("amount", 0.5f)),
+                                     (bool) e.getProperty ("bipolar", false) });
+    }
+    publishAssignments();
+}
+
+//==============================================================================
 void RackController::writeToState (juce::ValueTree& tree) const
 {
     tree.setProperty ("chain", RackEngine::orderToString (engine.getOrder()), nullptr);
@@ -257,6 +352,8 @@ void RackController::writeToState (juce::ValueTree& tree) const
     tree.setProperty ("locks", l.joinIntoString (","), nullptr);
     tree.setProperty ("preset", currentPreset, nullptr);
     tree.setProperty ("presetCategory", currentCategory, nullptr);
+    tree.removeChild (tree.getChildWithName ("Modulation"), nullptr);
+    tree.appendChild (modulationToTree(), nullptr);
 }
 
 void RackController::readFromState (const juce::ValueTree& tree)
@@ -270,6 +367,7 @@ void RackController::readFromState (const juce::ValueTree& tree)
                 locks[(size_t) i] = true;
     currentPreset = tree.getProperty ("preset", "Init").toString();
     currentCategory = tree.getProperty ("presetCategory").toString();
+    modulationFromTree (tree.getChildWithName ("Modulation"));
     changed();
 }
 

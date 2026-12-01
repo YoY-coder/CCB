@@ -1,4 +1,5 @@
 #include "CrushProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -213,19 +214,19 @@ void CrushProcessor::addRandomRanges (Randomizer& r)
 
 void CrushProcessor::attach (APVTS& state)
 {
-    params.bits   = state.getRawParameterValue (IDs::bits);
-    params.rate   = state.getRawParameterValue (IDs::rate);
-    params.drive  = state.getRawParameterValue (IDs::drive);
-    params.alias  = state.getRawParameterValue (IDs::alias);
-    params.jitter = state.getRawParameterValue (IDs::jitter);
-    params.wander = state.getRawParameterValue (IDs::wander);
-    params.mode   = state.getRawParameterValue (IDs::mode);
-    params.mix    = state.getRawParameterValue (IDs::mix);
-    params.spread = state.getRawParameterValue (IDs::spread);
-    params.dither = state.getRawParameterValue (IDs::dither);
-    params.gate   = state.getRawParameterValue (IDs::gate);
-    params.output = state.getRawParameterValue (IDs::output);
-    params.bypass = state.getRawParameterValue (IDs::bypass);
+    params.bits   = ccb::rawParam (state, IDs::bits);
+    params.rate   = ccb::rawParam (state, IDs::rate);
+    params.drive  = ccb::rawParam (state, IDs::drive);
+    params.alias  = ccb::rawParam (state, IDs::alias);
+    params.jitter = ccb::rawParam (state, IDs::jitter);
+    params.wander = ccb::rawParam (state, IDs::wander);
+    params.mode   = ccb::rawParam (state, IDs::mode);
+    params.mix    = ccb::rawParam (state, IDs::mix);
+    params.spread = ccb::rawParam (state, IDs::spread);
+    params.dither = ccb::rawParam (state, IDs::dither);
+    params.gate   = ccb::rawParam (state, IDs::gate);
+    params.output = ccb::rawParam (state, IDs::output);
+    params.bypass = ccb::rawParam (state, IDs::bypass);
     isAttached = params.bits != nullptr && params.rate != nullptr && params.drive != nullptr && params.alias != nullptr
               && params.jitter != nullptr && params.wander != nullptr && params.mode != nullptr && params.mix != nullptr
               && params.spread != nullptr && params.dither != nullptr && params.gate != nullptr

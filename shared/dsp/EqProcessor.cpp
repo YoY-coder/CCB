@@ -1,4 +1,5 @@
 #include "EqProcessor.h"
+#include "util/ParamSource.h"
 #include <complex>
 
 namespace ccb
@@ -67,18 +68,18 @@ void EqProcessor::addParameters (APVTS::ParameterLayout& layout, const juce::Str
 
 void EqProcessor::attach (APVTS& state)
 {
-    params.on      = state.getRawParameterValue (ids.on);
-    params.lcFreq  = state.getRawParameterValue (ids.lcFreq);
-    params.lcSlope = state.getRawParameterValue (ids.lcSlope);
-    params.b1Freq  = state.getRawParameterValue (ids.b1Freq);
-    params.b1Gain  = state.getRawParameterValue (ids.b1Gain);
-    params.b1Q     = state.getRawParameterValue (ids.b1Q);
-    params.b2Freq  = state.getRawParameterValue (ids.b2Freq);
-    params.b2Gain  = state.getRawParameterValue (ids.b2Gain);
-    params.b2Q     = state.getRawParameterValue (ids.b2Q);
-    params.hcFreq  = state.getRawParameterValue (ids.hcFreq);
-    params.hcSlope = state.getRawParameterValue (ids.hcSlope);
-    params.output  = state.getRawParameterValue (ids.output);
+    params.on      = ccb::rawParam (state, ids.on);
+    params.lcFreq  = ccb::rawParam (state, ids.lcFreq);
+    params.lcSlope = ccb::rawParam (state, ids.lcSlope);
+    params.b1Freq  = ccb::rawParam (state, ids.b1Freq);
+    params.b1Gain  = ccb::rawParam (state, ids.b1Gain);
+    params.b1Q     = ccb::rawParam (state, ids.b1Q);
+    params.b2Freq  = ccb::rawParam (state, ids.b2Freq);
+    params.b2Gain  = ccb::rawParam (state, ids.b2Gain);
+    params.b2Q     = ccb::rawParam (state, ids.b2Q);
+    params.hcFreq  = ccb::rawParam (state, ids.hcFreq);
+    params.hcSlope = ccb::rawParam (state, ids.hcSlope);
+    params.output  = ccb::rawParam (state, ids.output);
     isAttached = params.on && params.lcFreq && params.lcSlope && params.b1Freq && params.b1Gain && params.b1Q
               && params.b2Freq && params.b2Gain && params.b2Q && params.hcFreq && params.hcSlope && params.output;
     jassert (isAttached);

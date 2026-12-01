@@ -15,6 +15,7 @@ struct RackPreset
     juce::String name;
     juce::String order;        // vide = ordre par defaut
     juce::String locks;        // cles des emplacements verrouilles ("tape,comp")
+    juce::ValueTree modulation; // LFO (patterns) et affectations ; invalide = aucun LFO affecte
     std::vector<std::pair<juce::String, float>> values;
 };
 
@@ -64,6 +65,19 @@ public:
     juce::String getCurrentPresetCategory() const { return currentCategory; }
 
     //==========================================================================
+    // LFO : affectations (glisser-deposer de la "main" d'un LFO sur un potard)
+    using Assignment = RackEngine::LfoAssignment;
+    const std::vector<Assignment>& getAssignments() const noexcept { return assignments; }
+    /** Ajoute (ou met a jour si ce LFO vise deja ce potard). Faux si le potard n'est pas modulable. */
+    bool assign (int lfo, const juce::String& paramID, float amount, bool bipolar);
+    void setAssignmentAmount (int index, float amount);
+    void removeAssignment (int index);
+    void clearAssignments();
+    /** Etat complet des LFO (patterns + affectations), pour la sauvegarde et les presets. */
+    juce::ValueTree modulationToTree() const;
+    void modulationFromTree (const juce::ValueTree&);
+
+    //==========================================================================
     // Etat du projet (ordre, cadenas, preset courant) dans l'arbre de l'APVTS
     void writeToState (juce::ValueTree& tree) const;
     void readFromState (const juce::ValueTree& tree);
@@ -78,6 +92,8 @@ private:
     juce::AudioProcessorValueTreeState& state;
     RackEngine& engine;
     std::array<bool, numRackSlots> locks {};
+    std::vector<Assignment> assignments;
+    void publishAssignments();
     juce::String currentPreset { "Init" }, currentCategory;
 };
 

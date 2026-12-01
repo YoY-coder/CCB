@@ -571,6 +571,136 @@ void testEngine()
         rcheck (allFinite (b, 8.0f), "bloc de 1000 ech. pour 128 annonces : traite sans probleme");
     }
 }
+void testLfo()
+{
+    std::printf ("\nLFO (CCB Shaper) et affectations\n");
+    const double fs = 48000.0;
+    const int block = 256;
+    auto runModulated = [fs, block] (ccbtest::RackHost& h, double startPpq, int blocks, std::vector<float>* shown, juce::AudioBuffer<float>* audio)
+    {
+        h.engine.prepare (fs, block);
+        juce::AudioBuffer<float> b (2, block);
+        double ppq = startPpq;
+        for (int k = 0; k < blocks; ++k)
+        {
+            for (int i = 0; i < block; ++i)
+            {
+                const float v = 0.3f * std::sin (juce::MathConstants<float>::twoPi * 220.0f * (float) (k * block + i) / (float) fs);
+                b.setSample (0, i, v); b.setSample (1, i, v);
+            }
+            ccb::RackEngine::HostTransport t { 120.0, ppq, ccb::NoiseProcessor::Transport::playing };
+            h.engine.process (b, t);
+            ppq += (double) block * 120.0 / 60.0 / fs;
+            if (shown) shown->push_back (h.engine.getModulatedValue (0));
+            if (audio) for (int c = 0; c < 2; ++c) audio->copyFrom (c, k * block, b, c, 0, block);
+        }
+    };
+    auto prepareHost = [] (ccbtest::RackHost& h)
+    {
+        for (int i = 0; i < ccb::numRackModules; ++i) h.controller.setSlotOn ((RackSlot) i, false);
+    };
+
+    // Unipolaire / bipolaire / direction (cible : Output du rack, a 0 dB = milieu de course)
+    auto range = [&] (float amount, bool bipolar)
+    {
+        ccbtest::RackHost h;
+        prepareHost (h);
+        h.controller.assign (0, RackEngine::IDs::output, amount, bipolar);
+        std::vector<float> v;
+        runModulated (h, 0.0, 400, &v, nullptr);
+        return std::pair<float, float> { *std::min_element (v.begin(), v.end()), *std::max_element (v.begin(), v.end()) };
+    };
+    const auto uni = range (0.25f, false), bi = range (0.25f, true), down = range (-0.25f, false);
+    rcheck (uni.first >= 0.499f && uni.second <= 0.751f && uni.second - uni.first > 0.15f,
+            "unipolaire +25 % : de " + juce::String (uni.first, 2) + " a " + juce::String (uni.second, 2) + " (base 0.50)");
+    rcheck (bi.first < 0.45f && bi.second > 0.55f && bi.first >= 0.249f && bi.second <= 0.751f,
+            "bipolaire 25 % : de " + juce::String (bi.first, 2) + " a " + juce::String (bi.second, 2) + " (des deux cotes)");
+    rcheck (down.second <= 0.501f && down.first >= 0.249f && down.second - down.first > 0.15f,
+            "direction negative : de " + juce::String (down.first, 2) + " a " + juce::String (down.second, 2) + " (vers le bas)");
+
+    // Pas d'automation ecrite : le potard de l'hote ne bouge pas
+    {
+        ccbtest::RackHost h;
+        prepareHost (h);
+        auto* p = h.state.getParameter (RackEngine::IDs::output);
+        const float before = p->getValue();
+        h.controller.assign (0, RackEngine::IDs::output, 0.5f, true);
+        runModulated (h, 0.0, 200, nullptr, nullptr);
+        rcheck (juce::exactlyEqual (before, p->getValue()), "la modulation n'ecrit rien dans le parametre de l'hote");
+    }
+
+    // Synchronise sur la position de lecture : meme position = meme valeur (une mesure plus loin)
+    {
+        ccbtest::RackHost a, b;
+        prepareHost (a); prepareHost (b);
+        a.controller.assign (0, RackEngine::IDs::output, 0.5f, false);
+        b.controller.assign (0, RackEngine::IDs::output, 0.5f, false);
+        std::vector<float> va, vb;
+        runModulated (a, 0.0, 120, &va, nullptr);
+        runModulated (b, 4.0, 120, &vb, nullptr);     // pattern d'une mesure : 4 noires plus loin
+        float worst = 0.0f;
+        for (size_t i = 20; i < va.size(); ++i) worst = std::max (worst, std::abs (va[i] - vb[i]));
+        rcheck (worst < 0.01f, "LFO cale sur la position de lecture (ecart " + juce::String (worst, 4) + " entre deux mesures)");
+    }
+
+    // Effet audible : Output module -> le volume bouge en rythme
+    {
+        ccbtest::RackHost h;
+        prepareHost (h);
+        h.controller.assign (0, RackEngine::IDs::output, -0.5f, false);
+        juce::AudioBuffer<float> audio (2, 400 * block);
+        runModulated (h, 0.0, 400, nullptr, &audio);
+        double lo = 1.0e9, hi = -1.0e9;
+        const int win = (int) (fs * 0.03);
+        for (int st = (int) fs; st + win < audio.getNumSamples(); st += win)
+        {
+            const double d = rmsDb (audio, st) ; juce::ignoreUnused (d);
+            double acc = 0.0;
+            for (int i = st; i < st + win; ++i) acc += audio.getSample (0, i) * audio.getSample (0, i);
+            const double db = 10.0 * std::log10 (std::max (acc / win, 1.0e-12));
+            lo = std::min (lo, db); hi = std::max (hi, db);
+        }
+        rcheck (hi - lo > 6.0, "LFO sur Output : le volume bouge en rythme (" + juce::String (hi - lo, 1) + " dB d'ecart)");
+    }
+
+    // Suppression, potards non modulables, sauvegarde / relecture
+    {
+        ccbtest::RackHost h;
+        rcheck (! h.controller.assign (0, RackEngine::IDs::bypass, 0.5f, false) && ! h.controller.assign (0, "lfo1_swing", 0.5f, false),
+                "Bypass et reglages des LFO ne sont pas modulables");
+        h.controller.assign (0, "filt_lpFreq", -0.4f, false);
+        h.controller.assign (1, "tape_drive", 0.3f, true);
+        h.controller.assign (2, "rev_mix", 0.2f, false);
+        h.controller.assign (0, "filt_lpFreq", -0.6f, false);    // meme LFO, meme potard : mise a jour
+        rcheck (h.controller.getAssignments().size() == 3 && juce::exactlyEqual (h.controller.getAssignments()[0].amount, -0.6f),
+                "un LFO vise plusieurs potards ; reaffecter le meme potard met a jour la plage");
+        h.engine.lfos[1]->generate();
+        const auto saved = h.controller.modulationToTree();
+        ccbtest::RackHost r;
+        r.controller.modulationFromTree (saved);
+        bool same = r.controller.getAssignments() == h.controller.getAssignments();
+        // Les points sont ecrits en texte (format du Shaper) : on compare les courbes au millieme
+        for (int l = 0; l < ccb::RackLfo::numLfos; ++l)
+        {
+            const auto& pa = r.engine.lfos[(size_t) l]->getStore().editPattern();
+            const auto& pb = h.engine.lfos[(size_t) l]->getStore().editPattern();
+            same &= pa.numSteps == pb.numSteps && pa.rate == pb.rate && pa.grid == pb.grid;
+            for (int k = 0; k <= 500; ++k)
+                same &= std::abs (pa.evaluate (k / 500.0) - pb.evaluate (k / 500.0)) < 1.0e-3f;
+        }
+        rcheck (same, "affectations et patterns des LFO sauvegardes puis relus a l'identique");
+        h.controller.removeAssignment (1);
+        rcheck (h.controller.getAssignments().size() == 2 && h.controller.getAssignments()[1].paramID == "rev_mix",
+                "suppression d'une affectation");
+        // Preset utilisateur : la modulation voyage avec
+        const auto preset = h.controller.capturePreset ("User", "LFO");
+        ccbtest::RackHost q;
+        q.controller.applyPreset (ccb::RackController::presetFromTree (ccb::RackController::presetToTree (preset)));
+        rcheck (q.controller.getAssignments() == h.controller.getAssignments(), "les affectations voyagent dans les presets");
+        q.controller.applyPreset (ccb::RackController::factoryPresets()[0]);
+        rcheck (q.controller.getAssignments().empty(), "preset d'usine : aucun LFO affecte");
+    }
+}
 } // namespace
 
 int measureMultiband()
@@ -661,6 +791,7 @@ int runRackEngineTests()
     testRandom();
     testPresets();
     testEngine();
+    testLfo();
     std::printf ("[Rack moteur] %d echec%s\n", rackFailures, rackFailures > 1 ? "s" : "");
     return rackFailures;
 }

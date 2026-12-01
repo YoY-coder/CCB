@@ -1,4 +1,5 @@
 #include "MultibandProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -31,12 +32,12 @@ void MultibandProcessor::addParameters (APVTS::ParameterLayout& layout)
 
 void MultibandProcessor::attach (APVTS& state)
 {
-    params.on     = state.getRawParameterValue (IDs::on);
-    params.amount = state.getRawParameterValue (IDs::amount);
-    params.style  = state.getRawParameterValue (IDs::style);
-    params.time   = state.getRawParameterValue (IDs::time);
-    params.input  = state.getRawParameterValue (IDs::input);
-    params.output = state.getRawParameterValue (IDs::output);
+    params.on     = ccb::rawParam (state, IDs::on);
+    params.amount = ccb::rawParam (state, IDs::amount);
+    params.style  = ccb::rawParam (state, IDs::style);
+    params.time   = ccb::rawParam (state, IDs::time);
+    params.input  = ccb::rawParam (state, IDs::input);
+    params.output = ccb::rawParam (state, IDs::output);
     isAttached = params.on && params.amount && params.style && params.time && params.input && params.output;
     jassert (isAttached);
 }
@@ -78,9 +79,10 @@ float MultibandProcessor::staticGainDb (float L, float s) noexcept
     float up = juce::jmin (maxUp, juce::jmax (0.0f, (thrUp - L) * (1.0f - 1.0f / upRatio)));
     up *= juce::jlimit (0.0f, 1.0f, (L + 90.0f) / 20.0f);
 
-    // Compensation : un signal fort (bande a -14 dB) ressort au meme niveau, quel que soit
-    // le Style. Vers OTT, ca rend environ +15 dB (sinon le volume s'effondre).
-    const float makeup = -downAt (makeupReferenceDb);
+    // Compensation progressive : environ 40 % de la reduction subie par une bande forte
+    // (-14 dB). Classic : +1 dB environ ; a fond vers OTT : +6 dB environ (avant : +15,5 dB,
+    // beaucoup trop fort a l'ecoute).
+    const float makeup = makeupAmount * -downAt (makeupReferenceDb);
     return downAt (L) + up + makeup;
 }
 

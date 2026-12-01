@@ -1,4 +1,5 @@
 #include "XyProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -29,8 +30,8 @@ void XyProcessor::addParameters (APVTS::ParameterLayout& layout)
 
 void XyProcessor::attach (APVTS& state)
 {
-    px = state.getRawParameterValue (IDs::x);
-    py = state.getRawParameterValue (IDs::y);
+    px = ccb::rawParam (state, IDs::x);
+    py = ccb::rawParam (state, IDs::y);
     jassert (px != nullptr && py != nullptr);
 }
 

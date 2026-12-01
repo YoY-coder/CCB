@@ -1,4 +1,5 @@
 #include "TapeProcessor.h"
+#include "util/ParamSource.h"
 
 namespace ccb
 {
@@ -55,19 +56,19 @@ void TapeProcessor::addRandomRanges (Randomizer& r)
 
 void TapeProcessor::attach (APVTS& state)
 {
-    params.drive        = state.getRawParameterValue (IDs::drive);
-    params.speed        = state.getRawParameterValue (IDs::speed);
-    params.tone         = state.getRawParameterValue (IDs::tone);
-    params.wow          = state.getRawParameterValue (IDs::wow);
-    params.flutter      = state.getRawParameterValue (IDs::flutter);
-    params.wowRate      = state.getRawParameterValue (IDs::wowRate);
-    params.stereoDrift  = state.getRawParameterValue (IDs::stereoDrift);
-    params.hiss         = state.getRawParameterValue (IDs::hiss);
-    params.autoGain     = state.getRawParameterValue (IDs::autoGain);
-    params.oversampling = state.getRawParameterValue (IDs::oversampling);
-    params.mix          = state.getRawParameterValue (IDs::mix);
-    params.output       = state.getRawParameterValue (IDs::output);
-    params.bypass       = state.getRawParameterValue (IDs::bypass);
+    params.drive        = ccb::rawParam (state, IDs::drive);
+    params.speed        = ccb::rawParam (state, IDs::speed);
+    params.tone         = ccb::rawParam (state, IDs::tone);
+    params.wow          = ccb::rawParam (state, IDs::wow);
+    params.flutter      = ccb::rawParam (state, IDs::flutter);
+    params.wowRate      = ccb::rawParam (state, IDs::wowRate);
+    params.stereoDrift  = ccb::rawParam (state, IDs::stereoDrift);
+    params.hiss         = ccb::rawParam (state, IDs::hiss);
+    params.autoGain     = ccb::rawParam (state, IDs::autoGain);
+    params.oversampling = ccb::rawParam (state, IDs::oversampling);
+    params.mix          = ccb::rawParam (state, IDs::mix);
+    params.output       = ccb::rawParam (state, IDs::output);
+    params.bypass       = ccb::rawParam (state, IDs::bypass);
     isAttached = true;
 }
 
