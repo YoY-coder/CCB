@@ -2,6 +2,7 @@
 
 #include "RackStrip.h"
 #include "RackOutput.h"
+#include "RackLfoUi.h"
 
 namespace ccb
 {
@@ -82,8 +83,9 @@ private:
     float shown[3] {};
 };
 
-/** Colonne de droite, en fin de chaine : petit pad XY (couche finale), puis la sortie du
-    rack : analyseur et correlateur, Width, Mono Bass et Tilt. */
+/** Colonne de droite : petit pad XY (couche finale), la sortie du rack (spectre et
+    correlation), les trois LFO, Width, Basse Mono et Tilt. Visible dans les deux vues
+    (on peut glisser un LFO sur un potard de la vue detaillee). */
 class RackXyColumn : public juce::Component
 {
 public:
@@ -92,12 +94,14 @@ public:
     void resized() override;
     void tick();
     RackOutputAnalyzer& getAnalyzer() noexcept { return analyzer; }
+    RackLfoStrip& getLfoStrip (int i) noexcept { return *lfoStrips[(size_t) i]; }
 
 private:
     XyPadScreen pad;
     RackOutputAnalyzer analyzer;
     CCBKnob width, monoBass;
     RackTiltPad tilt;
+    std::array<std::unique_ptr<RackLfoStrip>, RackLfo::numLfos> lfoStrips;
     juce::Rectangle<int> outputTitle;
 };
 

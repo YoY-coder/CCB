@@ -514,3 +514,10 @@ CCB Rack regroupe les huit modules dans une seule console. Dès que tu l'insère
 - **Input**, **Output**, **Mix** (sec aligné sur la latence) et **BYPASS** pour tout le rack.
 - **RND** : nouveaux réglages et nouvel ordre pour tous les modules sans cadenas. Ne touche jamais aux EQ, au Multiband, au pad XY ni aux ON / OFF. **Amount** : faible = petites variations.
 - **Presets** : ◀ ▶ ou clic sur le nom pour la liste (Pad, Keys, Drums, Percussion, Basse, 10 chacun). **SAVE** enregistre tes réglages, l'ordre et les cadenas (dans `Documents`/`AppData` > `CCB/Rack Presets`).
+
+**Les LFO (colonne de droite)**
+
+- Trois LFO, chacun est un CCB Shaper complet. Clic sur sa forme = l'éditeur complet (grille, styles du générateur, Chaos, Densité, verrous, 8 slots, Smooth, Swing).
+- Glisse la petite **main** d'un LFO sur n'importe quel potard du rack. Pendant le survol, le potard montre la plage, et la **molette** règle la plage et la direction. Lâche normalement pour un mouvement d'un seul côté, avec **Maj** pour un mouvement des deux côtés du réglage.
+- Sous chaque LFO, un petit anneau par affectation : glisse-le ou tourne la molette dessus pour changer la plage, **double-clic** dessus pour supprimer l'affectation.
+- Le LFO suit la position de lecture d'Ableton : il tombe toujours juste, même en boucle.

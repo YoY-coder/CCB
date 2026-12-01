@@ -20,13 +20,34 @@ namespace
     constexpr int W = RackView::baseWidth, H = RackView::baseHeight;
     constexpr int margin = 16, consoleTop = 72, footerH = 28;
     constexpr int consoleH = H - consoleTop - footerH - 2;
-    constexpr int narrowW = 104, chipW = 26, xyW = 120, gap = 6;
+    constexpr int narrowW = 104, chipW = 26, xyW = 140, gap = 6;
     constexpr int navH = 36;
+    /** La console laisse la place a la colonne de droite (toujours visible). */
+    constexpr int consoleW = W - 2 * margin - xyW - gap;
 
     int wideWidth()
     {
-        const int fixed = 3 * narrowW + 3 * chipW + xyW + 11 * gap;
-        return (W - 2 * margin - fixed) / 5;
+        const int fixed = 3 * narrowW + 3 * chipW + 10 * gap;
+        return (consoleW - fixed) / 5;
+    }
+
+    /** Potard (CCBKnob) sous un composant, en remontant les parents. */
+    CCBKnob* knobFrom (juce::Component* c)
+    {
+        for (; c != nullptr; c = c->getParentComponent())
+            if (auto* k = dynamic_cast<CCBKnob*> (c))
+                return k;
+        return nullptr;
+    }
+
+    void collectKnobs (juce::Component& c, std::vector<CCBKnob*>& out)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (! child->isVisible()) continue;
+            if (auto* k = dynamic_cast<CCBKnob*> (child)) out.push_back (k);
+            else collectKnobs (*child, out);
+        }
     }
 }
 
@@ -215,7 +236,16 @@ RackView::RackView (RackUiContext& c)
                     [this] (RackSlot sl, const juce::MouseEvent& e) { endDrag (sl, e); } };
         console.addAndMakeVisible (ch);
     }
-    console.addAndMakeVisible (xyColumn);
+    addAndMakeVisible (xyColumn);
+    for (int i = 0; i < RackLfo::numLfos; ++i)
+    {
+        auto& strip = xyColumn.getLfoStrip (i);
+        strip.onExpand = [this] (int l) { toggleLfoPanel (l); };
+        strip.hand.onDragStart = [this] (int l, const juce::MouseEvent& e) { lfoDragStart (l, e); };
+        strip.hand.onDragMove  = [this] (int l, const juce::MouseEvent& e) { lfoDragMove (l, e); };
+        strip.hand.onDragEnd   = [this] (int l, const juce::MouseEvent& e) { lfoDragEnd (l, e); };
+        strip.hand.onWheel     = [this] (int, float d) { lfoDragWheel (d); };
+    }
 
     ctx.controller.onChange = [this] { triggerAsyncUpdate(); };
     resized();
@@ -294,7 +324,6 @@ void RackView::layoutOrder (const RackOrder& order, RackSlot skip, bool animate)
         }
         x += w + gap;
     }
-    xyColumn.setBounds (x, 0, xyW, consoleH);
 }
 
 void RackView::layoutConsole (bool animate)
@@ -313,17 +342,17 @@ void RackView::resized()
     amount.setBounds (1018, 0, 92, 68);
     bypass.setBounds (1126, 20, 110, 28);
     zeroLatency.setBounds (W - 196, H - 26, 180, 22);
-    console.setBounds (margin, consoleTop, W - 2 * margin, consoleH);
-    nav.setBounds (margin, consoleTop, W - 2 * margin, navH);
-    detailHolder.setBounds (margin, consoleTop + navH + 6, W - 2 * margin, consoleH - navH - 6);
+    console.setBounds (margin, consoleTop, consoleW, consoleH);
+    xyColumn.setBounds (W - margin - xyW, consoleTop, xyW, consoleH);
+    nav.setBounds (margin, consoleTop, consoleW, navH);
+    detailHolder.setBounds (margin, consoleTop + navH + 6, consoleW, consoleH - navH - 6);
     if (detailBypass != nullptr)
         detailBypass->setBounds (detailHolder.getRight() - 124, detailHolder.getY() + 6, 120, 32);
     if (detailPanel != nullptr)
     {
         const float sc = juce::jmin ((float) detailHolder.getWidth() / (float) CCBModuleLayout::baseWidth,
                                      (float) detailHolder.getHeight() / (float) CCBModuleLayout::baseHeight);
-        detailPanel->setTransform (juce::AffineTransform::scale (sc).translated (
-            ((float) detailHolder.getWidth() - sc * (float) CCBModuleLayout::baseWidth) * 0.5f, 0.0f));
+        detailPanel->setTransform (juce::AffineTransform::scale (sc));   // cale a gauche : BYPASS a droite
     }
     layoutConsole (false);
 }
@@ -376,8 +405,174 @@ void RackView::paint (juce::Graphics& g)
     g.drawText (footer, juce::Rectangle<float> (20.0f, (float) H - 24.0f, (float) W - 240.0f, 20.0f), juce::Justification::centredLeft);
 }
 
+//==============================================================================
+// LFO : glisser la main sur un potard, apercu, molette, Maj = bipolaire
+CCBKnob* RackView::modulatableKnobAt (juce::Point<int> viewPos)
+{
+    auto* k = knobFrom (getComponentAt (viewPos));
+    if (k == nullptr || k->getParameter() == nullptr) return nullptr;
+    return ctx.engine.isModulatable (k->getParameter()->getParameterID()) ? k : nullptr;
+}
+
+void RackView::lfoDragStart (int lfo, const juce::MouseEvent& e)
+{
+    draggingLfo = lfo;
+    hoverKnob = nullptr;
+    lfoDragMove (lfo, e);
+}
+
+void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
+{
+    if (lfo != draggingLfo) return;
+    const auto pos = e.getEventRelativeTo (this).getPosition();
+    lfoDragPos = pos;
+    previewBipolar = e.mods.isShiftDown();
+    auto* k = modulatableKnobAt (pos);
+    if (k != hoverKnob.getComponent())
+    {
+        hoverKnob = k;
+        // Un potard deja module par ce LFO : l'apercu part de sa plage actuelle
+        if (k != nullptr)
+            for (const auto& a : ctx.controller.getAssignments())
+                if (a.lfo == lfo && a.paramID == k->getParameter()->getParameterID())
+                    previewAmount = a.amount;
+    }
+    repaint();
+}
+
+void RackView::lfoDragWheel (float delta)
+{
+    if (draggingLfo < 0) return;
+    previewAmount = juce::jlimit (-1.0f, 1.0f, previewAmount + delta * 0.1f);
+    repaint();
+}
+
+void RackView::lfoDragEnd (int lfo, const juce::MouseEvent& e)
+{
+    if (lfo != draggingLfo) return;
+    lfoDragMove (lfo, e);
+    if (auto* k = hoverKnob.getComponent())
+        ctx.controller.assign (lfo, k->getParameter()->getParameterID(), previewAmount, e.mods.isShiftDown());
+    draggingLfo = -1;
+    hoverKnob = nullptr;
+    repaint();
+}
+
+void RackView::toggleLfoPanel (int lfo)
+{
+    const bool same = lfoPanel != nullptr && lfoPanel->getLfo() == lfo;
+    lfoPanel = nullptr;
+    for (int i = 0; i < RackLfo::numLfos; ++i) xyColumn.getLfoStrip (i).expanded = false;
+    if (same) return;
+    popup = nullptr;
+    for (auto& ch : chips) ch->open = false;
+    lfoPanel = std::make_unique<RackLfoPanel> (ctx, lfo);
+    const juce::Component::SafePointer<RackView> self (this);
+    lfoPanel->onClose = [self, lfo]
+    {
+        juce::MessageManager::callAsync ([sp = self, lfo]
+        {
+            if (sp != nullptr && sp->lfoPanel != nullptr && sp->lfoPanel->getLfo() == lfo) sp->toggleLfoPanel (lfo);
+        });
+    };
+    addAndMakeVisible (*lfoPanel);
+    lfoPanel->setTopLeftPosition (margin + (consoleW - lfoPanel->getWidth()) / 2, consoleTop + 40);
+    xyColumn.getLfoStrip (lfo).expanded = true;
+}
+
+/** Anneau de modulation autour d'un potard : plage (de la valeur du potard a la valeur +
+    plage, ou de part et d'autre en bipolaire) et point = valeur modulee du moment. */
+static void drawModRing (juce::Graphics& g, juce::Rectangle<float> sliderBox, bool rotary, float base, float amount,
+                         bool bipolar, float current, juce::Colour c, bool preview)
+{
+    const float lo = juce::jlimit (0.0f, 1.0f, bipolar ? base - std::abs (amount) : juce::jmin (base, base + amount));
+    const float hi = juce::jlimit (0.0f, 1.0f, bipolar ? base + std::abs (amount) : juce::jmax (base, base + amount));
+    if (rotary)
+    {
+        const auto ctr = sliderBox.getCentre();
+        const float r = juce::jmin (sliderBox.getWidth(), sliderBox.getHeight()) * 0.5f + 3.0f;
+        const float a0 = juce::degreesToRadians (225.0f), a1 = juce::degreesToRadians (495.0f);
+        juce::Path arc;
+        arc.addCentredArc (ctr.x, ctr.y, r, r, 0.0f, a0 + lo * (a1 - a0), a0 + hi * (a1 - a0), true);
+        g.setColour (c.withAlpha (preview ? 0.25f : 0.18f));
+        g.strokePath (arc, juce::PathStrokeType (preview ? 7.0f : 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (c.withAlpha (preview ? 1.0f : 0.9f));
+        g.strokePath (arc, juce::PathStrokeType (preview ? 2.6f : 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (current >= 0.0f)
+        {
+            const float a = a0 + current * (a1 - a0);
+            const juce::Point<float> p (ctr.x + r * std::sin (a), ctr.y - r * std::cos (a));
+            g.setColour (juce::Colours::white);
+            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre (p));
+        }
+    }
+    else
+    {
+        const float y = sliderBox.getBottom() + 2.0f;
+        const float x0 = sliderBox.getX() + lo * sliderBox.getWidth(), x1 = sliderBox.getX() + hi * sliderBox.getWidth();
+        g.setColour (c.withAlpha (0.9f));
+        g.fillRoundedRectangle (x0, y, juce::jmax (2.0f, x1 - x0), 3.0f, 1.5f);
+        if (current >= 0.0f)
+        {
+            g.setColour (juce::Colours::white);
+            g.fillEllipse (juce::Rectangle<float> (5.0f, 5.0f).withCentre ({ sliderBox.getX() + current * sliderBox.getWidth(), y + 1.5f }));
+        }
+    }
+}
+
+void RackView::paintModulation (juce::Graphics& g)
+{
+    std::vector<CCBKnob*> knobs;
+    collectKnobs (*this, knobs);
+    // Un potard cache sous un panneau deplie (EQ, Multiband, LFO) n'affiche pas son anneau
+    auto hidden = [this] (CCBKnob* k, juce::Rectangle<float> box)
+    {
+        for (juce::Component* over : { (juce::Component*) popup.get(), (juce::Component*) lfoPanel.get() })
+            if (over != nullptr && ! over->isParentOf (k) && over->getBounds().toFloat().intersects (box))
+                return true;
+        return false;
+    };
+    const auto& list = ctx.controller.getAssignments();
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        const auto& a = list[(size_t) i];
+        for (auto* k : knobs)
+            if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == a.paramID)
+            {
+                const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
+                if (hidden (k, box)) continue;
+                drawModRing (g, box, k->isRotary(), k->getParameter()->getValue(), a.amount, a.bipolar,
+                             ctx.engine.getModulatedValue (i), lfoColour (a.lfo), false);
+            }
+    }
+    // Apercu pendant le glisser d'une main de LFO
+    if (draggingLfo >= 0)
+    {
+        const auto c = lfoColour (draggingLfo);
+        if (auto* k = hoverKnob.getComponent())
+        {
+            const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
+            drawModRing (g, box, k->isRotary(), k->getParameter()->getValue(), previewAmount, previewBipolar, -1.0f, c, true);
+            const juce::String txt = "LFO " + juce::String (draggingLfo + 1) + "  " + (previewAmount >= 0.0f ? "+" : "")
+                                   + juce::String (juce::roundToInt (previewAmount * 100.0f)) + " %" + (previewBipolar ? "  BIPOLAIRE" : "");
+            auto label = juce::Rectangle<float> (box.getCentreX() - 70.0f, box.getY() - 26.0f, 140.0f, 18.0f);
+            g.setColour (colours::background.withAlpha (0.9f));
+            g.fillRoundedRectangle (label, 4.0f);
+            g.setColour (c);
+            g.setFont (CCBLookAndFeel::monoFont (12.0f));
+            g.drawText (txt, label, juce::Justification::centred);
+        }
+        // La main suit la souris
+        g.setColour (c.withAlpha (0.9f));
+        g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre (lfoDragPos.toFloat()));
+        g.setColour (c.withAlpha (0.25f));
+        g.fillEllipse (juce::Rectangle<float> (26.0f, 26.0f).withCentre (lfoDragPos.toFloat()));
+    }
+}
+
 void RackView::paintOverChildren (juce::Graphics& g)
 {
+    paintModulation (g);
     if (insertMarkerX < 0) return;
     const auto a = rackAccent (draggingSlot);
     juce::Path line;
@@ -642,6 +837,9 @@ juce::String RackView::footerText() const
 void RackView::step()
 {
     handleUpdateNowIfNeeded();
+    if (lfoPanel != nullptr) lfoPanel->tick();
+    if (! ctx.controller.getAssignments().empty() || draggingLfo >= 0)
+        repaint (console.getBounds().getUnion (detailHolder.getBounds()));
     for (auto& s : strips) s->tick();
     for (auto& c : chips) c->tick();
     xyColumn.tick();
@@ -658,6 +856,9 @@ void RackView::step()
 
 void RackView::timerCallback()
 {
+    if (lfoPanel != nullptr) lfoPanel->tick();
+    if (! ctx.controller.getAssignments().empty() || draggingLfo >= 0)
+        repaint (console.getBounds().getUnion (detailHolder.getBounds()));
     for (auto& s : strips) s->tick();
     for (auto& c : chips) c->tick();
     xyColumn.tick();
@@ -677,6 +878,7 @@ juce::StringArray RackView::findLayoutProblems() const
     items.push_back ({ "titre", { 20, 12, 198, 40 } });
     items.push_back ({ "niveaux", { 1252, 18, 128, 32 } });
     items.push_back ({ "console", console.getBounds() });
+    items.push_back ({ "colonne de droite", xyColumn.getBounds() });
     items.push_back ({ "pied de page", { 20, H - 24, W - 240, 20 } });
     for (size_t i = 0; i < items.size(); ++i)
     {
@@ -690,7 +892,6 @@ juce::StringArray RackView::findLayoutProblems() const
     std::vector<const juce::Component*> cs;
     for (auto& s : strips) cs.push_back (s.get());
     for (auto& c : chips) cs.push_back (c.get());
-    cs.push_back (&xyColumn);
     for (size_t i = 0; i < cs.size(); ++i)
     {
         if (! console.getLocalBounds().contains (cs[i]->getBounds()))

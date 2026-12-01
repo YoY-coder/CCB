@@ -68,6 +68,16 @@ public:
     juce::Component& getConsole() noexcept { return console; }
     RackXyColumn& getColumn() noexcept { return xyColumn; }
 
+    //==========================================================================
+    // LFO (publiques pour les captures et les tests)
+    void toggleLfoPanel (int lfo);
+    bool isLfoPanelOpen() const noexcept { return lfoPanel != nullptr; }
+    void lfoDragStart (int lfo, const juce::MouseEvent&);
+    void lfoDragMove (int lfo, const juce::MouseEvent&);
+    void lfoDragEnd (int lfo, const juce::MouseEvent&);
+    void lfoDragWheel (float delta);
+    CCBKnob* modulatableKnobAt (juce::Point<int> viewPos);
+
 private:
     void timerCallback() override;
     void handleAsyncUpdate() override;
@@ -122,6 +132,15 @@ private:
     RackSlot detailSlot = RackSlot::count;
 
     juce::String footer;
+
+    // LFO
+    void paintModulation (juce::Graphics&);
+    std::unique_ptr<RackLfoPanel> lfoPanel;
+    int draggingLfo = -1;
+    juce::Component::SafePointer<CCBKnob> hoverKnob;
+    float previewAmount = 0.5f;
+    bool previewBipolar = false;
+    juce::Point<int> lfoDragPos;
 };
 
 } // namespace ccb

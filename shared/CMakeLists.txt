@@ -129,6 +129,7 @@ target_sources(ccb_rack_ui INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreen.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackSpectrum.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackOutput.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackLfoUi.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackScreens.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackStrip.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/ui/rack/RackUtilities.cpp

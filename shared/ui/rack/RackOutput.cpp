@@ -44,26 +44,23 @@ RackOutputAnalyzer::RackOutputAnalyzer (StereoTap& t, std::function<double()> ho
     right.assign (1 << 14, 0.0f);
     mono.assign (1 << 14, 0.0f);
     setInterceptsMouseClicks (true, false);
-    setTooltip (fr ("Sortie du rack. En haut : le spectre (et la trace lente des pics). En bas : l'image stéréo "
-                    "et la corrélation (+1 = mono, 0 = très large, en dessous de 0 = problème de phase, ça vire au rose)."));
+    setTooltip (fr ("Sortie du rack : le spectre (et la trace lente des pics), puis la corrélation stéréo "
+                    "(+1 = mono, 0 = très large, en dessous de 0 = problème de phase, ça vire au rose)."));
 }
 
 void RackOutputAnalyzer::resized()
 {
-    const auto s = scopeArea().toNearestInt();
-    trails = juce::Image (juce::Image::ARGB, juce::jmax (1, s.getWidth()), juce::jmax (1, s.getHeight()), true);
 }
 
 juce::Rectangle<float> RackOutputAnalyzer::spectrumArea() const
 {
-    return getLocalBounds().toFloat().removeFromTop ((float) getHeight() * 0.5f);
+    // Le spectre occupe tout, sauf la barre de correlation en bas (plus de goniometre)
+    return getLocalBounds().toFloat().withTrimmedBottom (16.0f);
 }
 
 juce::Rectangle<float> RackOutputAnalyzer::scopeArea() const
 {
-    auto r = getLocalBounds().toFloat();
-    r.removeFromTop ((float) getHeight() * 0.5f + 6.0f);
-    return r.withTrimmedBottom (16.0f);
+    return {};
 }
 
 juce::Rectangle<float> RackOutputAnalyzer::barArea() const
@@ -135,7 +132,6 @@ void RackOutputAnalyzer::tick()
 void RackOutputAnalyzer::paint (juce::Graphics& g)
 {
     paintSpectrum (g, spectrumArea());
-    paintScope (g, scopeArea());
     paintBar (g, barArea());
 }
 

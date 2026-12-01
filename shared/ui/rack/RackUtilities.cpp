@@ -250,29 +250,43 @@ RackXyColumn::RackXyColumn (RackUiContext& c)
 {
     for (auto* comp : std::initializer_list<juce::Component*> { &pad, &analyzer, &width, &monoBass, &tilt })
         addAndMakeVisible (comp);
+    for (int i = 0; i < RackLfo::numLfos; ++i)
+    {
+        lfoStrips[(size_t) i] = std::make_unique<RackLfoStrip> (c, i);
+        addAndMakeVisible (*lfoStrips[(size_t) i]);
+    }
 }
 
 void RackXyColumn::tick()
 {
     pad.refresh();
     analyzer.tick();
+    for (auto& l : lfoStrips) l->tick();
 }
 
 void RackXyColumn::resized()
 {
     auto r = getLocalBounds().reduced (6, 0);
-    r.removeFromTop (28);
-    pad.setBounds (r.removeFromTop (r.getWidth()));
-    r.removeFromTop (12);
-    outputTitle = r.removeFromTop (18);
-    r.removeFromTop (2);
-    analyzer.setBounds (r.removeFromTop (262));
-    r.removeFromTop (10);
-    width.setBounds (r.removeFromTop (78));
-    r.removeFromTop (4);
-    monoBass.setBounds (r.removeFromTop (78));
-    r.removeFromTop (10);
-    tilt.setBounds (r.removeFromTop (r.getHeight() - 4));
+    r.removeFromTop (24);
+    pad.setBounds (r.removeFromTop (100));
+    r.removeFromTop (6);
+    outputTitle = r.removeFromTop (16);
+    analyzer.setBounds (r.removeFromTop (78));
+    r.removeFromTop (8);
+    // Bas de colonne : Width, Basse Mono, Tilt (compact) ; le reste pour les trois LFO
+    auto bottom = r.removeFromBottom (58 + 58 + 6 + 52 + 6);
+    bottom.removeFromBottom (6);
+    tilt.setBounds (bottom.removeFromBottom (52));
+    bottom.removeFromBottom (6);
+    monoBass.setBounds (bottom.removeFromBottom (58));
+    width.setBounds (bottom.removeFromBottom (58));
+    r.removeFromBottom (6);
+    const int lfoH = (r.getHeight() - 2 * 5) / RackLfo::numLfos;
+    for (auto& l : lfoStrips)
+    {
+        l->setBounds (r.removeFromTop (lfoH));
+        r.removeFromTop (5);
+    }
 }
 
 void RackXyColumn::paint (juce::Graphics& g)

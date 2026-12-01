@@ -127,6 +127,87 @@ int main (int argc, char** argv)
             animate (2);
         }
 
+        // LFO : la main du LFO 1 glissee sur le Feedback du Delay, molette pendant le survol
+        {
+            auto& strip = view.getColumn().getLfoStrip (0);
+            auto& hand = strip.hand;
+            ccb::CCBKnob* target = nullptr;
+            std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                        if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == "dly_feedback") target = k;
+                    find (*ch);
+                }
+            };
+            find (view);
+            check (target != nullptr, "potard Feedback du Delay trouve");
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto t0 = juce::Time::getCurrentTime();
+            const auto handDown = juce::Point<float> (10.0f, 10.0f);
+            auto ev = [&] (juce::Point<float> viewPos, juce::ModifierKeys mods)
+            {
+                const auto local = hand.getLocalPoint (&view, viewPos);
+                return juce::MouseEvent (src, local, mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &hand, &hand, t0, handDown, t0, 1, true);
+            };
+            const auto handView = view.getLocalPoint (&hand, handDown);
+            const auto knobView = view.getLocalArea (target, target->getLocalBounds()).getCentre().toFloat();
+            hand.mouseDown (ev (handView, {}));
+            for (int k = 1; k <= 20; ++k)
+                hand.mouseDrag (ev (handView + (knobView - handView) * ((float) k / 20.0f), {}));
+            juce::MouseWheelDetails w {}; w.deltaY = 0.5f; w.isReversed = false;
+            hand.mouseWheelMove (ev (knobView, {}), w);       // plage : +50 % -> +55 %
+            animate (2);
+            save (*ed, dir.getChildFile ("ccb_rack_lfo_apercu.png"), 1.0f);
+            hand.mouseUp (ev (knobView, {}));
+            const auto& as = proc->getController().getAssignments();
+            check (as.size() == 1 && as[0].paramID == "dly_feedback" && ! as[0].bipolar && as[0].amount > 0.5f,
+                   "LFO 1 glisse sur le Feedback du Delay (plage " + juce::String (as.empty() ? 0.0f : as[0].amount, 2) + ", unipolaire)");
+            // Bipolaire avec Maj, sur le Drive de la Tape
+            ccb::CCBKnob* drive = nullptr;
+            std::function<void (juce::Component&)> find2 = [&] (juce::Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                        if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == "tape_drive") drive = k;
+                    find2 (*ch);
+                }
+            };
+            find2 (view);
+            auto& hand2 = view.getColumn().getLfoStrip (1).hand;
+            auto ev2 = [&] (juce::Point<float> viewPos, juce::ModifierKeys mods)
+            {
+                return juce::MouseEvent (src, hand2.getLocalPoint (&view, viewPos), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &hand2, &hand2, t0, handDown, t0, 1, true);
+            };
+            const auto h2 = view.getLocalPoint (&hand2, handDown);
+            const auto d2 = view.getLocalArea (drive, drive->getLocalBounds()).getCentre().toFloat();
+            hand2.mouseDown (ev2 (h2, {}));
+            for (int k = 1; k <= 20; ++k) hand2.mouseDrag (ev2 (h2 + (d2 - h2) * ((float) k / 20.0f), juce::ModifierKeys::shiftModifier));
+            hand2.mouseUp (ev2 (d2, juce::ModifierKeys::shiftModifier));
+            check (as.size() == 2 && as[1].paramID == "tape_drive" && as[1].bipolar, "LFO 2 avec Maj : affectation bipolaire sur le Drive de la Tape");
+            animate (20);
+            save (*ed, dir.getChildFile ("ccb_rack_lfo_affecte.png"), 1.0f);
+            // Le double-clic sur le potard le remet a son defaut, l'affectation reste
+            // (le double-clic sur le petit anneau du LFO, lui, supprime l'affectation)
+            const auto ringsBefore = strip.rings().size();
+            check (ringsBefore == 1, "un anneau d'affectation sous le LFO 1");
+            {
+                auto r0 = strip.rings()[0].second.getCentre();
+                juce::MouseEvent dc (src, r0, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &strip, &strip, t0, r0, t0, 2, false);
+                strip.mouseDoubleClick (dc);
+            }
+            check (proc->getController().getAssignments().size() == 1 && proc->getController().getAssignments()[0].paramID == "tape_drive",
+                   "double-clic sur l'anneau : affectation supprimee");
+            // Editeur deplie du LFO 2
+            view.toggleLfoPanel (1);
+            animate (4);
+            save (*ed, dir.getChildFile ("ccb_rack_lfo_editeur.png"), 1.0f);
+            check (view.findLayoutProblems().isEmpty(), "mise en page saine avec un LFO deplie");
+            view.toggleLfoPanel (1);
+        }
+
         // Amount du Filter a 30 % : la courbe s'aplatit
         {
             auto* p = proc->getState().getParameter (ccb::RackEngine::moduleAmountID (ccb::RackSlot::filter));
@@ -153,7 +234,7 @@ int main (int argc, char** argv)
 
         // Colonne de droite, en gros plan
         {
-            auto col = view.getColumn().getBounds() + view.getConsole().getPosition();
+            auto col = view.getColumn().getBounds();
             auto img = view.createComponentSnapshot (col.expanded (6), true, 3.0f);
             juce::FileOutputStream out (dir.getChildFile ("ccb_rack_colonne.png").getFullPathName());
             out.setPosition (0); out.truncate();

@@ -62,3 +62,21 @@ disponibles a cote. Inspirations d'ergonomie : console Lifeline, RC-20, Ozone.
 
 - Tous les modules allumes, environ 20 % de coloration : une ambiance des l'insertion.
 - Multiband desactive, pad XY au coin Clean.
+
+## LFO (CCB Shaper)
+
+- Trois LFO dans la colonne de droite, construits sur CCB Shaper (`shared/shaper/`, repris de
+  `standalone/CCBShaper` derriere l'interface `ShaperHost`) : grille a pas, formes dessinees,
+  ratchets, swing, smooth, generateur par styles (Chaos, Densite), verrous par pas et par
+  dimension, annuler / retablir, 8 slots. Ils sortent une valeur 0..1 calee sur la position de
+  lecture de l'hote (a l'arret : horloge interne au tempo).
+- Affectation : glisser la "main" d'un LFO sur n'importe quel potard du rack (console, pastilles,
+  vue detaillee). Pendant le survol : apercu de la plage sur le potard, molette = plage et
+  direction. Lacher = unipolaire, Maj en lachant = bipolaire. Un LFO peut viser plusieurs potards.
+- Le potard vise montre un anneau de la couleur du LFO (plage + valeur du moment).
+- Sous chaque LFO, un petit anneau par affectation : glisser / molette = plage et direction,
+  double-clic = supprimer. Double-clic sur le potard vise = valeur par defaut (l'affectation reste).
+- La modulation n'ecrit rien dans l'automation : les briques lisent des valeurs relais
+  (`util/ParamSource.h`) que le rack met a jour par blocs de 64 echantillons.
+- LFO et affectations sont sauvegardes avec le projet et dans les presets utilisateur
+  (les presets d'usine n'en ont pas).

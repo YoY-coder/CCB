@@ -46,6 +46,10 @@ public:
 
     CCBFineSlider slider;
 
+    /** Parametre pilote (CCB Rack : cible des LFO). */
+    juce::RangedAudioParameter* getParameter() const noexcept { return param; }
+    bool isRotary() const noexcept { return style == Style::rotary; }
+
 private:
     juce::String valueText() const;
 
