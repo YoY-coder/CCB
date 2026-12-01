@@ -73,7 +73,7 @@ void testEngine()
 {
     ShaperEngine e;
     e.prepare (48000.0, 512);
-    std::array<Pattern, numSlots> pats;
+    std::array<Pattern, numBanks> pats;
     for (auto& p : pats) for (auto& s : p.steps) s = shapes::flat (1.0f);
     // 16 x 1/16 : pas 0 silencieux, pas 1 plein
     pats[0].steps[0] = shapes::off();
@@ -82,15 +82,19 @@ void testEngine()
     ShaperEngine::Settings s;
     s.smoothMs = 0.05f;
     gainAt (e, s, 0.0);
-    check (gainAt (e, s, 0.1) < 0.001f, "Depth 100 % : silence total dans un creux");
+    check (gainAt (e, s, 0.1) < 0.001f, "Mix 100 % : silence total dans un creux");
     check (std::abs (gainAt (e, s, 0.3) - 1.0f) < 0.001f, "pas plein : gain 1");
 
-    s.depth = 0.5f;
-    gainAt (e, s, 0.05);
+    s.mix = 0.5f;
     for (int i = 0; i < 40; ++i) gainAt (e, s, 0.05);   // le reglage glisse en 30 ms
-    check (std::abs (gainAt (e, s, 0.1) - 0.5f) < 0.01f, "Depth 50 % : le creux descend a 0.5");
+    check (std::abs (gainAt (e, s, 0.1) - 0.5f) < 0.01f, "Mix 50 % : le creux descend a 0.5");
 
-    s.depth = 1.0f; s.mix = 0.0f;
+    s.mix = 1.0f; s.outputDb = 12.0f;
+    for (int i = 0; i < 40; ++i) gainAt (e, s, 0.3);
+    check (std::abs (gainAt (e, s, 0.3) - juce::Decibels::decibelsToGain (12.0f)) < 0.01f, "Trim +12 dB : le volume remonte");
+    s.outputDb = 0.0f;
+
+    s.mix = 0.0f;
     for (int i = 0; i < 40; ++i) gainAt (e, s, 0.1);
     check (std::abs (gainAt (e, s, 0.1) - 1.0f) < 0.01f, "Mix 0 % : son d'origine");
 
@@ -100,7 +104,7 @@ void testEngine()
 
     // Synchro : la position vient de l'hote (une mesure plus loin = meme valeur)
     s.bypass = false;
-    for (int i = 0; i < 40; ++i) gainAt (e, s, 4.1);
+    for (int i = 0; i < 80; ++i) gainAt (e, s, 4.1);
     check (gainAt (e, s, 4.1) < 0.001f && gainAt (e, s, 8.3) > 0.99f, "synchro sur la position de l'hote (ppq)");
 
     // Slot 2 automatise
@@ -225,17 +229,36 @@ void testGenerator()
 void testStore()
 {
     PatternStore st;
-    const auto before = st.get (2);
-    st.beginEdit (2);
-    st.edit (2).steps[0] = shapes::off();
-    st.commit (2);
-    st.edit (2).steps[1] = shapes::off();   // meme geste (glisser)
-    st.commit (2);
-    check (st.canUndo (2) && ! st.canUndo (3), "historique par slot");
-    st.undo (2);
-    check (st.get (2) == before && ! st.canUndo (2), "un geste = une seule entree d'annulation");
-    st.redo (2);
-    check (! st.get (2).steps[0].isOn() && ! st.get (2).steps[1].isOn(), "retablir");
+    check (! st.isFilled (1) && st.isFilled (editIndex), "au depart : zone d'edition pleine, slots vides");
+    const auto before = st.editPattern();
+    st.beginEdit();
+    st.edit().steps[0] = shapes::off();
+    st.commit();
+    st.edit().steps[1] = shapes::off();   // meme geste (glisser)
+    st.commit();
+    check (st.canUndo(), "historique");
+    st.undo();
+    check (st.editPattern() == before && ! st.canUndo(), "un geste = une seule entree d'annulation");
+    st.redo();
+    check (! st.editPattern().steps[0].isOn() && ! st.editPattern().steps[1].isOn(), "retablir");
+
+    // STORE / rappel / vider
+    const auto edited = st.editPattern();
+    st.storeTo (3);
+    check (st.isFilled (3) && st.get (3) == edited, "STORE : la zone d'edition est rangee dans le slot 3");
+    st.set (editIndex, FactoryBank::empty());
+    st.storeTo (3);
+    check (st.get (3) == FactoryBank::empty(), "STORE sur un slot plein : ecrase");
+    st.undo();
+    check (st.get (3) == edited, "annuler un STORE : l'ancien contenu revient");
+    st.recall (3);
+    check (st.editPattern() == edited, "clic sur un slot : rechargement dans la zone d'edition");
+    st.recall (5);
+    check (st.editPattern() == edited, "slot vide : rien n'est recharge");
+    st.clear (3);
+    check (! st.isFilled (3), "vider un slot");
+    st.undo();
+    check (st.isFilled (3), "annuler vider");
 }
 
 void testProcessorState()
@@ -243,13 +266,14 @@ void testProcessorState()
     juce::ScopedJuceInitialiser_GUI init;
     CCBShaperProcessor a;
     a.prepareToPlay (48000.0, 256);
-    a.getState().getParameter (CCBShaperProcessor::IDs::depth)->setValueNotifyingHost (0.42f);
-    a.setActiveSlot (5);
+    a.getState().getParameter (CCBShaperProcessor::IDs::mix)->setValueNotifyingHost (0.42f);
     a.generate();
-    a.getStore().beginEdit (5);
-    a.getStore().edit (5).steps[7].ratchet = 4;
-    a.getStore().edit (5).steps[7].locked = true;
-    a.getStore().commit (5);
+    a.getStore().beginEdit();
+    a.getStore().edit().steps[7].ratchet = 4;
+    a.getStore().edit().steps[7].locked = true;
+    a.getStore().commit();
+    a.getStore().storeTo (5);
+    a.setActiveSlot (5);
     a.snap = false;
     juce::MemoryBlock mb;
     a.getStateInformation (mb);
@@ -257,14 +281,14 @@ void testProcessorState()
     CCBShaperProcessor b;
     b.setStateInformation (mb.getData(), (int) mb.getSize());
     bool same = true;
-    for (int i = 0; i < numSlots; ++i)
+    for (int i = 0; i < numBanks; ++i)
         for (int s = 0; s < maxSteps; ++s)
             for (float x = 0.0f; x <= 1.0f; x += 0.1f)
                 same = same && std::abs (a.getStore().get (i).steps[(size_t) s].evaluate (x) - b.getStore().get (i).steps[(size_t) s].evaluate (x)) < 1e-3f;
-    check (same, "etat : les 8 patterns reviennent");
-    check (b.getActiveSlot() == 5 && b.getStore().get (5).steps[7].ratchet == 4 && b.getStore().get (5).steps[7].locked,
-           "etat : slot actif, ratchet et verrou");
-    check (std::abs (b.getState().getParameter (CCBShaperProcessor::IDs::depth)->getValue() - 0.42f) < 1e-3f && ! b.snap,
+    check (same, "etat : zone d'edition et 8 slots reviennent");
+    check (b.getActiveSlot() == 5 && b.getStore().isFilled (5) && ! b.getStore().isFilled (4) && b.getStore().get (5).steps[7].ratchet == 4 && b.getStore().get (5).steps[7].locked,
+           "etat : pattern entendu, slots pleins / vides, ratchet et verrou");
+    check (std::abs (b.getState().getParameter (CCBShaperProcessor::IDs::mix)->getValue() - 0.42f) < 1e-3f && ! b.snap,
            "etat : parametres et snap");
 
     // Etat illisible : pas de plantage

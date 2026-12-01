@@ -25,7 +25,7 @@ struct CompiledSlot
 
 struct CompiledBank
 {
-    CompiledSlot slots[numSlots];
+    CompiledSlot slots[numBanks];
 };
 
 /** Triple tampon sans verrou : un seul ecrivain (fil de l'interface), un seul
@@ -59,21 +59,20 @@ private:
       au milieu d'un morceau ou boucler une section tombe toujours juste.
     - A l'arret, il continue sur une horloge interne au tempo de l'hote (on entend
       le pattern pendant qu'on le regle).
-    - Gain = 1 - Profondeur x Mix x (1 - courbe). Profondeur 100 % : silence total
-      dans les creux.
+    - Gain = 1 - Mix x (1 - courbe). Mix 100 % : silence total dans les creux.
+      Trim (outputDb) remonte le volume d'ensemble.
     - Smooth : lissage du gain (anti-clic), Swing : un pas sur deux retarde. */
 class ShaperEngine
 {
 public:
     struct Settings
     {
-        float depth = 1.0f;       // 0..1
-        float mix = 1.0f;         // 0..1
+        float mix = 1.0f;         // 0..1 (100 % : un creux a 0 = silence total)
         float smoothMs = 2.0f;    // 0..50
         float swing = 0.0f;       // 0..1 (0 = droit, 1 = swing maximal, 75 %)
         float outputDb = 0.0f;
         bool bypass = false;
-        int slot = 0;             // 0..7
+        int slot = 0;             // 0 = edition, 1..8 = slots
     };
 
     struct Transport
@@ -90,7 +89,7 @@ public:
     void process (juce::AudioBuffer<float>&, const Settings&, const Transport&);
 
     /** Fil de l'interface : publie de nouveaux patterns (copie complete). */
-    void publish (const std::array<Pattern, numSlots>& patterns);
+    void publish (const std::array<Pattern, numBanks>& patterns);
 
     /** Calcul pur de la position : pas et position dans le pas (swing compris).
         Expose pour les tests. */

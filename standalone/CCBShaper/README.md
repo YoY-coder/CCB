@@ -16,12 +16,12 @@ Installation et raccourcis : [LISEZMOI.txt](LISEZMOI.txt).
 
 | Zone | Contenu |
 |---|---|
-| En-tête | 8 slots de pattern (paramètre automatisable « Pattern »), clic droit = copier / coller / vider |
-| Barre de grille | nombre de pas (1-32), résolution, binaire / triolet / pointé, snap, décaler, inverser, symétriser, dupliquer, presets |
+| En-tête | STORE, ÉDIT et 8 slots avec miniature de la courbe ; paramètre automatisable « Pattern » (Édition, 1..8) |
+| Barre de grille | nombre de pas (1-32), résolution, ×2 / ÷2, binaire / triolet / pointé, snap, décaler, inverser, symétriser, dupliquer, presets |
 | Grille | courbe par points, segments courbés, ratchets et verrous par pas, audio en fond, tête de lecture |
-| Barre du générateur | style (Pompe, Gate, Pluck, Broken, Stutter, Glitch, Souffle, Euclide), GÉNÉRER, annuler / rétablir, verrous Rythme / Niveaux / Formes / Ratchets |
-| Potards | Depth (100 % = silence total dans les creux), Mix, Smooth (anti-clic), Swing, Chaos, Density |
-| Tiroir | Output, Bypass |
+| Barre du générateur | style (Pompe, Gate, Pluck, Broken, Stutter, Glitch, Euclide), GÉNÉRER, annuler / rétablir, verrous Rythme / Niveaux / Formes / Ratchets |
+| Potards | Mix (100 % = silence total dans les creux), Smooth (anti-clic), Swing, Chaos, Density, Trim (-12 à +24 dB) |
+| Tiroir | Trim, Bypass |
 
 ## Compiler
 
@@ -38,7 +38,11 @@ Le plugin sort dans `build-shaper/CCBShaper_artefacts/Release/VST3/CCB Shaper.vs
 ```
 src/core/     Pattern (modèle, formes), ShaperEngine (audio, synchro, swing, smooth),
               Generator (styles, Chaos, Densité, verrous), FactoryBank (presets),
-              PatternStore (8 slots, annuler / rétablir, presse-papiers)
+              PatternStore (zone d'édition + 8 slots, STORE, annuler / rétablir, presse-papiers)
 src/ui/       GridView (édition), ShaperScreen (barres), SlotBar, ShaperPanel
 tests/        ShaperTests (moteur, générateur, état), ShaperSnapshot (gestes souris, captures)
 ```
+
+## Plus tard
+
+Ce module servira aussi de LFO assignable dans CCB Rack (2 ou 3 instances, pas seulement le volume).

@@ -66,3 +66,16 @@ Shaper de volume a pas, synchronise au tempo, pense pour composer des mouvements
 
 - Meme look que le reste de CCB (gabarit commun `shared/ui`).
 - Grille cliquable et dessinable, courbe de volume avec tete de lecture en temps reel.
+
+## v0.2 (retours d'ecoute)
+
+- Depth supprime : Mix est le seul dosage (100 % = silence total dans un creux).
+- Trim en facade (-12 a +24 dB) pour remonter le volume.
+- Style et presets "Souffle" supprimes ; Tremolo / Rampes / Decays dans la categorie "Formes".
+- Ctrl + Maj : rampes toujours descendantes.
+- Swing : la courbe affichee ne bouge pas (la grille reste droite pour dessiner).
+- Fleches du nombre de pas : clics rapides acceptes (plus de retour a 16).
+- Store : la grille est une zone d'edition ; STORE puis 1..8 range (ecrase, annulable) ;
+  clic sur un slot = rechargement ; miniatures ; parametre "Pattern" = Edition, 1..8.
+- Double-clic : tous les points se suppriment, bords compris.
+- x2 / ÷2 : la resolution change (1/16 <-> 1/32 / 1/8), le dessin non.

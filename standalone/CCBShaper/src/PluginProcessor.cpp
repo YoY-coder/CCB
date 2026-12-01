@@ -13,7 +13,6 @@ CCBShaperProcessor::CCBShaperProcessor()
       state (*this, nullptr, "CCBShaper", createLayout())
 {
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (state.getParameter (IDs::bypass));
-    pDepth  = state.getRawParameterValue (IDs::depth);
     pMix    = state.getRawParameterValue (IDs::mix);
     pSmooth = state.getRawParameterValue (IDs::smooth);
     pSwing  = state.getRawParameterValue (IDs::swing);
@@ -33,9 +32,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout CCBShaperProcessor::createLa
     AudioProcessorValueTreeState::ParameterLayout layout;
     auto pct = [] (float v, int) { return String (roundToInt (v)); };
 
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::depth, 1 }, "Depth",
-        NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
-        AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (pct)));
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::mix, 1 }, "Mix",
         NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f,
         AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (pct)));
@@ -47,12 +43,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout CCBShaperProcessor::createLa
         NormalisableRange<float> (0.0f, 100.0f, 0.1f), 0.0f,
         AudioParameterFloatAttributes().withLabel ("%").withStringFromValueFunction (pct)));
 
-    StringArray slots;
+    // 0 = zone d'edition (ce qu'on compose), 1..8 = patterns ranges avec STORE
+    StringArray slots { fr ("Édition") };
     for (int i = 1; i <= shaper::numSlots; ++i) slots.add (String (i));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { IDs::slot, 1 }, "Pattern", slots, 0));
 
-    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::output, 1 }, "Output",
-        NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f,
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { IDs::output, 1 }, "Trim",
+        NormalisableRange<float> (-12.0f, 24.0f, 0.1f), 0.0f,
         AudioParameterFloatAttributes().withLabel ("dB")
             .withStringFromValueFunction ([] (float v, int) { return String (v, 1); })));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { IDs::bypass, 1 }, "Bypass", false));
@@ -106,7 +103,6 @@ void CCBShaperProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         }
 
     shaper::ShaperEngine::Settings s;
-    s.depth = pDepth->load() * 0.01f;
     s.mix = pMix->load() * 0.01f;
     s.smoothMs = pSmooth->load();
     s.swing = pSwing->load() * 0.01f;
@@ -119,7 +115,7 @@ void CCBShaperProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 //==============================================================================
 int CCBShaperProcessor::getActiveSlot() const noexcept
 {
-    return juce::jlimit (0, shaper::numSlots - 1, juce::roundToInt (pSlot->load()));
+    return juce::jlimit (0, shaper::numBanks - 1, juce::roundToInt (pSlot->load()));
 }
 
 void CCBShaperProcessor::setActiveSlot (int slot)
@@ -127,7 +123,7 @@ void CCBShaperProcessor::setActiveSlot (int slot)
     if (auto* p = state.getParameter (IDs::slot))
     {
         p->beginChangeGesture();
-        p->setValueNotifyingHost (p->convertTo0to1 ((float) juce::jlimit (0, shaper::numSlots - 1, slot)));
+        p->setValueNotifyingHost (p->convertTo0to1 ((float) juce::jlimit (0, shaper::numBanks - 1, slot)));
         p->endChangeGesture();
     }
 }
@@ -148,8 +144,7 @@ shaper::Generator::Settings CCBShaperProcessor::getGeneratorSettings() const
 
 void CCBShaperProcessor::generate()
 {
-    const int slot = getActiveSlot();
-    store.set (slot, shaper::Generator::generate (store.get (slot), getGeneratorSettings(), rng));
+    store.set (shaper::editIndex, shaper::Generator::generate (store.editPattern(), getGeneratorSettings(), rng));
 }
 
 //==============================================================================

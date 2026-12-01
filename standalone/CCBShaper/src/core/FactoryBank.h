@@ -16,8 +16,10 @@ struct FactoryBank
     };
 
     static const std::vector<Entry>& entries();
-    /** Contenu initial des 8 slots d'une nouvelle instance. */
-    static Pattern defaultForSlot (int slot);
+    /** Zone d'edition d'une nouvelle instance (une pompe : le plugin agit tout de suite). */
+    static Pattern defaultEdit();
+    /** Pattern neutre (100 % partout) : slot vide. */
+    static Pattern empty();
 };
 
 } // namespace shaper

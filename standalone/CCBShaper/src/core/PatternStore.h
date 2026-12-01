@@ -7,38 +7,58 @@
 namespace shaper
 {
 
-/** Les 8 patterns d'une instance (slots), avec annuler / retablir par slot
-    et les presse-papiers (pas copies, slot copie).
+/** Les patterns d'une instance :
+      - index 0 : la zone d'edition (ce qu'on dessine / genere dans la grille) ;
+      - index 1..8 : les slots de stockage (STORE), vides au depart.
+    Annuler / retablir couvre tout (editions, generations, STORE, vider, rappeler).
 
     Fil de l'interface uniquement. Chaque modification validee (commit) est
     transmise au moteur audio par onChanged. */
 class PatternStore
 {
 public:
+    struct State
+    {
+        std::array<Pattern, numBanks> patterns;
+        std::array<bool, numBanks> filled {};
+        bool operator== (const State& o) const noexcept { return patterns == o.patterns && filled == o.filled; }
+        bool operator!= (const State& o) const noexcept { return ! (*this == o); }
+    };
+
     PatternStore();
 
-    const Pattern& get (int slot) const noexcept { return patterns[(size_t) clampSlot (slot)]; }
-    const std::array<Pattern, numSlots>& all() const noexcept { return patterns; }
+    const Pattern& get (int index) const noexcept { return state.patterns[(size_t) clampIndex (index)]; }
+    const Pattern& editPattern() const noexcept { return get (editIndex); }
+    const std::array<Pattern, numBanks>& all() const noexcept { return state.patterns; }
+    /** Un slot (1..8) contient-il un pattern range ? */
+    bool isFilled (int index) const noexcept { return state.filled[(size_t) clampIndex (index)]; }
 
-    /** Debut d'un geste d'edition : memorise l'etat pour Annuler. */
-    void beginEdit (int slot);
+    // --- Edition de la zone d'edition ---------------------------------------------
+    /** Debut d'un geste : memorise l'etat pour Annuler. */
+    void beginEdit();
     /** Acces en ecriture (apres beginEdit), puis commit(). */
-    Pattern& edit (int slot) noexcept { return patterns[(size_t) clampSlot (slot)]; }
-    /** Valide : nettoie, transmet au moteur. Un geste sans changement reel n'est pas garde dans l'historique. */
-    void commit (int slot);
+    Pattern& edit() noexcept { return state.patterns[(size_t) editIndex]; }
+    /** Valide : nettoie, transmet au moteur. Un geste = une seule entree d'historique. */
+    void commit();
 
-    /** Remplace un slot entier (preset, generation, coller...), annulable. */
-    void set (int slot, const Pattern& p);
+    /** Remplace un pattern entier (preset, generation...), annulable. */
+    void set (int index, const Pattern& p);
 
-    bool canUndo (int slot) const noexcept { return ! history[(size_t) clampSlot (slot)].undo.empty(); }
-    bool canRedo (int slot) const noexcept { return ! history[(size_t) clampSlot (slot)].redo.empty(); }
-    void undo (int slot);
-    void redo (int slot);
+    // --- Slots ------------------------------------------------------------------------
+    /** Range la zone d'edition dans un slot (1..8), en ecrasant (annulable). */
+    void storeTo (int slot);
+    /** Recharge un slot (1..8) dans la zone d'edition (annulable). Sans effet s'il est vide. */
+    void recall (int slot);
+    /** Vide un slot (annulable). */
+    void clear (int slot);
 
-    // Presse-papiers
+    bool canUndo() const noexcept { return ! undoStack.empty(); }
+    bool canRedo() const noexcept { return ! redoStack.empty(); }
+    void undo();
+    void redo();
+
+    // Presse-papiers des pas
     std::vector<Step> stepClipboard;
-    Pattern slotClipboard;
-    bool hasSlotClipboard = false;
 
     juce::ValueTree toTree() const;
     void fromTree (const juce::ValueTree&);
@@ -46,23 +66,19 @@ public:
     /** Incremente a chaque changement (l'interface s'en sert pour se redessiner). */
     int getVersion() const noexcept { return version; }
 
-    std::function<void (const std::array<Pattern, numSlots>&)> onChanged;
+    std::function<void (const std::array<Pattern, numBanks>&)> onChanged;
 
     static constexpr int maxHistory = 100;
 
 private:
-    static int clampSlot (int s) noexcept { return juce::jlimit (0, numSlots - 1, s); }
+    static int clampIndex (int s) noexcept { return juce::jlimit (0, numBanks - 1, s); }
     void changed();
+    void pushUndo (const State&);
 
-    struct History
-    {
-        std::vector<Pattern> undo, redo;
-        Pattern pending;
-        bool hasPending = false, recorded = false;
-    };
-
-    std::array<Pattern, numSlots> patterns;
-    std::array<History, numSlots> history;
+private:
+    State state, pending;
+    bool hasPending = false, recorded = false;
+    std::vector<State> undoStack, redoStack;
     int version = 0;
 };
 

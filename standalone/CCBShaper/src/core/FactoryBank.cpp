@@ -45,19 +45,6 @@ namespace
         return p;
     }
 
-    /** Fonction continue sur tout le pattern (t 0..1), echantillonnee pas a pas. */
-    Pattern fromFunction (int steps, Rate rate, const std::function<float (float)>& f, GridMode grid = GridMode::binary,
-                          int pointsPerStep = 3)
-    {
-        Pattern p = base (steps, rate, grid);
-        for (int i = 0; i < steps; ++i)
-        {
-            const float t0 = (float) i / (float) steps, t1 = (float) (i + 1) / (float) steps;
-            p.steps[(size_t) i] = shapes::sampled ([&] (float x) { return f (t0 + (t1 - t0) * x); }, pointsPerStep);
-        }
-        return p;
-    }
-
     /** Pompe : un creux par periode (en pas), remontee exponentielle. */
     Pattern pump (int steps, Rate rate, int period, float dip, float recover)
     {
@@ -137,14 +124,10 @@ const std::vector<FactoryBank::Entry>& FactoryBank::entries()
         add ("Stutter", fr ("Stutter triolet"),    fromText ("X.xX.xX.x233", Rate::r1_8, T, 0.65f));
         add ("Glitch",  fr ("Glitch 1"),           fromText ("X^.2x>.^X.4<x^.2", Rate::r1_16, B, 0.3f));
 
-        // --- Souffle / tremolo -----------------------------------------------------
-        add ("Souffle", fr ("Souffle 1 mesure"),   fromFunction (16, Rate::r1_16, [] (float t)
-                                                    { return 0.25f + 0.75f * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * t)); }));
-        add ("Souffle", fr ("Souffle 2 mesures"),  fromFunction (8, Rate::r1_4, [] (float t)
-                                                    { return 0.15f + 0.85f * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * t)); }));
-        add ("Souffle", fr ("Tremolo 1/16"),       fromText ("^^^^^^^^^^^^^^^^", Rate::r1_16, B));
-        add ("Souffle", fr ("Rampes 1/4"),         fromText ("<<<<", Rate::r1_4, B));
-        add ("Souffle", fr ("Decays 1/4"),         fromText (">>>>", Rate::r1_4, B));
+        // --- Formes --------------------------------------------------------------
+        add ("Formes", fr ("Tremolo 1/16"),        fromText ("^^^^^^^^^^^^^^^^", Rate::r1_16, B));
+        add ("Formes", fr ("Rampes 1/4"),          fromText ("<<<<", Rate::r1_4, B));
+        add ("Formes", fr ("Decays 1/4"),          fromText (">>>>", Rate::r1_4, B));
 
         // --- Neutre ----------------------------------------------------------------
         add ("Neutre", fr ("Vide (100 %)"),        base (16, Rate::r1_16, B));
@@ -153,13 +136,14 @@ const std::vector<FactoryBank::Entry>& FactoryBank::entries()
     return bank;
 }
 
-Pattern FactoryBank::defaultForSlot (int slot)
+Pattern FactoryBank::defaultEdit()
 {
-    // Slot 1 : une pompe (le plugin fait quelque chose tout de suite), les autres vides.
-    const auto& b = entries();
-    if (slot == 0)
-        return b.front().pattern;
-    return named (b.back().pattern, b.back().name);
+    return entries().front().pattern;
+}
+
+Pattern FactoryBank::empty()
+{
+    return named (base (16, Rate::r1_16, GridMode::binary), {});
 }
 
 } // namespace shaper

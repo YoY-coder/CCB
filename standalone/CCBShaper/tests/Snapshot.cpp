@@ -65,13 +65,15 @@ struct Player
 };
 }
 
-/** Gestes souris simules sur la grille (slot 3, vide au depart). */
-void testGestures (CCBShaperProcessor& proc, shaper::GridView& grid)
+/** Gestes souris simules sur la grille (zone d'edition, vide au depart),
+    puis STORE / rappel et x2 / ÷2. */
+void testGestures (CCBShaperProcessor& proc, shaper::ShaperPanel& panel)
 {
     using namespace shaper;
-    proc.setActiveSlot (2);
+    auto& grid = panel.screen.grid;
+    proc.setActiveSlot (editIndex);
     auto& store = proc.getStore();
-    store.set (2, FactoryBank::defaultForSlot (7));
+    store.set (editIndex, FactoryBank::empty());
     const auto b = grid.getLocalBounds().toFloat();
     auto plot = b.withTrimmedBottom ((float) GridView::stripHeight + 4.0f).reduced (1.0f, 8.0f);
     const float sw = plot.getWidth() / 16.0f;
@@ -89,7 +91,7 @@ void testGestures (CCBShaperProcessor& proc, shaper::GridView& grid)
         for (size_t i = 1; i < path.size(); ++i) grid.mouseDrag (ev (path[i], m, path.front(), true));
         grid.mouseUp (ev (path.back(), juce::ModifierKeys (extraMods), path.front(), path.size() > 1));
     };
-    auto stepOf = [&] (int i) -> const Step& { return store.get (2).steps[(size_t) i]; };
+    auto stepOf = [&] (int i) -> const Step& { return store.editPattern().steps[(size_t) i]; };
 
     gesture ({ at (0.5f, 0.5f) }, 0);
     check (stepOf (0).points.size() == 3 && std::abs (stepOf (0).evaluate (0.5f) - 0.5f) < 1e-4f, "clic : ajoute un point snappe (50 %)");
@@ -105,15 +107,35 @@ void testGestures (CCBShaperProcessor& proc, shaper::GridView& grid)
 
     gesture ({ at (8.2f, 0.8f), at (9.2f, 0.8f), at (10.2f, 0.8f) }, juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
     check (stepOf (9).evaluate (0.0f) > 0.79f && stepOf (9).evaluate (1.0f) < 0.01f, "Ctrl + Maj + glisser vers la droite : rampes descendantes");
+    gesture ({ at (14.5f, 0.6f), at (13.5f, 0.6f) }, juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
+    check (stepOf (13).evaluate (0.0f) > 0.59f && stepOf (13).evaluate (1.0f) < 0.01f, "Ctrl + Maj vers la gauche : toujours descendantes");
 
     const float before = stepOf (6).evaluate (0.25f);
     gesture ({ at (6.25f, 0.5f), at (6.25f, 0.6f), at (6.25f, 0.8f) }, juce::ModifierKeys::altModifier);
     check (stepOf (6).evaluate (0.25f) > before + 0.05f, "Alt + glisser vers le haut : le segment se bombe");
 
-    const auto beforeUndo = store.get (2);
-    store.undo (2);
-    check (store.get (2) != beforeUndo && std::abs (stepOf (6).evaluate (0.25f) - before) < 1e-4f, "Annuler : revient avant le dernier geste");
-    store.redo (2);
+    const auto beforeUndo = store.editPattern();
+    store.undo();
+    check (store.editPattern() != beforeUndo && std::abs (stepOf (6).evaluate (0.25f) - before) < 1e-4f, "Annuler : revient avant le dernier geste");
+    store.redo();
+
+    // Double-clic : tous les points se suppriment, bords compris
+    auto dbl = [&] (juce::Point<float> p)
+    {
+        const juce::ModifierKeys m (juce::ModifierKeys::leftButtonModifier);
+        grid.mouseDown (ev (p, m, p, false));
+        grid.mouseUp (ev (p, {}, p, false));
+        grid.mouseDoubleClick (ev (p, m, p, false));
+    };
+    dbl (at (0.5f, 0.5f));
+    check (stepOf (0).points.size() == 2 && stepOf (0).evaluate (0.5f) > 0.99f, "double-clic : supprime un point du milieu");
+    dbl (at (6.5f, 1.0f));                       // sommet du triangle -> 2 points restants
+    dbl (at (6.0f + 0.02f, 0.0f));               // bord de debut d'un pas a 2 points -> plat
+    check (stepOf (6).points.size() == 2 && std::abs (stepOf (6).evaluate (0.2f) - stepOf (6).evaluate (0.8f)) < 1e-4f,
+           "double-clic sur un bord (pas a 2 points) : le pas devient plat");
+    dbl (at (7.0f + 0.02f, 0.0f));               // triangle du pas 7 : bord de debut supprime
+    check (stepOf (7).evaluate (0.0f) > 0.99f && stepOf (7).evaluate (1.0f) < 0.01f,
+           "double-clic sur le bord de debut : le pas commence au niveau du point suivant");
 
     // Bande du bas : ratchet (ligne du haut) et verrou (ligne du bas)
     const auto strip = b.withTrimmedTop (b.getHeight() - (float) GridView::stripHeight);
@@ -128,21 +150,51 @@ void testGestures (CCBShaperProcessor& proc, shaper::GridView& grid)
     check (! stepOf (2).isOn() && ! stepOf (3).isOn(), "Suppr : la selection devient silence");
 
     // Decaler tout le pattern d'un pas
-    const auto ref = store.get (2);
+    const auto ref = store.editPattern();
     grid.shiftSteps (1);
-    check (store.get (2).steps[1] == ref.steps[0] && store.get (2).steps[0] == ref.steps[15], "decaler d'un pas a droite (rotation)");
+    check (store.editPattern().steps[1] == ref.steps[0] && store.editPattern().steps[0] == ref.steps[15], "decaler d'un pas a droite (rotation)");
     grid.mirrorSteps();
     grid.mirrorSteps();
     bool mirrorOk = true;
     for (int i = 0; i < 16; ++i)
         for (float x = 0.05f; x < 1.0f; x += 0.1f)
-            mirrorOk = mirrorOk && std::abs (store.get (2).steps[(size_t) i].evaluate (x) - ref.steps[(size_t) ((i + 15) % 16)].evaluate (x)) < 1e-3f;
+            mirrorOk = mirrorOk && std::abs (store.editPattern().steps[(size_t) i].evaluate (x) - ref.steps[(size_t) ((i + 15) % 16)].evaluate (x)) < 1e-3f;
     check (mirrorOk, "symetriser deux fois : retour a l'identique (courbes comprises)");
 
     grid.setGridMode (GridMode::triplet);
-    check (store.get (2).numSteps == 24 && store.get (2).grid == GridMode::triplet, "passage en triolet : 16 x 1/16 -> 24 x 1/16T (meme duree)");
-    store.undo (2);
-    check (store.get (2).grid == GridMode::binary && store.get (2).numSteps == 16, "annuler le passage en triolet");
+    check (store.editPattern().numSteps == 24 && store.editPattern().grid == GridMode::triplet, "passage en triolet : 16 x 1/16 -> 24 x 1/16T (meme duree)");
+    store.undo();
+    check (store.editPattern().grid == GridMode::binary && store.editPattern().numSteps == 16, "annuler le passage en triolet");
+
+    // x2 / ÷2 : la resolution change, le dessin non
+    const auto drawn = store.editPattern();
+    panel.screen.changeSpeed (-1);
+    check (store.editPattern().rate == Rate::r1_32 && store.editPattern().steps == drawn.steps, "x2 : 1/16 -> 1/32, dessin intact");
+    panel.screen.changeSpeed (-1);
+    check (store.editPattern().rate == Rate::r1_32, "x2 : limite 1/32");
+    panel.screen.changeSpeed (1);
+    panel.screen.changeSpeed (1);
+    check (store.editPattern().rate == Rate::r1_8, "÷2 deux fois : 1/32 -> 1/8");
+    store.undo(); store.undo(); store.undo();
+    check (store.editPattern().rate == Rate::r1_16, "annuler x2 / ÷2");
+
+    // STORE puis slot 4, puis rappel
+    const auto toStore = store.editPattern();
+    panel.slots.slotClicked (4);
+    check (! store.isFilled (4), "clic sur un slot vide sans STORE : rien");
+    // armer STORE comme un clic sur le bouton
+    for (auto* c : panel.slots.getChildren())
+        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == "STORE")
+        {
+            b->setToggleState (true, juce::dontSendNotification);
+            b->onClick();
+        }
+    check (panel.slots.isStoreArmed(), "STORE arme");
+    panel.slots.slotClicked (4);
+    check (store.isFilled (4) && store.get (4) == toStore && ! panel.slots.isStoreArmed(), "STORE puis 4 : pattern range, STORE desarme");
+    store.set (editIndex, FactoryBank::empty());
+    panel.slots.slotClicked (4);
+    check (store.editPattern() == toStore && proc.getActiveSlot() == editIndex, "clic sur le slot 4 : recharge dans l'edition");
 }
 
 int main (int argc, char** argv)
@@ -192,7 +244,7 @@ int main (int argc, char** argv)
         panel.setDrawerOpenImmediately (false);
 
         // Chaque style du generateur (slot 2)
-        proc->setActiveSlot (1);
+        proc->setActiveSlot (shaper::editIndex);
         auto* style = proc->getState().getParameter (CCBShaperProcessor::IDs::style);
         for (int s = 0; s < shaper::Generator::numStyles; ++s)
         {
@@ -208,21 +260,28 @@ int main (int argc, char** argv)
             for (const auto& e : shaper::FactoryBank::entries())
                 if (e.name == juce::String::fromUTF8 (name))
                 {
-                    proc->getStore().set (1, e.pattern);
+                    proc->getStore().set (shaper::editIndex, e.pattern);
                     animate (6);
                     save (*ed, dir.getChildFile ("shaper_preset_" + e.name.toLowerCase().replaceCharacter (' ', '_') + ".png"), 1.0f);
                 }
 
-        testGestures (*proc, panel.screen.grid);
+        testGestures (*proc, panel);
         animate (4);
         save (*ed, dir.getChildFile ("shaper_gestes.png"), 1.0f);
 
         // Selection + verrous
         panel.screen.grid.selectAll();
-        proc->getStore().beginEdit (1);
-        proc->getStore().edit (1).steps[2].locked = true;
-        proc->getStore().edit (1).steps[3].locked = true;
-        proc->getStore().commit (1);
+        proc->getStore().beginEdit();
+        proc->getStore().edit().steps[2].locked = true;
+        proc->getStore().edit().steps[3].locked = true;
+        proc->getStore().commit();
+        // Quelques slots ranges (miniatures), le slot 2 entendu
+        for (int k : { 1, 2, 3, 5 })
+        {
+            proc->generate();
+            proc->getStore().storeTo (k);
+        }
+        proc->setActiveSlot (2);
         animate (4);
         save (*ed, dir.getChildFile ("shaper_selection.png"), 1.0f);
 

@@ -90,7 +90,7 @@ void IconButton::paintButton (juce::Graphics& g, bool over, bool down)
 //==============================================================================
 StepsBox::StepsBox()
 {
-    setTooltip (fr ("Nombre de pas (1 à 32). Flèches, molette ou glisser vertical. Double-clic = 16.\n"
+    setTooltip (fr ("Nombre de pas (1 à 32). Flèches, molette ou glisser vertical.\n"
                     "Les pas au-delà sont gardés : réduire puis augmenter les retrouve."));
     setRepaintsOnMouseActivity (true);
 }
@@ -152,8 +152,6 @@ void StepsBox::mouseDrag (const juce::MouseEvent& e)
         change (dragStartValue - e.getDistanceFromDragStartY() / 8);
 }
 
-void StepsBox::mouseDoubleClick (const juce::MouseEvent&) { change (16); }
-
 void StepsBox::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
     if (std::abs (w.deltaY) > 0.0f)
@@ -180,19 +178,25 @@ ShaperScreen::ShaperScreen (CCBShaperProcessor& p, juce::AudioProcessorValueTree
       lockRatchet (state, IDs::lockRatchet, "RATCHETS", fr ("Garde les ratchets de chaque pas."), col::cyan)
 {
     addAndMakeVisible (grid);
-    for (auto* c : std::initializer_list<juce::Component*> { &steps, &rate, &gridMode, &snap, &presets, &shiftL, &shiftR,
+    for (auto* c : std::initializer_list<juce::Component*> { &steps, &rate, &faster, &slower, &gridMode, &snap, &presets, &shiftL, &shiftR,
                                                              &invert, &mirror, &dup, &undo, &redo, &style,
                                                              &lockRhythm, &lockLevel, &lockShape, &lockRatchet })
         addAndMakeVisible (c);
 
-    for (auto* b : { &rate, &gridMode, &snap, &presets })
+    for (auto* b : { &rate, &faster, &slower, &gridMode, &snap, &presets })
         b->setColour (juce::TextButton::buttonOnColourId, neon);
     rate.setTooltip (fr ("Résolution d'un pas."));
+    faster.setButtonText (juce::String::fromUTF8 ("×2"));
+    slower.setButtonText (juce::String::fromUTF8 ("÷2"));
+    faster.setTooltip (fr ("×2 : le motif est lu deux fois plus vite (résolution divisée par deux, ex. 1/16 -> 1/32). Rien ne change dans le dessin."));
+    slower.setTooltip (fr ("÷2 : le motif est lu deux fois moins vite (ex. 1/16 -> 1/8). Rien ne change dans le dessin."));
+    faster.onClick = [this] { changeSpeed (-1); };
+    slower.onClick = [this] { changeSpeed (1); };
     gridMode.setTooltip (fr ("Grille binaire, triolet ou pointée (aussi au clic droit dans la grille). "
                              "En binaire, le générateur ne fait jamais de triolets."));
     snap.setTooltip (fr ("Snap : les points s'accrochent à la grille (quarts de pas, niveaux par 5 %). "
                          "Désactiver pour placer les points librement."));
-    presets.setTooltip (fr ("Banque de patterns fournie : charge un pattern dans le slot actif (annulable)."));
+    presets.setTooltip (fr ("Banque de patterns fournie : charge un pattern dans la zone d'édition (annulable)."));
 
     steps.onChange = [this] (int v) { grid.setNumSteps (v); refresh(); };
     rate.onClick = [this] { showRateMenu(); };
@@ -206,8 +210,8 @@ ShaperScreen::ShaperScreen (CCBShaperProcessor& p, juce::AudioProcessorValueTree
     invert.onClick = [this] { grid.invertSteps(); };
     mirror.onClick = [this] { grid.mirrorSteps(); };
     dup.onClick = [this] { grid.duplicateFirstHalf(); };
-    undo.onClick = [this] { proc.getStore().undo (proc.getActiveSlot()); grid.clearSelection(); refresh(); };
-    redo.onClick = [this] { proc.getStore().redo (proc.getActiveSlot()); grid.clearSelection(); refresh(); };
+    undo.onClick = [this] { proc.getStore().undo(); grid.clearSelection(); refresh(); };
+    redo.onClick = [this] { proc.getStore().redo(); grid.clearSelection(); refresh(); };
     grid.onEdited = [this] { refresh(); };
 
     refresh();
@@ -215,31 +219,29 @@ ShaperScreen::ShaperScreen (CCBShaperProcessor& p, juce::AudioProcessorValueTree
 
 void ShaperScreen::refresh()
 {
-    const auto& p = proc.getStore().get (proc.getActiveSlot());
+    const auto& p = proc.getStore().editPattern();
     steps.setValue (p.numSteps);
+    faster.setEnabled (p.rate != Rate::r1_32);
+    slower.setEnabled (p.rate != Rate::r1_1);
     rate.setButtonText (rateName (p.rate));
     gridMode.setButtonText (gridName (p.grid));
     gridMode.setToggleState (p.grid != GridMode::binary, juce::dontSendNotification);
     snap.setToggleState (proc.snap, juce::dontSendNotification);
-    undo.setEnabled (proc.getStore().canUndo (proc.getActiveSlot()));
-    redo.setEnabled (proc.getStore().canRedo (proc.getActiveSlot()));
+    undo.setEnabled (proc.getStore().canUndo());
+    redo.setEnabled (proc.getStore().canRedo());
     if (p.name != presetName)
     {
         presetName = p.name;
         repaint (presetNameArea);
     }
     lastVersion = proc.getStore().getVersion();
-    lastSlot = proc.getActiveSlot();
     grid.repaint();
 }
 
 void ShaperScreen::advance (float)
 {
-    if (lastVersion != proc.getStore().getVersion() || lastSlot != proc.getActiveSlot())
-    {
-        if (lastSlot != proc.getActiveSlot()) grid.clearSelection();
+    if (lastVersion != proc.getStore().getVersion())
         refresh();
-    }
     if (snap.getToggleState() != proc.snap)
         snap.setToggleState (proc.snap, juce::dontSendNotification);
     grid.repaint();
@@ -252,7 +254,9 @@ void ShaperScreen::resized()
     // Barre de grille
     auto top = r.removeFromTop (barH);
     steps.setBounds (top.removeFromLeft (112));   top.removeFromLeft (gap);
-    rate.setBounds (top.removeFromLeft (62));     top.removeFromLeft (gap);
+    rate.setBounds (top.removeFromLeft (62));     top.removeFromLeft (4);
+    faster.setBounds (top.removeFromLeft (34));   top.removeFromLeft (4);
+    slower.setBounds (top.removeFromLeft (34));   top.removeFromLeft (gap);
     gridMode.setBounds (top.removeFromLeft (92)); top.removeFromLeft (gap);
     snap.setBounds (top.removeFromLeft (62));     top.removeFromLeft (gap * 3);
     for (auto* b : std::initializer_list<juce::Component*> { &shiftL, &shiftR, &invert, &mirror, &dup })
@@ -304,7 +308,7 @@ void ShaperScreen::paint (juce::Graphics& g)
 //==============================================================================
 void ShaperScreen::showRateMenu()
 {
-    const auto& p = proc.getStore().get (proc.getActiveSlot());
+    const auto& p = proc.getStore().editPattern();
     juce::PopupMenu m;
     for (int i = 0; i < numRates; ++i)
         m.addItem (i + 1, rateName ((Rate) i), true, (int) p.rate == i);
@@ -315,7 +319,7 @@ void ShaperScreen::showRateMenu()
 
 void ShaperScreen::showGridMenu()
 {
-    const auto& p = proc.getStore().get (proc.getActiveSlot());
+    const auto& p = proc.getStore().editPattern();
     juce::PopupMenu m;
     for (int i = 0; i < 3; ++i)
         m.addItem (i + 1, gridName ((GridMode) i), true, (int) p.grid == i);
@@ -344,10 +348,21 @@ void ShaperScreen::showPresetMenu()
     {
         if (safe == nullptr || r <= 0) return;
         auto& self = *safe;
-        self.proc.getStore().set (self.proc.getActiveSlot(), FactoryBank::entries()[(size_t) r - 1].pattern);
+        self.proc.getStore().set (editIndex, FactoryBank::entries()[(size_t) r - 1].pattern);
         self.grid.clearSelection();
         self.refresh();
     });
 }
 
+} // namespace shaper
+
+namespace shaper
+{
+void ShaperScreen::changeSpeed (int direction)
+{
+    const int r = (int) proc.getStore().editPattern().rate + direction;
+    if (r < 0 || r >= numRates) return;
+    grid.setRate ((Rate) r);
+    refresh();
+}
 } // namespace shaper

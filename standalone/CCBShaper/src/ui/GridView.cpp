@@ -49,17 +49,16 @@ GridView::GridView (CCBShaperProcessor& p) : proc (p)
     setRepaintsOnMouseActivity (false);
 }
 
-const Pattern& GridView::pattern() const { return proc.getStore().get (slot()); }
-int GridView::slot() const { return proc.getActiveSlot(); }
+const Pattern& GridView::pattern() const { return proc.getStore().editPattern(); }
+int GridView::slot() const { return editIndex; }
 
 template <typename F>
 void GridView::modify (F&& f)
 {
     auto& st = proc.getStore();
-    const int s = slot();
-    if (! gestureOpen) st.beginEdit (s);
-    f (st.edit (s));
-    st.commit (s);
+    if (! gestureOpen) st.beginEdit();
+    f (st.edit());
+    st.commit();
     repaint();
     if (onEdited) onEdited();
 }
@@ -67,7 +66,7 @@ void GridView::modify (F&& f)
 void GridView::beginGesture()
 {
     gestureOpen = true;
-    proc.getStore().beginEdit (slot());
+    proc.getStore().beginEdit();
 }
 
 void GridView::endGesture()
@@ -133,8 +132,10 @@ GridView::Hit GridView::hitTestAt (juce::Point<float> pos) const
     h.step = stepAt (pos.x);
 
     float best = hitRadius;
-    for (int s = juce::jmax (0, h.step - 1); s <= juce::jmin (p.numSteps - 1, h.step + 1); ++s)
+    // Le pas survole d'abord : a egalite (bords communs), son point gagne
+    for (int s : { h.step, h.step - 1, h.step + 1 })
     {
+        if (s < 0 || s >= p.numSteps) continue;
         const auto& st = p.steps[(size_t) s];
         for (int rep = 0; rep < st.ratchet; ++rep)
             for (int i = 0; i < (int) st.points.size(); ++i)
@@ -387,9 +388,26 @@ void GridView::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const auto h = hitTestAt (e.position);
     if (h.point.step < 0) return;
-    const auto& pts = pattern().steps[(size_t) h.point.step].points;
-    if (h.point.index <= 0 || h.point.index >= (int) pts.size() - 1) return;
-    modify ([&] (Pattern& p) { auto& v = p.steps[(size_t) h.point.step].points; v.erase (v.begin() + h.point.index); });
+    deletePoint (h.point);
+}
+
+void GridView::deletePoint (PointRef ref)
+{
+    modify ([ref] (Pattern& p)
+    {
+        auto& v = p.steps[(size_t) ref.step].points;
+        if (ref.index < 0 || ref.index >= (int) v.size()) return;
+        if (v.size() <= 2)
+        {
+            // Plus que les deux bords : le pas devient plat au niveau de l'autre point
+            const float y = v[(size_t) (ref.index == 0 ? 1 : 0)].y;
+            v = shapes::flat (y).points;
+            return;
+        }
+        // Bord supprime : le nettoyage (commit) recree un bord au niveau du point
+        // suivant (debut) ou precedent (fin)
+        v.erase (v.begin() + ref.index);
+    });
     selection.clear();
 }
 
@@ -418,8 +436,7 @@ void GridView::mouseExit (const juce::MouseEvent&)
 void GridView::paintSteps (int from, int to, float level, juce::Point<float> pos)
 {
     if (from > to) std::swap (from, to);
-    const float dx = pos.x - lastPos.x;
-    if (std::abs (dx) > 0.5f) goingRight = dx > 0.0f;
+    juce::ignoreUnused (pos);
     modify ([&] (Pattern& p)
     {
         for (int s = from; s <= to; ++s)
@@ -427,7 +444,7 @@ void GridView::paintSteps (int from, int to, float level, juce::Point<float> pos
             auto& st = p.steps[(size_t) s];
             Step shape;
             if (drag == Drag::paintTriangle)  shape = shapes::triangle (0.5f, level);
-            else if (drag == Drag::paintRamp) shape = goingRight ? shapes::decay (0.0f, level) : shapes::rise (0.0f, level);
+            else if (drag == Drag::paintRamp) shape = shapes::decay (0.0f, level);   // toujours descendantes
             else                              shape = shapes::flat (level);
             st.points = shape.points;
         }
@@ -486,7 +503,7 @@ void GridView::showContextMenu (int s, juce::Point<float> pos)
     m.addItem (4, fr ("Coller sur ce pas"), ! store.stepClipboard.empty());
     m.addItem (5, fr ("Plein (100 %)"));
     m.addItem (6, fr ("Silence (0 %)"));
-    if (h.point.step >= 0 && h.point.index > 0 && h.point.index < (int) p.steps[(size_t) h.point.step].points.size() - 1)
+    if (h.point.step >= 0)
         m.addItem (7, fr ("Supprimer le point"));
     if (! selection.empty())
     {
@@ -530,10 +547,7 @@ void GridView::showContextMenu (int s, juce::Point<float> pos)
                 break;
             case 5: self.modify ([s] (Pattern& q) { q.steps[(size_t) s].points = shapes::flat (1.0f).points; }); break;
             case 6: self.modify ([s] (Pattern& q) { q.steps[(size_t) s].points = shapes::off().points; }); break;
-            case 7:
-                self.modify ([h] (Pattern& q) { auto& v = q.steps[(size_t) h.point.step].points; v.erase (v.begin() + h.point.index); });
-                self.selection.clear();
-                break;
+            case 7: self.deletePoint (h.point); break;
             case 20: self.shiftSteps (-1); break;
             case 21: self.shiftSteps (1); break;
             case 22: self.invertSteps(); break;
@@ -733,13 +747,13 @@ bool GridView::keyPressed (const juce::KeyPress& key)
         case 'V': pasteSteps(); return true;
         case 'D': duplicateFirstHalf(); return true;
         case 'Z':
-            if (mods.isShiftDown()) store.redo (slot()); else store.undo (slot());
+            if (mods.isShiftDown()) store.redo(); else store.undo();
             selection.clear();
             if (onEdited) onEdited();
             repaint();
             return true;
         case 'Y':
-            store.redo (slot());
+            store.redo();
             selection.clear();
             if (onEdited) onEdited();
             repaint();

@@ -44,18 +44,17 @@ public:
     shaper::ShaperEngine& getEngine() noexcept { return engine; }
     shaper::PatternStore& getStore() noexcept { return store; }
 
-    /** Slot actif (parametre automatisable "Pattern"). */
+    /** Ce qu'on entend (parametre automatisable "Pattern") : 0 = edition, 1..8 = slots. */
     int getActiveSlot() const noexcept;
     void setActiveSlot (int slot);
 
     /** Reglages du generateur lus dans les parametres. */
     shaper::Generator::Settings getGeneratorSettings() const;
-    /** Genere un nouveau pattern dans le slot actif (annulable). */
+    /** Genere un nouveau pattern dans la zone d'edition (annulable). */
     void generate();
 
     struct IDs
     {
-        static constexpr const char* depth = "shp_depth";
         static constexpr const char* mix = "shp_mix";
         static constexpr const char* smooth = "shp_smooth";
         static constexpr const char* swing = "shp_swing";
@@ -89,7 +88,7 @@ private:
     juce::Random rng;
 
     juce::AudioParameterBool* bypassParam = nullptr;
-    std::atomic<float>* pDepth = nullptr, *pMix = nullptr, *pSmooth = nullptr, *pSwing = nullptr,
+    std::atomic<float>* pMix = nullptr, *pSmooth = nullptr, *pSwing = nullptr,
                       * pSlot = nullptr, *pOutput = nullptr, *pBypass = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBShaperProcessor)

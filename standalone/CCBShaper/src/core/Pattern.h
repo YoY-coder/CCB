@@ -11,6 +11,9 @@ namespace shaper
 constexpr int maxSteps = 32;
 constexpr int maxPointsPerStep = 32;
 constexpr int numSlots = 8;
+/** Patterns d'une instance : 0 = zone d'edition, 1..8 = slots de stockage. */
+constexpr int numBanks = numSlots + 1;
+constexpr int editIndex = 0;
 
 /** Mode de la grille : binaire (par defaut), triolet ou pointe. */
 enum class GridMode { binary = 0, triplet, dotted };

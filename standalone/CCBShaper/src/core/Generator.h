@@ -20,8 +20,8 @@ namespace shaper
 class Generator
 {
 public:
-    enum class Style { pump = 0, gate, pluck, broken, stutter, glitch, breath, euclid };
-    static constexpr int numStyles = 8;
+    enum class Style { pump = 0, gate, pluck, broken, stutter, glitch, euclid };
+    static constexpr int numStyles = 7;
     static juce::StringArray styleNames();
     static juce::String styleDescription (Style);
 

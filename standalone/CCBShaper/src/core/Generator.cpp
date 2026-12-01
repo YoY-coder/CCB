@@ -77,21 +77,6 @@ namespace
         }
     }
 
-    /** Remplit les pas [start, start + len) avec une fonction f(t), t 0..1 sur toute la duree. */
-    void functionSpan (std::vector<Generator::Cell>& cells, int start, int len, int n,
-                       const std::function<float (float)>& f)
-    {
-        len = juce::jmax (1, len);
-        for (int k = 0; k < len; ++k)
-        {
-            const int idx = start + k;
-            if (idx >= n) break;
-            const float t0 = (float) k / (float) len, t1 = (float) (k + 1) / (float) len;
-            auto s = shapes::sampled ([&] (float x) { return f (t0 + (t1 - t0) * x); }, len >= 8 ? 2 : 3);
-            cells[(size_t) idx] = cellFrom (s);
-        }
-    }
-
     int pickRatchet (juce::Random& r, GridMode g)
     {
         const auto allowed = Generator::allowedRatchets (g);
@@ -102,7 +87,7 @@ namespace
 //==============================================================================
 juce::StringArray Generator::styleNames()
 {
-    return { "Pompe", "Gate", "Pluck", "Broken", "Stutter", "Glitch", "Souffle", "Euclide" };
+    return { "Pompe", "Gate", "Pluck", "Broken", "Stutter", "Glitch", "Euclide" };
 }
 
 juce::String Generator::styleDescription (Style s)
@@ -115,7 +100,6 @@ juce::String Generator::styleDescription (Style s)
         case Style::broken:  return fr ("Broken : rythmes syncopés façon broken beat, montées vers certains coups.");
         case Style::stutter: return fr ("Stutter : découpe régulière avec des rafales de ratchets en fin de phrase.");
         case Style::glitch:  return fr ("Glitch : petits motifs hachés répétés avec mutations, ratchets et formes courtes.");
-        case Style::breath:  return fr ("Souffle : grandes respirations lentes, le son gonfle et retombe.");
         case Style::euclid:  return fr ("Euclide : coups répartis au mieux (rythmes euclidiens), une seule forme.");
     }
     return {};
@@ -331,22 +315,6 @@ std::vector<Generator::Cell> Generator::propose (const Pattern& p, Style style, 
             for (int i = 0; i < motif; ++i) m[(size_t) i] = randomCell (i);
             for (int i = 0; i < n; ++i)
                 cells[(size_t) i] = (i >= motif && chance (r, 0.25f)) ? randomCell (i) : m[(size_t) (i % motif)];
-            break;
-        }
-
-        case Style::breath:
-        {
-            const double periodBeats = density < 0.33f ? 8.0 : density < 0.66f ? 4.0 : 2.0;
-            const int period = juce::jlimit (1, n, stepsFor (p, periodBeats));
-            const float floorLevel = rnd (r, 0.1f, 0.45f);
-            const float skew = rnd (r, 0.6f, 1.6f);   // < 1 : gonfle vite, retombe lentement
-            auto f = [=] (float t)
-            {
-                const float u = std::pow (juce::jlimit (0.0f, 1.0f, t), skew);
-                return floorLevel + (1.0f - floorLevel) * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * u));
-            };
-            for (int start = 0; start < n; start += period)
-                functionSpan (cells, start, period, n, f);
             break;
         }
 

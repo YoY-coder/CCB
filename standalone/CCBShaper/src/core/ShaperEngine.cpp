@@ -52,10 +52,10 @@ void ShaperEngine::reset()
     lastBin = -1;
 }
 
-void ShaperEngine::publish (const std::array<Pattern, numSlots>& patterns)
+void ShaperEngine::publish (const std::array<Pattern, numBanks>& patterns)
 {
     auto& b = bank.writeBuffer();
-    for (int i = 0; i < numSlots; ++i)
+    for (int i = 0; i < numBanks; ++i)
         b.slots[i].compile (patterns[(size_t) i]);
     bank.publish();
 }
@@ -95,7 +95,7 @@ void ShaperEngine::process (juce::AudioBuffer<float>& buffer, const Settings& s,
     if (numSamples == 0) return;
 
     const auto& bk = bank.read();
-    const int slotIndex = juce::jlimit (0, numSlots - 1, s.slot);
+    const int slotIndex = juce::jlimit (0, numBanks - 1, s.slot);
     const auto& slot = bk.slots[slotIndex];
     playingSlot.store (slotIndex, std::memory_order_relaxed);
 
@@ -103,7 +103,7 @@ void ShaperEngine::process (juce::AudioBuffer<float>& buffer, const Settings& s,
     const double beatsPerSample = bpm / 60.0 / sampleRate;
     double ppq = t.playing ? t.ppq : freePpq;
 
-    amount.setTargetValue (s.bypass ? 0.0f : juce::jlimit (0.0f, 1.0f, s.depth) * juce::jlimit (0.0f, 1.0f, s.mix));
+    amount.setTargetValue (s.bypass ? 0.0f : juce::jlimit (0.0f, 1.0f, s.mix));
     outGain.setTargetValue (s.bypass ? 1.0f : juce::Decibels::decibelsToGain (s.outputDb));
 
     // Lissage a un pole : constante de temps en ms (plancher minuscule pour eviter les clics numeriques)

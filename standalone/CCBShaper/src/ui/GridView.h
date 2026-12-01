@@ -14,9 +14,9 @@ namespace shaper
       - clic dans le vide : ajoute un point (snappe si Snap) ; glisser dans le vide : selection
       - glisser un point : le deplace (avec toute la selection s'il en fait partie)
       - glisser le losange au milieu d'un segment : le courbe
-      - double-clic sur un point : le supprime
+      - double-clic sur un point : le supprime (bords compris)
       - Maj + glisser : peint des marches (niveau plat par pas)
-      - Ctrl / Cmd + glisser : peint des triangles ; Ctrl / Cmd + Maj : des rampes (sens du geste)
+      - Ctrl / Cmd + glisser : peint des triangles ; Ctrl / Cmd + Maj : des rampes descendantes
       - Alt + glisser vertical : courbe les segments survoles
       - clic droit : menu (ratchet, verrou, copier / coller, grille, snap...)
       - bande du bas : ratchet (clic = suivant) et verrou de chaque pas
@@ -97,6 +97,7 @@ private:
     float snapY (float level) const;
     void paintSteps (int fromStep, int toStep, float level, juce::Point<float> pos);
     void bendAt (int step, float baseX, float deltaUp);
+    void deletePoint (PointRef);
 
     void paintGrid (juce::Graphics&, const Pattern&, juce::Rectangle<float>);
     void paintWaveform (juce::Graphics&, juce::Rectangle<float>);
@@ -116,7 +117,6 @@ private:
     struct Start { PointRef ref; float x, y; };
     std::vector<Start> dragStart;
     bool gestureOpen = false;
-    bool goingRight = true;
 };
 
 } // namespace shaper

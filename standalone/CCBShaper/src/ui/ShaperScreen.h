@@ -21,7 +21,7 @@ private:
     Icon icon;
 };
 
-/** Nombre de pas : fleches, molette, glisser vertical, double-clic = 16. */
+/** Nombre de pas : fleches (clics rapides acceptes), molette, glisser vertical. */
 class StepsBox : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -29,7 +29,6 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     void setValue (int v) { if (v != value) { value = v; repaint(); } }
@@ -59,6 +58,8 @@ public:
 
     /** Met les barres a jour (slot change, annuler...). */
     void refresh();
+    /** x2 (direction -1 : lecture deux fois plus rapide) / ÷2 (+1) : change la resolution, pas le dessin. */
+    void changeSpeed (int direction);
 
     GridView grid;
 
@@ -69,13 +70,13 @@ private:
 
     CCBShaperProcessor& proc;
     StepsBox steps;
-    juce::TextButton rate, gridMode, snap { "SNAP" }, presets { "PRESETS" };
+    juce::TextButton rate, faster, slower, gridMode, snap { "SNAP" }, presets { "PRESETS" };
     IconButton shiftL, shiftR, invert, mirror, dup, undo, redo;
     ccb::CCBSelector style;
     ccb::CCBToggle lockRhythm, lockLevel, lockShape, lockRatchet;
 
     juce::Rectangle<int> genArea, lockLabelArea, presetNameArea;
-    int lastVersion = -1, lastSlot = -1;
+    int lastVersion = -1;
     juce::String presetName;
 };
 
