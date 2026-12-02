@@ -47,8 +47,19 @@ public:
     // Sauvegarde (patterns, snap)
     juce::ValueTree toTree() const;
     void fromTree (const juce::ValueTree&);
-    /** Patterns d'usine (pattern d'edition par defaut, slots vides). */
+    /** Patterns de depart (slots vides) : LFO 1 = un Pluck, LFO 2 = un Euclide, LFO 3 = un sinus. */
     void resetPatterns();
+    /** Pattern de depart de chaque LFO. */
+    static shaper::Pattern defaultPattern (int index);
+    /** Style du generateur au depart (suit le pattern de depart). */
+    static int defaultStyle (int index);
+
+    /** Le de : une forme au hasard dans la zone d'edition, sans ouvrir l'editeur. Tirage
+        pondere (Gate, Pluck, Euclide plus souvent que Stutter, Broken, Glitch, Pompe) ; le
+        style tire devient celui du generateur, et le LFO joue la zone d'edition. */
+    void randomShape();
+    /** Style tire par le de (pondere). Public pour les tests. */
+    static shaper::Generator::Style pickDiceStyle (juce::Random&);
 
 private:
     int index;

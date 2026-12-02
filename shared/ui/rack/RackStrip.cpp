@@ -201,18 +201,18 @@ RackStrip::RackStrip (RackSlot s, RackUiContext& c)
     if (screen != nullptr)   addAndMakeVisible (*screen);
     if (selector != nullptr) addAndMakeVisible (*selector);
     if (extraToggle != nullptr) addAndMakeVisible (*extraToggle);
-    // Delay et Reverb : un vrai Mix (l'echo / la queue s'ajoutent au son).
-    // Noise : la quantite de bruit ajoute (le son d'origine garde son niveau).
-    // Les autres : un Amount qui dose l'intensite des reglages, sans melange sec / traite
-    // (leurs filtres internes feraient du phasing).
+    // Un seul reglage de dosage par module, le meme dans la vue detaillee :
+    //  - Filter et Tape : un Amount qui dose l'intensite des reglages (un melange sec / traite
+    //    phaserait avec leurs filtres et le wow) ;
+    //  - les autres : leur Mix (Noise : le bruit s'ajoute, le son d'origine garde son niveau).
     if (auto* amountID = RackEngine::moduleAmountID (s))
         mix = std::make_unique<CCBKnob> (ctx.state, amountID, "Amount",
                                          fr ("Intensité du module : 0 = neutre, 100 % = les réglages tels quels. "
                                              "Pas de mélange sec / traité, donc pas de phasing."), accent);
     else if (s == RackSlot::noise)
-        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Amount", fr ("Quantité de bruit ajoutée. Le son d'origine garde son niveau."), accent);
+        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Mix", fr ("Quantité de bruit ajoutée. Le son d'origine garde son niveau."), accent);
     else if (info.mixID != nullptr)
-        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Mix", fr ("Dosage sec / traité de l'écho ou de la queue."), accent);
+        mix = std::make_unique<CCBKnob> (ctx.state, info.mixID, "Mix", fr ("Dosage entre le son d'origine et le son traité."), accent);
     if (mix != nullptr)
         addAndMakeVisible (*mix);
 }

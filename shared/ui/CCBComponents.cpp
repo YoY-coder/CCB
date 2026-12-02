@@ -48,14 +48,14 @@ void CCBKnob::paint (juce::Graphics& g)
     if (showValue)
     {
         g.setColour (accent);
-        g.setFont (CCBLookAndFeel::monoFont (16.0f));
+        g.setFont (CCBLookAndFeel::monoFont (valueFont));
         g.drawText (valueText(), text, style == Style::rotary ? juce::Justification::centred
                                                                : juce::Justification::centredLeft);
     }
     else
     {
         g.setColour (colours::dim);
-        g.setFont (CCBLookAndFeel::titleFont (12.5f));
+        g.setFont (CCBLookAndFeel::titleFont (labelFont));
         g.drawText (CCBLookAndFeel::upper (label), text, style == Style::rotary ? juce::Justification::centred
                                                                       : juce::Justification::centredLeft);
     }

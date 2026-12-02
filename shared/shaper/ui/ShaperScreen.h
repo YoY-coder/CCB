@@ -21,6 +21,7 @@ private:
     Icon icon;
 };
 
+
 /** Nombre de pas : fleches (clics rapides acceptes), molette, glisser vertical. */
 class StepsBox : public juce::Component, public juce::SettableTooltipClient
 {
@@ -33,6 +34,7 @@ public:
 
     void setValue (int v) { if (v != value) { value = v; repaint(); } }
     std::function<void (int)> onChange;
+    juce::Colour accent = ccb::colours::magenta;
 
 private:
     void change (int v);

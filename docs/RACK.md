@@ -17,7 +17,13 @@ disponibles a cote. Inspirations d'ergonomie : console Lifeline, RC-20, Ozone.
 
 - **8 tranches verticales**, chaque module une seule fois. Ordre par defaut :
   Filter -> Distortion -> Tape -> Comp -> Crush -> Noise -> Delay -> Reverb.
-- Chaque tranche : ON / OFF, cadenas, 3-4 potards principaux, Mix (dry / wet), petit afficheur vivant.
+- Chaque tranche : ON / OFF, cadenas, 3-4 potards principaux, un seul reglage de dosage, petit afficheur vivant.
+- Dosage (le meme dans la console et dans la vue detaillee) :
+  - **Filter, Tape : Amount**. Pas de melange sec / traite (leurs filtres et le wow phaseraient) :
+    l'Amount dose l'intensite des reglages, leur Mix est fige a 100 % dans le rack (ni affiche, ni tire
+    par le RND, ni modulable).
+  - **Distortion, Comp, Crush, Delay, Reverb : Mix**.
+  - **Noise : Mix** = quantite de bruit ajoutee ; le son d'origine garde son niveau.
 - **Tranches larges** (ecran reglable a la souris) : Filter, Comp, Crush, Delay, Reverb.
 - **Tranches etroites** (potards + afficheur) : Distortion, Tape, Noise.
 - Reorganisation par glisser-deposer : tous les modules sont deplacables.
@@ -70,12 +76,19 @@ disponibles a cote. Inspirations d'ergonomie : console Lifeline, RC-20, Ozone.
   ratchets, swing, smooth, generateur par styles (Chaos, Densite), verrous par pas et par
   dimension, annuler / retablir, 8 slots. Ils sortent une valeur 0..1 calee sur la position de
   lecture de l'hote (a l'arret : horloge interne au tempo).
+- Formes de depart : LFO 1 = un Pluck, LFO 2 = un Euclide, LFO 3 = un sinus d'une mesure.
+- Un **de** sur chaque LFO (et dans son editeur) : une forme au hasard sans ouvrir l'editeur, tiree
+  surtout parmi les pas (Gate, Pluck, Euclide ~70 %), un peu de Stutter, rarement Broken, Glitch,
+  Pompe. Annulable (Ctrl+Z dans l'editeur).
+- L'editeur d'un LFO est a sa couleur (vert acide, bleu, corail).
 - Affectation : glisser la "main" d'un LFO sur n'importe quel potard du rack (console, pastilles,
-  vue detaillee). Pendant le survol : apercu de la plage sur le potard, molette = plage et
-  direction. Lacher = unipolaire, Maj en lachant = bipolaire. Un LFO peut viser plusieurs potards.
+  vue detaillee). Pendant le survol, l'affectation joue deja (on l'entend, le point bouge sur
+  l'anneau), sans etre enregistree ; molette = plage et direction. Lacher = unipolaire, Maj en
+  lachant = bipolaire. Un LFO peut viser plusieurs potards.
 - Le potard vise montre un anneau de la couleur du LFO (plage + valeur du moment).
-- Sous chaque LFO, un petit anneau par affectation : glisser / molette = plage et direction,
-  double-clic = supprimer. Double-clic sur le potard vise = valeur par defaut (l'affectation reste).
+- Un petit anneau par affectation, au-dessus du potard module et sous le LFO : glisser haut / bas
+  ou molette = plage et direction (Maj = fin), double-clic = supprimer. Double-clic sur le potard
+  vise = valeur par defaut (l'affectation reste).
 - La modulation n'ecrit rien dans l'automation : les briques lisent des valeurs relais
   (`util/ParamSource.h`) que le rack met a jour par blocs de 64 echantillons.
 - LFO et affectations sont sauvegardes avec le projet et dans les presets utilisateur

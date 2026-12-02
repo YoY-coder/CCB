@@ -494,8 +494,11 @@ CCB Rack regroupe les huit modules dans une seule console. Dès que tu l'insère
 
 **La console**
 
-1. Chaque tranche verticale est un module : interrupteur **ON / OFF**, **cadenas**, 3 ou 4 potards, **Mix** (sec / traité du module) et un niveau en bas.
-2. Filter, Comp, Crush, Delay et Reverb ont un écran qu'on règle à la souris : les points HP / LP du Filter, le point de seuil du Comp (gauche / droite = Threshold, haut / bas = Ratio), le pad Bits / Rate du Crush, le premier écho du Delay (temps / feedback), la fin de la queue de la Reverb (Decay / Size).
+1. Chaque tranche verticale est un module : interrupteur **ON / OFF**, **cadenas**, 3 ou 4 potards, un seul réglage de dosage et un niveau en bas. Ce réglage est le même dans la vue détaillée :
+   - **Filter** et **Tape** : **Amount** (intensité des réglages, sans mélange sec / traité, qui phaserait) ;
+   - **Distortion**, **Comp**, **Crush**, **Delay**, **Reverb** : **Mix** ;
+   - **Noise** : **Mix** = quantité de bruit ajoutée, le son d'origine ne baisse pas.
+2. Filter, Comp, Crush, Delay et Reverb ont un écran qu'on règle à la souris : les points HP / LP du Filter, les deux points du Comp (le coude : gauche / droite = Threshold ; le bout de la courbe : haut / bas = Ratio ; le point blanc glisse sur la courbe au niveau du signal), le pad Bits / Rate du Crush, le premier écho du Delay (temps / feedback), la fin de la queue de la Reverb (Decay / Size).
 3. **Clic sur le nom d'une tranche** : vue détaillée, avec le panneau complet du module (écran, tiroir « ... », RND du module). La barre du haut permet de passer d'un module à l'autre ; « ◀ OVERVIEW » revient à la console.
 4. **Glisser le nom d'une tranche** (les petits points à gauche du nom) : déplace le module dans la chaîne. Le son passe de gauche à droite.
 
@@ -517,7 +520,9 @@ CCB Rack regroupe les huit modules dans une seule console. Dès que tu l'insère
 
 **Les LFO (colonne de droite)**
 
-- Trois LFO, chacun est un CCB Shaper complet. Clic sur sa forme = l'éditeur complet (grille, styles du générateur, Chaos, Densité, verrous, 8 slots, Smooth, Swing).
-- Glisse la petite **main** d'un LFO sur n'importe quel potard du rack. Pendant le survol, le potard montre la plage, et la **molette** règle la plage et la direction. Lâche normalement pour un mouvement d'un seul côté, avec **Maj** pour un mouvement des deux côtés du réglage.
-- Sous chaque LFO, un petit anneau par affectation : glisse-le ou tourne la molette dessus pour changer la plage, **double-clic** dessus pour supprimer l'affectation.
+- Trois LFO, chacun est un CCB Shaper complet. Clic sur sa forme = l'éditeur complet, à la couleur du LFO (grille, styles du générateur, Chaos, Densité, verrous, 8 slots, Smooth, Swing).
+- Au départ : LFO 1 = un Pluck, LFO 2 = un Euclide, LFO 3 = un sinus.
+- Le petit **dé** tire une nouvelle forme sans ouvrir l'éditeur (surtout des pas : Gate, Pluck, Euclide ; plus rarement Broken, Glitch, Pompe). Ctrl+Z dans l'éditeur pour revenir en arrière.
+- Glisse la petite **main** d'un LFO sur n'importe quel potard du rack. Pendant le survol, l'affectation joue déjà : tu l'entends et le potard montre la plage. La **molette** règle la plage et la direction. Lâche normalement pour un mouvement d'un seul côté, avec **Maj** pour un mouvement des deux côtés du réglage.
+- Un petit anneau par affectation, **au-dessus du potard modulé** et sous le LFO : glisse-le haut / bas ou tourne la molette dessus pour changer la plage, **double-clic** dessus pour supprimer l'affectation.
 - Le LFO suit la position de lecture d'Ableton : il tombe toujours juste, même en boucle.

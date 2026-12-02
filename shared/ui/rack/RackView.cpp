@@ -1,4 +1,5 @@
 #include "RackView.h"
+#include <map>
 #include "ui/panels/FilterPanel.h"
 #include "ui/panels/DistortionPanel.h"
 #include "ui/panels/TapePanel.h"
@@ -256,6 +257,7 @@ RackView::RackView (RackUiContext& c)
 RackView::~RackView()
 {
     stopTimer();
+    ctx.controller.clearPreview();
     ctx.controller.onChange = nullptr;
     cancelPendingUpdate();
 }
@@ -407,18 +409,58 @@ void RackView::paint (juce::Graphics& g)
 
 //==============================================================================
 // LFO : glisser la main sur un potard, apercu, molette, Maj = bipolaire
+bool RackView::isKnobHidden (CCBKnob* k, juce::Rectangle<float> box) const
+{
+    // Un potard cache sous un panneau deplie (EQ, Multiband, LFO) ne compte pas
+    for (juce::Component* over : { (juce::Component*) popup.get(), (juce::Component*) lfoPanel.get() })
+        if (over != nullptr && ! over->isParentOf (k) && over->getBounds().toFloat().intersects (box))
+            return true;
+    return false;
+}
+
 CCBKnob* RackView::modulatableKnobAt (juce::Point<int> viewPos)
 {
-    auto* k = knobFrom (getComponentAt (viewPos));
-    if (k == nullptr || k->getParameter() == nullptr) return nullptr;
-    return ctx.engine.isModulatable (k->getParameter()->getParameterID()) ? k : nullptr;
+    auto ok = [this] (CCBKnob* k) { return k != nullptr && k->getParameter() != nullptr
+                                         && ctx.engine.isModulatable (k->getParameter()->getParameterID()); };
+    // 1. Ce qu'il y a sous la souris
+    if (auto* k = knobFrom (getComponentAt (viewPos)); ok (k))
+        return k;
+    // 2. Sinon, le potard visible dont le bouton contient le point (avec un peu de marge) :
+    //    rien ne doit bloquer l'apercu (un calque transparent, un libelle...)
+    std::vector<CCBKnob*> knobs;
+    collectKnobs (*this, knobs);
+    CCBKnob* best = nullptr;
+    float bestArea = 1.0e9f;
+    for (auto* k : knobs)
+    {
+        if (! ok (k)) continue;
+        const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
+        if (isKnobHidden (k, box) || ! box.expanded (4.0f).contains (viewPos.toFloat())) continue;
+        const float area = box.getWidth() * box.getHeight();
+        if (area < bestArea) { bestArea = area; best = k; }
+    }
+    return best;
 }
 
 void RackView::lfoDragStart (int lfo, const juce::MouseEvent& e)
 {
     draggingLfo = lfo;
     hoverKnob = nullptr;
+    previewIndex = -1;
     lfoDragMove (lfo, e);
+}
+
+void RackView::updatePreview()
+{
+    // Apercu en direct : l'affectation joue deja pendant le survol (son + point qui bouge)
+    auto* k = hoverKnob.getComponent();
+    if (draggingLfo >= 0 && k != nullptr)
+        previewIndex = ctx.controller.setPreview (draggingLfo, k->getParameter()->getParameterID(), previewAmount, previewBipolar);
+    else
+    {
+        ctx.controller.clearPreview();
+        previewIndex = -1;
+    }
 }
 
 void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
@@ -426,8 +468,10 @@ void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
     if (lfo != draggingLfo) return;
     const auto pos = e.getEventRelativeTo (this).getPosition();
     lfoDragPos = pos;
-    previewBipolar = e.mods.isShiftDown();
+    const bool bipolar = e.mods.isShiftDown();
     auto* k = modulatableKnobAt (pos);
+    const bool changed = k != hoverKnob.getComponent() || bipolar != previewBipolar;
+    previewBipolar = bipolar;
     if (k != hoverKnob.getComponent())
     {
         hoverKnob = k;
@@ -437,6 +481,7 @@ void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
                 if (a.lfo == lfo && a.paramID == k->getParameter()->getParameterID())
                     previewAmount = a.amount;
     }
+    if (changed) updatePreview();
     repaint();
 }
 
@@ -444,6 +489,7 @@ void RackView::lfoDragWheel (float delta)
 {
     if (draggingLfo < 0) return;
     previewAmount = juce::jlimit (-1.0f, 1.0f, previewAmount + delta * 0.1f);
+    updatePreview();
     repaint();
 }
 
@@ -451,11 +497,54 @@ void RackView::lfoDragEnd (int lfo, const juce::MouseEvent& e)
 {
     if (lfo != draggingLfo) return;
     lfoDragMove (lfo, e);
+    ctx.controller.clearPreview();
+    previewIndex = -1;
     if (auto* k = hoverKnob.getComponent())
         ctx.controller.assign (lfo, k->getParameter()->getParameterID(), previewAmount, e.mods.isShiftDown());
     draggingLfo = -1;
     hoverKnob = nullptr;
+    updateModRings();
     repaint();
+}
+
+void RackView::updateModRings()
+{
+    // Un petit anneau par affectation, au-dessus de son potard (a droite), comme sous le LFO
+    for (auto& r : modRings)
+        if (r->isDragging()) return;   // on ne bouge rien sous la souris
+    std::vector<CCBKnob*> knobs;
+    collectKnobs (*this, knobs);
+    std::vector<std::pair<int, juce::Rectangle<int>>> wanted;
+    std::map<CCBKnob*, int> perKnob;
+    const auto& list = ctx.controller.getAssignments();
+    for (int i = 0; i < (int) list.size(); ++i)
+        for (auto* k : knobs)
+            if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == list[(size_t) i].paramID)
+            {
+                const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
+                if (isKnobHidden (k, box)) continue;
+                const int n = perKnob[k]++;
+                constexpr int d = 15;
+                const int x = (int) box.getRight() - d + 4 - n * (d + 2);
+                const int y = k->isRotary() ? (int) box.getY() - d + 5 : (int) box.getY() - d - 3;
+                wanted.push_back ({ i, { x, y, d, d } });
+            }
+    while (modRings.size() > wanted.size()) modRings.pop_back();
+    while (modRings.size() < wanted.size())
+    {
+        modRings.push_back (std::make_unique<RackModRing> (ctx));
+        addAndMakeVisible (*modRings.back());
+    }
+    for (size_t i = 0; i < wanted.size(); ++i)
+    {
+        auto& r = *modRings[i];
+        r.setAssignment (wanted[i].first);
+        r.setBounds (wanted[i].second);
+        r.setVisible (true);
+        r.toFront (false);
+        r.repaint();
+    }
+    if (lfoPanel != nullptr) lfoPanel->toFront (false);
 }
 
 void RackView::toggleLfoPanel (int lfo)
@@ -524,41 +613,40 @@ void RackView::paintModulation (juce::Graphics& g)
 {
     std::vector<CCBKnob*> knobs;
     collectKnobs (*this, knobs);
-    // Un potard cache sous un panneau deplie (EQ, Multiband, LFO) n'affiche pas son anneau
-    auto hidden = [this] (CCBKnob* k, juce::Rectangle<float> box)
-    {
-        for (juce::Component* over : { (juce::Component*) popup.get(), (juce::Component*) lfoPanel.get() })
-            if (over != nullptr && ! over->isParentOf (k) && over->getBounds().toFloat().intersects (box))
-                return true;
-        return false;
-    };
+    auto* hk = hoverKnob.getComponent();
+    const juce::String previewID = draggingLfo >= 0 && hk != nullptr ? hk->getParameter()->getParameterID() : juce::String();
     const auto& list = ctx.controller.getAssignments();
     for (int i = 0; i < (int) list.size(); ++i)
     {
         const auto& a = list[(size_t) i];
+        if (a.lfo == draggingLfo && a.paramID == previewID) continue;   // remplace par l'apercu
         for (auto* k : knobs)
             if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == a.paramID)
             {
                 const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
-                if (hidden (k, box)) continue;
+                if (isKnobHidden (k, box)) continue;
                 drawModRing (g, box, k->isRotary(), k->getParameter()->getValue(), a.amount, a.bipolar,
                              ctx.engine.getModulatedValue (i), lfoColour (a.lfo), false);
             }
     }
-    // Apercu pendant le glisser d'une main de LFO
+    // Apercu pendant le glisser d'une main de LFO : plage, point qui bouge deja, texte
     if (draggingLfo >= 0)
     {
         const auto c = lfoColour (draggingLfo);
-        if (auto* k = hoverKnob.getComponent())
+        if (hk != nullptr)
         {
-            const auto box = getLocalArea (&k->slider, k->slider.getLocalBounds()).toFloat();
-            drawModRing (g, box, k->isRotary(), k->getParameter()->getValue(), previewAmount, previewBipolar, -1.0f, c, true);
+            const auto box = getLocalArea (&hk->slider, hk->slider.getLocalBounds()).toFloat();
+            g.setColour (c.withAlpha (0.12f));
+            g.fillEllipse (box.expanded (6.0f));
+            drawModRing (g, box, hk->isRotary(), hk->getParameter()->getValue(), previewAmount, previewBipolar,
+                         previewIndex >= 0 ? ctx.engine.getModulatedValue (previewIndex) : -1.0f, c, true);
             const juce::String txt = "LFO " + juce::String (draggingLfo + 1) + "  " + (previewAmount >= 0.0f ? "+" : "")
                                    + juce::String (juce::roundToInt (previewAmount * 100.0f)) + " %" + (previewBipolar ? "  BIPOLAIRE" : "");
-            auto label = juce::Rectangle<float> (box.getCentreX() - 70.0f, box.getY() - 26.0f, 140.0f, 18.0f);
-            g.setColour (colours::background.withAlpha (0.9f));
+            auto label = juce::Rectangle<float> (box.getCentreX() - 75.0f, box.getY() - 30.0f, 150.0f, 20.0f);
+            g.setColour (colours::background.withAlpha (0.92f));
             g.fillRoundedRectangle (label, 4.0f);
             g.setColour (c);
+            g.drawRoundedRectangle (label, 4.0f, 1.0f);
             g.setFont (CCBLookAndFeel::monoFont (12.0f));
             g.drawText (txt, label, juce::Justification::centred);
         }
@@ -719,6 +807,14 @@ std::unique_ptr<CCBModuleLayout> RackView::createPanel (RackSlot s)
         const char* m = RackEngine::moduleAmountID (s);
         return juce::jlimit (0.0f, 1.0f, g * (m != nullptr ? get (m) : 1.0f));
     };
+    // Filter et Tape : leur Amount de rack remplace leur Mix, le meme que dans la console
+    if (auto* m = RackEngine::moduleAmountID (s))
+    {
+        pc.mixID = m;
+        pc.mixName = "Amount";
+        pc.mixTooltip = fr ("Intensité du module : 0 = neutre, 100 % = les réglages tels quels. "
+                            "Pas de mélange sec / traité, donc pas de phasing.");
+    }
     auto& en = ctx.engine;
     auto tempo = [&en] { return en.hasHostTempo(); };
     switch (s)
@@ -843,6 +939,7 @@ void RackView::step()
     for (auto& s : strips) s->tick();
     for (auto& c : chips) c->tick();
     xyColumn.tick();
+    updateModRings();
     if (popup != nullptr) popup->tick();
     if (detailPanel != nullptr)
     {
@@ -862,6 +959,7 @@ void RackView::timerCallback()
     for (auto& s : strips) s->tick();
     for (auto& c : chips) c->tick();
     xyColumn.tick();
+    updateModRings();
     if (popup != nullptr) popup->tick();
     if (detailPanel != nullptr) detailPanel->tick();
     const auto f = footerText();

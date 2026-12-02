@@ -97,6 +97,13 @@ public:
 
     const std::vector<Range>& getRanges() const noexcept { return ranges; }
 
+    /** Retire un parametre du tirage (ex. CCB Rack : le Mix du Filter et de la Tape). */
+    void remove (const juce::String& paramID)
+    {
+        ranges.erase (std::remove_if (ranges.begin(), ranges.end(), [&] (const Range& r) { return r.paramID == paramID; }),
+                      ranges.end());
+    }
+
     /** Calcule une nouvelle valeur (en unites reelles). Fonction pure, testable. */
     static float pick (float current, float lo, float hi, float amount, bool discrete, juce::Random& rng)
     {

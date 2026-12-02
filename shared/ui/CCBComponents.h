@@ -49,6 +49,8 @@ public:
     /** Parametre pilote (CCB Rack : cible des LFO). */
     juce::RangedAudioParameter* getParameter() const noexcept { return param; }
     bool isRotary() const noexcept { return style == Style::rotary; }
+    /** Taille du libelle et de la valeur (potards serres cote a cote). */
+    void setTextSizes (float labelSize, float valueSize) { labelFont = labelSize; valueFont = valueSize; repaint(); }
 
 private:
     juce::String valueText() const;
@@ -57,6 +59,7 @@ private:
     juce::String label;
     juce::Colour accent;
     Style style;
+    float labelFont = 12.5f, valueFont = 16.0f;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CCBKnob)

@@ -257,6 +257,7 @@ std::vector<RackPreset> RackController::loadUserPresets() const
 // LFO
 void RackController::publishAssignments()
 {
+    previewing = false;
     engine.setAssignments (assignments);
     changed();
 }
@@ -278,6 +279,38 @@ bool RackController::assign (int lfo, const juce::String& paramID, float amount,
     assignments.push_back ({ lfo, paramID, juce::jlimit (-1.0f, 1.0f, amount), bipolar });
     publishAssignments();
     return true;
+}
+
+int RackController::setPreview (int lfo, const juce::String& paramID, float amount, bool bipolar)
+{
+    if (lfo < 0 || lfo >= RackLfo::numLfos || ! engine.isModulatable (paramID))
+    {
+        clearPreview();
+        return -1;
+    }
+    auto list = assignments;
+    int index = -1;
+    for (int i = 0; i < (int) list.size(); ++i)
+        if (list[(size_t) i].lfo == lfo && list[(size_t) i].paramID == paramID)
+            index = i;
+    if (index < 0)
+    {
+        if ((int) list.size() >= RackEngine::maxAssignments) { clearPreview(); return -1; }
+        list.push_back ({ lfo, paramID, 0.0f, false });
+        index = (int) list.size() - 1;
+    }
+    list[(size_t) index].amount = juce::jlimit (-1.0f, 1.0f, amount);
+    list[(size_t) index].bipolar = bipolar;
+    engine.setAssignments (list);
+    previewing = true;
+    return index;
+}
+
+void RackController::clearPreview()
+{
+    if (! previewing) return;
+    previewing = false;
+    engine.setAssignments (assignments);
 }
 
 void RackController::setAssignmentAmount (int index, float amount)

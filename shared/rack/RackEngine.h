@@ -79,9 +79,12 @@ public:
         static constexpr const char* filterAnalyzer  = "ccb_analyzer";
     };
 
-    /** Amount d'un module a reglages (Filter, Distortion, Tape, Comp, Crush) : dose son
-        intensite sans melange sec / traite (pas de phasing). nullptr pour les autres. */
+    /** Amount d'un module qui ne peut pas avoir de Mix (Filter, Tape : leurs filtres et le
+        wow phaseraient) : dose son intensite, sans melange sec / traite. Il remplace leur Mix
+        partout dans le rack. nullptr pour les autres (qui gardent leur Mix). */
     static const char* moduleAmountID (RackSlot) noexcept;
+    /** Mix du Filter et de la Tape : figes a 100 % dans le rack (ni affiches, ni tires, ni modules). */
+    static std::array<const char*, 2> pinnedMixIDs() noexcept;
 
     RackEngine();
 
@@ -202,6 +205,7 @@ private:
     std::unique_ptr<std::atomic<float>[]> relay;
     std::vector<float> normScratch;
     std::map<juce::String, int> paramIndex;
+    std::vector<std::pair<int, float>> pinned;
     shaper::TripleBuffer<ModTable> modTable;
     std::array<std::atomic<float>, maxAssignments> modShown {};
     std::vector<float> lfoBuf[RackLfo::numLfos];

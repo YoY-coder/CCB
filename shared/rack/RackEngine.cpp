@@ -39,10 +39,7 @@ const char* RackEngine::moduleAmountID (RackSlot s) noexcept
     switch (s)
     {
         case RackSlot::filter:     return "rack_amtFilter";
-        case RackSlot::distortion: return "rack_amtDistortion";
         case RackSlot::tape:       return "rack_amtTape";
-        case RackSlot::comp:       return "rack_amtComp";
-        case RackSlot::crush:      return "rack_amtCrush";
         default:                   return nullptr;
     }
 }
@@ -127,6 +124,18 @@ void RackEngine::attach (APVTS& state)
     for (size_t i = 0; i < modParams.size(); ++i)
         relay[i].store (baseValues[i] != nullptr ? baseValues[i]->load() : 0.0f);
     normScratch.assign (modParams.size(), 0.0f);
+    // Filter et Tape : pas de Mix dans le rack (phasing), leur Amount le remplace. La
+    // brique reste a 100 % de traite quoi que contienne son parametre Mix.
+    pinned.clear();
+    for (const char* id : pinnedMixIDs())
+    {
+        auto it = paramIndex.find (id);
+        if (it != paramIndex.end())
+        {
+            pinned.push_back ({ it->second, 100.0f });
+            relay[(size_t) it->second].store (100.0f);
+        }
+    }
 
     ParamSource::setRedirect (state, [this] (const juce::String& id) -> std::atomic<float>*
     {
@@ -166,7 +175,14 @@ bool RackEngine::isModulatable (const juce::String& id) const
     if (it == paramIndex.end()) return false;
     if (dynamic_cast<juce::AudioParameterFloat*> (modParams[(size_t) it->second]) == nullptr) return false;
     // Pas les reglages de travail ni les LFO eux-memes
+    for (const char* p : pinnedMixIDs())
+        if (id == p) return false;
     return ! (id.startsWith ("lfo") || id == IDs::rndAmount || id == IDs::moduleRndAmount);
+}
+
+std::array<const char*, 2> RackEngine::pinnedMixIDs() noexcept
+{
+    return { FilterProcessor::IDs::mix, TapeProcessor::IDs::mix };
 }
 
 void RackEngine::setAssignments (const std::vector<LfoAssignment>& list)
@@ -215,9 +231,9 @@ void RackEngine::addModuleRandomRanges (RackSlot s, Randomizer& r)
 {
     switch (s)
     {
-        case RackSlot::filter:     FilterProcessor::addRandomRanges (r); break;
+        case RackSlot::filter:     FilterProcessor::addRandomRanges (r); r.remove (FilterProcessor::IDs::mix); break;
         case RackSlot::distortion: DistortionProcessor::addRandomRanges (r); break;
-        case RackSlot::tape:       TapeProcessor::addRandomRanges (r); break;
+        case RackSlot::tape:       TapeProcessor::addRandomRanges (r); r.remove (TapeProcessor::IDs::mix); break;
         case RackSlot::comp:       CompProcessor::addRandomRanges (r); break;
         case RackSlot::crush:      CrushProcessor::addRandomRanges (r); break;
         case RackSlot::noise:      NoiseProcessor::addRandomRanges (r); break;
@@ -472,6 +488,8 @@ void RackEngine::process (juce::AudioBuffer<float>& buffer, const HostTransport&
     for (size_t i = 0; i < modParams.size(); ++i)
         if (baseValues[i] != nullptr)
             relay[i].store (baseValues[i]->load(), std::memory_order_relaxed);
+    for (const auto& pin : pinned)
+        relay[(size_t) pin.first].store (pin.second, std::memory_order_relaxed);
     currentTable = &modTable.read();
     const bool modulating = currentTable->count > 0;
     if (modulating)

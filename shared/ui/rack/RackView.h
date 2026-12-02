@@ -77,6 +77,8 @@ public:
     void lfoDragEnd (int lfo, const juce::MouseEvent&);
     void lfoDragWheel (float delta);
     CCBKnob* modulatableKnobAt (juce::Point<int> viewPos);
+    /** Anneaux d'affectation poses au-dessus des potards modules (tests). */
+    const std::vector<std::unique_ptr<RackModRing>>& getModRings() const noexcept { return modRings; }
 
 private:
     void timerCallback() override;
@@ -135,7 +137,12 @@ private:
 
     // LFO
     void paintModulation (juce::Graphics&);
+    bool isKnobHidden (CCBKnob*, juce::Rectangle<float> box) const;
+    void updatePreview();
+    void updateModRings();
     std::unique_ptr<RackLfoPanel> lfoPanel;
+    std::vector<std::unique_ptr<RackModRing>> modRings;
+    int previewIndex = -1;
     int draggingLfo = -1;
     juce::Component::SafePointer<CCBKnob> hoverKnob;
     float previewAmount = 0.5f;

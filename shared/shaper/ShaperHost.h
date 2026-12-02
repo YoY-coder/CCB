@@ -40,6 +40,8 @@ public:
 
     /** Snap de la grille. */
     bool snap = true;
+    /** Couleur de l'editeur (CCB Rack : celle du LFO). Transparente = rose de CCB Shaper. */
+    juce::Colour accent;
 };
 
 } // namespace shaper

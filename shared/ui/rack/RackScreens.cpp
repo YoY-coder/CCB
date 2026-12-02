@@ -124,12 +124,41 @@ CompMiniScreen::CompMiniScreen (juce::AudioProcessorValueTreeState& s, const Com
     : RackScreen (rackAccent (RackSlot::comp)), state (s), comp (c)
 {
     using IDs = CompProcessor::IDs;
-    Handle h;
-    h.x = linearAxis (prm (s, IDs::threshold), "Thr");
-    h.y = linearAxis (prm (s, IDs::ratio), "Ratio", true);   // vers le bas = plus de compression
-    addHandle (h);
-    setTooltip (fr ("Point de seuil : gauche / droite = Threshold, haut / bas = Ratio (vers le bas = plus de compression). "
-                    "La barre de droite montre la réduction de gain."));
+    // Point du coude : gauche / droite = Threshold (axe d'entree de l'ecran, -60..0 dB)
+    Handle thrH;
+    thrH.x = linearAxis (prm (s, IDs::threshold), "Thr");
+    addHandle (thrH);
+    // Point au bout de la courbe : haut / bas = Ratio. L'axe est la sortie a 0 dB d'entree,
+    // le point suit donc la souris (vers le bas = plus de compression).
+    Handle ratH;
+    auto* ratio = prm (s, IDs::ratio);
+    ratH.y.param = ratio;
+    ratH.y.name = "Ratio";
+    auto* st = &s;
+    auto settings = [st] (int& mode, float& thr, float& knee, bool& abm)
+    {
+        mode = juce::roundToInt (raw (*st, IDs::mode));
+        thr = raw (*st, IDs::threshold);
+        knee = raw (*st, IDs::knee);
+        abm = mode == 2 && raw (*st, IDs::allButtons) > 0.5f;
+    };
+    ratH.y.toUnit = [settings] (float r)
+    {
+        int mode; float thr, knee; bool abm;
+        settings (mode, thr, knee, abm);
+        return (CompScreen::staticOut (mode, 0.0f, thr, r, knee, abm) + 60.0f) / 60.0f;
+    };
+    ratH.y.fromUnit = [settings, ratio] (float u)
+    {
+        int mode; float thr, knee; bool abm;
+        settings (mode, thr, knee, abm);
+        const float v = CompScreen::ratioForOutput (*ratio, mode, 0.0f, u * 60.0f - 60.0f, thr, knee, abm);
+        return mode == 2 ? comp::fetRatioStep (v) : v;
+    };
+    addHandle (ratH);
+    setTooltip (fr ("Point du coude : gauche / droite = Threshold. Point au bout de la courbe : haut / bas = Ratio "
+                    "(vers le bas = plus de compression). Le point blanc glisse sur la courbe au niveau du signal ; "
+                    "la barre de droite montre la réduction de gain."));
 }
 
 juce::Rectangle<float> CompMiniScreen::plotArea() const
@@ -141,6 +170,7 @@ void CompMiniScreen::refresh()
 {
     const float gr = comp.getGainReductionDb();
     grShown = gr > grShown ? gr : grShown + (gr - grShown) * 0.25f;
+    levelShown = CompScreen::smoothLevel (levelShown, comp.getInputLevelDb());
     repaint();
 }
 
@@ -164,11 +194,11 @@ void CompMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p)
     }
     CCBLookAndFeel::strokeGlow (g, c, accent, 1.8f, 0.7f);
 
-    // Point lumineux : le niveau courant
-    const float lvl = comp.getInputLevelDb();
-    if (lvl > -59.0f)
+    // Point lumineux : le niveau d'entree (lisse), pose sur la courbe
+    if (levelShown > -59.0f)
     {
-        const juce::Point<float> lp (xOf (juce::jmin (lvl, 0.0f)), yOf (lvl - comp.getGainReductionDb()));
+        const float x = juce::jmin (levelShown, 0.0f);
+        const juce::Point<float> lp (xOf (x), yOf (CompScreen::staticOut (mode, x, thr, ratio, knee, abm)));
         g.setColour (juce::Colours::white.withAlpha (0.3f));
         g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre (lp));
         g.setColour (juce::Colours::white);
@@ -184,24 +214,30 @@ void CompMiniScreen::paintContent (juce::Graphics& g, juce::Rectangle<float> p)
     g.fillRect (bar.withHeight (h));
 }
 
-juce::Point<float> CompMiniScreen::handlePosition (int, juce::Rectangle<float> p) const
+juce::Point<float> CompMiniScreen::handlePosition (int i, juce::Rectangle<float> p) const
 {
-    const float thr = raw (state, CompProcessor::IDs::threshold);
-    return { p.getX() + (thr + 60.0f) / 60.0f * p.getWidth(), p.getBottom() - (thr + 60.0f) / 60.0f * p.getHeight() };
+    using IDs = CompProcessor::IDs;
+    const float thr = raw (state, IDs::threshold);
+    if (i == 0)
+        return { p.getX() + (thr + 60.0f) / 60.0f * p.getWidth(), p.getBottom() - (thr + 60.0f) / 60.0f * p.getHeight() };
+    const int mode = juce::roundToInt (raw (state, IDs::mode));
+    const float out = CompScreen::staticOut (mode, 0.0f, thr, raw (state, IDs::ratio), raw (state, IDs::knee),
+                                             mode == 2 && raw (state, IDs::allButtons) > 0.5f);
+    return { p.getRight() - 4.0f, p.getBottom() - (juce::jlimit (-60.0f, 0.0f, out) + 60.0f) / 60.0f * p.getHeight() };
 }
 
 void CompMiniScreen::paintHandles (juce::Graphics& g, juce::Rectangle<float> p)
 {
     RackScreen::paintHandles (g, p);
-    // Ratio affiche pres du point
+    // Ratio affiche pres de son point
     const int mode = juce::roundToInt (raw (state, CompProcessor::IDs::mode));
     const float r = raw (state, CompProcessor::IDs::ratio);
     const float shown = mode == 0 ? comp::optoRatio (r) : (mode == 2 ? comp::fetRatioStep (r) : r);
-    const auto hp = handlePosition (0, p);
+    const auto hp = handlePosition (1, p);
     g.setFont (CCBLookAndFeel::monoFont (11.0f * textScale));
     g.setColour (col::text.withAlpha (0.8f));
-    g.drawText (juce::String (shown, shown < 10.0f ? 1 : 0) + ":1", juce::Rectangle<float> (hp.x + 8.0f, hp.y + 4.0f, 44.0f, 14.0f),
-                juce::Justification::centredLeft);
+    g.drawText (juce::String (shown, shown < 10.0f ? 1 : 0) + ":1", juce::Rectangle<float> (hp.x - 52.0f, hp.y + 5.0f, 44.0f, 14.0f),
+                juce::Justification::centredRight);
 }
 
 //==============================================================================

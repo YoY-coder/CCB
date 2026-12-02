@@ -60,6 +60,9 @@ public:
         std::function<int()> latency;                // idem
         /** CCB Rack : intensite 0..1 du module (Amount), pour que l'ecran montre le son reel. */
         std::function<float()> intensity;
+        /** CCB Rack : remplace le Mix du module par un autre reglage (Amount du Filter et de
+            la Tape, qui n'ont pas de melange sec / traite dans le rack). Vide = Mix normal. */
+        juce::String mixID, mixName, mixTooltip;
     };
 
     CCBModuleLayout (const Info&, const Context&, const juce::String& amountTooltip, const juce::String& rndTooltip);

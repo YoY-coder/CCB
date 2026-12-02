@@ -11,7 +11,6 @@ namespace
     using L = ccb::CCBLookAndFeel;
 
     juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
-    const juce::Colour neon = col::magenta;
 
     constexpr int barH = 28, pad = 8, gap = 6;
 }
@@ -20,7 +19,7 @@ namespace
 IconButton::IconButton (Icon i, const juce::String& tip) : juce::Button ({}), icon (i)
 {
     setTooltip (tip);
-    setColour (juce::TextButton::buttonOnColourId, neon);
+    setColour (juce::TextButton::buttonOnColourId, col::magenta);
 }
 
 void IconButton::paintButton (juce::Graphics& g, bool over, bool down)
@@ -109,7 +108,7 @@ void StepsBox::paint (juce::Graphics& g)
     const bool over = isMouseOver (true);
     g.setColour (col::panel.brighter (over ? 0.12f : 0.0f));
     g.fillRoundedRectangle (box, ccb::metrics::corner);
-    g.setColour (over ? neon.withAlpha (0.7f) : col::line);
+    g.setColour (over ? accent.withAlpha (0.7f) : col::line);
     g.drawRoundedRectangle (box, ccb::metrics::corner, 1.0f);
 
     const float aw = box.getHeight() * 0.8f;
@@ -131,7 +130,7 @@ void StepsBox::paint (juce::Graphics& g)
     g.setColour (col::dim);
     g.drawText ("PAS", mid.removeFromLeft (28.0f), juce::Justification::centredRight);
     g.setFont (L::titleFont (15.0f));
-    g.setColour (neon);
+    g.setColour (accent);
     g.drawText (juce::String (value), mid, juce::Justification::centred);
 }
 
@@ -159,7 +158,7 @@ void StepsBox::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDe
 
 //==============================================================================
 ShaperScreen::ShaperScreen (ShaperHost& p, juce::AudioProcessorValueTreeState& state)
-    : ccb::CCBScreen (neon, 30),
+    : ccb::CCBScreen (hostAccent (p), 30),
       grid (p),
       proc (p),
       shiftL (IconButton::Icon::shiftLeft,  fr ("Décaler d'un pas à gauche (flèche gauche). Agit sur la sélection, sinon sur tout le pattern.")),
@@ -169,7 +168,7 @@ ShaperScreen::ShaperScreen (ShaperHost& p, juce::AudioProcessorValueTreeState& s
       dup (IconButton::Icon::duplicate,     fr ("Dupliquer la première moitié sur la seconde (Ctrl+D).")),
       undo (IconButton::Icon::undo,         fr ("Annuler (Ctrl+Z) : revient au pattern d'avant (génération ou édition).")),
       redo (IconButton::Icon::redo,         fr ("Rétablir (Ctrl+Maj+Z ou Ctrl+Y).")),
-      style (state, p.getIDs().style, {}, fr ("Style du générateur. Flèches pour changer, clic sur le nom pour la liste."), neon),
+      style (state, p.getIDs().style, {}, fr ("Style du générateur. Flèches pour changer, clic sur le nom pour la liste."), hostAccent (p)),
       lockRhythm (state, p.getIDs().lockRhythm, "RYTHME",
                   fr ("Garde le rythme (quels pas jouent) : le générateur ne change que le reste."), col::cyan),
       lockLevel (state, p.getIDs().lockLevel, "NIVEAUX", fr ("Garde le niveau de chaque pas."), col::cyan),
@@ -183,7 +182,7 @@ ShaperScreen::ShaperScreen (ShaperHost& p, juce::AudioProcessorValueTreeState& s
         addAndMakeVisible (c);
 
     for (auto* b : { &rate, &faster, &slower, &gridMode, &snap, &presets })
-        b->setColour (juce::TextButton::buttonOnColourId, neon);
+        b->setColour (juce::TextButton::buttonOnColourId, hostAccent (p));
     rate.setTooltip (fr ("Résolution d'un pas."));
     faster.setButtonText (juce::String::fromUTF8 ("×2"));
     slower.setButtonText (juce::String::fromUTF8 ("÷2"));
@@ -197,6 +196,9 @@ ShaperScreen::ShaperScreen (ShaperHost& p, juce::AudioProcessorValueTreeState& s
                          "Désactiver pour placer les points librement."));
     presets.setTooltip (fr ("Banque de patterns fournie : charge un pattern dans la zone d'édition (annulable)."));
 
+    steps.accent = hostAccent (p);
+    for (auto* b : { &shiftL, &shiftR, &invert, &mirror, &dup, &undo, &redo })
+        b->setColour (juce::TextButton::buttonOnColourId, hostAccent (p));
     steps.onChange = [this] (int v) { grid.setNumSteps (v); refresh(); };
     rate.onClick = [this] { showRateMenu(); };
     gridMode.onClick = [this] { showGridMenu(); };

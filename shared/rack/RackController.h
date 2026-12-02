@@ -73,6 +73,11 @@ public:
     void setAssignmentAmount (int index, float amount);
     void removeAssignment (int index);
     void clearAssignments();
+    /** Apercu pendant le glisser d'une main de LFO : l'affectation joue deja (on l'entend et
+        on la voit bouger) sans etre enregistree. Renvoie l'index a lire dans
+        RackEngine::getModulatedValue, -1 si impossible. */
+    int setPreview (int lfo, const juce::String& paramID, float amount, bool bipolar);
+    void clearPreview();
     /** Etat complet des LFO (patterns + affectations), pour la sauvegarde et les presets. */
     juce::ValueTree modulationToTree() const;
     void modulationFromTree (const juce::ValueTree&);
@@ -93,6 +98,7 @@ private:
     RackEngine& engine;
     std::array<bool, numRackSlots> locks {};
     std::vector<Assignment> assignments;
+    bool previewing = false;
     void publishAssignments();
     juce::String currentPreset { "Init" }, currentCategory;
 };

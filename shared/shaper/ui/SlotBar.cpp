@@ -1,5 +1,6 @@
 #include "SlotBar.h"
 #include "ShaperHost.h"
+#include "GridView.h"
 #include "ui/CCBLookAndFeel.h"
 
 namespace shaper
@@ -23,7 +24,7 @@ SlotBar::SlotBar (ShaperHost& p) : proc (p)
     addAndMakeVisible (store);
 
     editButton.setButtonText (fr ("ÉDIT"));
-    editButton.setColour (juce::TextButton::buttonOnColourId, col::magenta);
+    editButton.setColour (juce::TextButton::buttonOnColourId, hostAccent (proc));
     editButton.setTooltip (fr ("Entendre la zone d'édition (le paramètre « Pattern » passe sur Édition)."));
     editButton.onClick = [this] { proc.setActiveSlot (editIndex); update(); };
     addAndMakeVisible (editButton);
@@ -141,7 +142,7 @@ void SlotBar::Thumb::paint (juce::Graphics& g)
         fill.lineTo (area.getRight(), area.getBottom());
         fill.lineTo (area.getX(), area.getBottom());
         fill.closeSubPath();
-        const auto cc = heard ? col::magenta : col::magenta.withAlpha (0.55f);
+        const auto cc = heard ? hostAccent (proc) : hostAccent (proc).withAlpha (0.55f);
         g.setColour (cc.withAlpha (0.18f));
         g.fillPath (fill);
         g.setColour (cc);
@@ -167,10 +168,10 @@ void SlotBar::Thumb::paint (juce::Graphics& g)
     if (owner.storeArmed)
         L::strokeGlow (g, frame, col::amber.withAlpha (over ? 1.0f : 0.6f), 1.2f, over ? 1.0f : 0.4f);
     else if (heard)
-        L::strokeGlow (g, frame, col::magenta, 1.2f, 1.0f);
+        L::strokeGlow (g, frame, hostAccent (proc), 1.2f, 1.0f);
     else
     {
-        g.setColour (over ? col::magenta.withAlpha (0.6f) : col::line);
+        g.setColour (over ? hostAccent (proc).withAlpha (0.6f) : col::line);
         g.strokePath (frame, juce::PathStrokeType (1.0f));
     }
 }

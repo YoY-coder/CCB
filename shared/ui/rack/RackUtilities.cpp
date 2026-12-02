@@ -250,6 +250,8 @@ RackXyColumn::RackXyColumn (RackUiContext& c)
 {
     for (auto* comp : std::initializer_list<juce::Component*> { &pad, &analyzer, &width, &monoBass, &tilt })
         addAndMakeVisible (comp);
+    width.setTextSizes (10.5f, 13.0f);
+    monoBass.setTextSizes (10.0f, 13.0f);
     for (int i = 0; i < RackLfo::numLfos; ++i)
     {
         lfoStrips[(size_t) i] = std::make_unique<RackLfoStrip> (c, i);
@@ -273,13 +275,14 @@ void RackXyColumn::resized()
     outputTitle = r.removeFromTop (16);
     analyzer.setBounds (r.removeFromTop (78));
     r.removeFromTop (8);
-    // Bas de colonne : Width, Basse Mono, Tilt (compact) ; le reste pour les trois LFO
-    auto bottom = r.removeFromBottom (58 + 58 + 6 + 52 + 6);
+    // Bas de colonne : Width et Basse Mono cote a cote, Tilt (compact) ; le reste pour les LFO
+    auto bottom = r.removeFromBottom (68 + 6 + 48 + 6);
     bottom.removeFromBottom (6);
-    tilt.setBounds (bottom.removeFromBottom (52));
+    tilt.setBounds (bottom.removeFromBottom (48));
     bottom.removeFromBottom (6);
-    monoBass.setBounds (bottom.removeFromBottom (58));
-    width.setBounds (bottom.removeFromBottom (58));
+    auto knobs = bottom.removeFromBottom (68);
+    width.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2));
+    monoBass.setBounds (knobs);
     r.removeFromBottom (6);
     const int lfoH = (r.getHeight() - 2 * 5) / RackLfo::numLfos;
     for (auto& l : lfoStrips)

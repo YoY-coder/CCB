@@ -700,6 +700,117 @@ void testLfo()
         q.controller.applyPreset (ccb::RackController::factoryPresets()[0]);
         rcheck (q.controller.getAssignments().empty(), "preset d'usine : aucun LFO affecte");
     }
+
+    // Filter et Tape : pas de Mix dans le rack (fige a 100 %), leur Amount le remplace
+    {
+        auto render = [] (float filtMix, float tapeMix)
+        {
+            ccbtest::RackHost h;
+            for (int i = 0; i < ccb::numRackModules; ++i)
+                h.controller.setSlotOn ((RackSlot) i, i == (int) RackSlot::filter || i == (int) RackSlot::tape);
+            auto set = [&h] (const char* id, float v) { auto* p = h.state.getParameter (id); p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+            set ("filt_lpFreq", 600.0f);
+            set ("filt_mix", filtMix);
+            set ("tape_mix", tapeMix);
+            h.engine.prepare (48000.0, 512);
+            auto b = synth (48000.0, 1.0);
+            runRack (h, b);
+            return b;
+        };
+        const auto a = render (100.0f, 100.0f), b = render (0.0f, 10.0f);
+        float diff = 0.0f;
+        for (int i = 0; i < a.getNumSamples(); ++i) diff = std::max (diff, std::abs (a.getSample (0, i) - b.getSample (0, i)));
+        ccbtest::RackHost h;
+        rcheck (diff < 1.0e-4f && ! h.engine.isModulatable ("filt_mix") && ! h.engine.isModulatable ("tape_mix")
+                && h.state.getParameter ("rack_amtDistortion") == nullptr && h.state.getParameter ("rack_amtComp") == nullptr
+                && h.state.getParameter ("rack_amtCrush") == nullptr && h.state.getParameter ("rack_amtFilter") != nullptr,
+                "Filter / Tape : Mix fige a 100 % (ecart " + juce::String (diff, 6) + "), Amount a la place ; Disto / Comp / Crush : leur Mix seul");
+        juce::Random r (3);
+        ccb::Randomizer rf, rt;
+        RackEngine::addModuleRandomRanges (RackSlot::filter, rf);
+        RackEngine::addModuleRandomRanges (RackSlot::tape, rt);
+        bool noMix = true;
+        for (const auto& x : rf.getRanges()) noMix &= x.paramID != "filt_mix";
+        for (const auto& x : rt.getRanges()) noMix &= x.paramID != "tape_mix";
+        rcheck (noMix, "le RND du rack ne tire pas le Mix du Filter ni de la Tape");
+        bool presetsOk = true;
+        for (const auto& p : ccb::RackController::factoryPresets())
+            for (const auto& [id, v] : p.values)
+                presetsOk &= id != "filt_mix" && id != "tape_mix" && ! id.startsWith ("rack_amtD") && ! id.startsWith ("rack_amtC");
+        rcheck (presetsOk, "presets d'usine : Mix du Filter / Tape convertis en Amount, Mix des autres gardes");
+    }
+
+    // Formes de depart : LFO 1 = Pluck, LFO 2 = Euclide, LFO 3 = sinus ; trois formes differentes
+    {
+        ccbtest::RackHost h;
+        auto curve = [&h] (int l, double ph) { return h.engine.lfos[(size_t) l]->getStore().editPattern().evaluate (ph); };
+        const auto& p1 = h.engine.lfos[0]->getStore().editPattern();
+        bool sine = true;
+        for (int k = 0; k <= 64; ++k)
+        {
+            const double ph = k / 64.0;
+            sine &= std::abs (curve (2, ph) - (0.5f - 0.5f * (float) std::cos (ph * juce::MathConstants<double>::twoPi))) < 0.03f;
+        }
+        float diff01 = 0.0f, diff12 = 0.0f;
+        for (int k = 0; k <= 200; ++k)
+        {
+            diff01 += std::abs (curve (0, k / 200.0) - curve (1, k / 200.0));
+            diff12 += std::abs (curve (1, k / 200.0) - curve (2, k / 200.0));
+        }
+        rcheck (p1.name.containsIgnoreCase ("Pluck") && sine && diff01 > 5.0f && diff12 > 5.0f,
+                "formes de depart : LFO 1 " + p1.name + ", LFO 2 " + h.engine.lfos[1]->getStore().editPattern().name + ", LFO 3 sinus");
+        rcheck (juce::roundToInt (paramValue (h, "lfo1_style")) == (int) shaper::Generator::Style::pluck
+                && juce::roundToInt (paramValue (h, "lfo2_style")) == (int) shaper::Generator::Style::euclid,
+                "style du generateur de depart : Pluck pour le LFO 1, Euclide pour le LFO 2");
+    }
+
+    // De : surtout des pas (Gate, Pluck, Euclide), le LFO joue la forme tiree
+    {
+        juce::Random r (7);
+        int counts[shaper::Generator::numStyles] {};
+        for (int i = 0; i < 20000; ++i) ++counts[(int) ccb::RackLfo::pickDiceStyle (r)];
+        using S = shaper::Generator::Style;
+        const int steps = counts[(int) S::gate] + counts[(int) S::pluck] + counts[(int) S::euclid];
+        const int rare = counts[(int) S::pump] + counts[(int) S::glitch] + counts[(int) S::broken];
+        rcheck (steps > 20000 * 0.6 && rare < 20000 * 0.25 && counts[(int) S::pump] > 0,
+                "de pondere : Gate + Pluck + Euclide " + juce::String (100.0 * steps / 20000.0, 0) + " %, Pompe + Glitch + Broken "
+                + juce::String (100.0 * rare / 20000.0, 0) + " %");
+        ccbtest::RackHost h;
+        h.engine.lfos[0]->setActiveSlot (3);
+        bool changed = false;
+        for (int i = 0; i < 4 && ! changed; ++i)
+        {
+            const auto before = h.engine.lfos[0]->getStore().editPattern();
+            h.engine.lfos[0]->randomShape();
+            changed = ! (before == h.engine.lfos[0]->getStore().editPattern());
+        }
+        rcheck (changed && h.engine.lfos[0]->getActiveSlot() == shaper::editIndex, "le de change la forme et le LFO la joue (zone d'edition)");
+        h.engine.lfos[0]->getStore().undo();
+    }
+
+    // Apercu pendant le glisser : la modulation joue sans etre enregistree
+    {
+        ccbtest::RackHost h;
+        prepareHost (h);
+        const int idx = h.controller.setPreview (1, RackEngine::IDs::output, 0.5f, false);
+        std::vector<float> v;
+        runModulated (h, 0.0, 200, &v, nullptr);
+        const float spread = *std::max_element (v.begin(), v.end()) - *std::min_element (v.begin(), v.end());
+        rcheck (idx == 0 && h.controller.getAssignments().empty() && spread > 0.1f,
+                "apercu : le potard est deja module (" + juce::String (spread, 2) + ") sans affectation enregistree");
+        h.controller.clearPreview();
+        std::vector<float> after;
+        runModulated (h, 0.0, 20, &after, nullptr);
+        auto* p = h.state.getParameter (RackEngine::IDs::output);
+        rcheck (h.controller.getAssignments().empty() && juce::exactlyEqual (p->getValue(), p->getDefaultValue()),
+                "apercu annule : plus de modulation, le potard n'a pas bouge");
+        // Apercu d'un potard deja affecte : remplace sa plage le temps du survol, puis la rend
+        h.controller.assign (1, RackEngine::IDs::output, 0.2f, false);
+        h.controller.setPreview (1, RackEngine::IDs::output, -0.7f, true);
+        h.controller.clearPreview();
+        rcheck (h.controller.getAssignments().size() == 1 && juce::exactlyEqual (h.controller.getAssignments()[0].amount, 0.2f),
+                "apercu sur un potard deja module : l'affectation d'origine est rendue");
+    }
 }
 } // namespace
 

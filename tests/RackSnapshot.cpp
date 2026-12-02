@@ -7,6 +7,7 @@
 //   CCBRackSnapshot <dossier>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "ui/panels/CompScreen.h"
 #include <cstdio>
 
 namespace
@@ -160,6 +161,13 @@ int main (int argc, char** argv)
             hand.mouseWheelMove (ev (knobView, {}), w);       // plage : +50 % -> +55 %
             animate (2);
             save (*ed, dir.getChildFile ("ccb_rack_lfo_apercu.png"), 1.0f);
+            {
+                // Le survol est reconnu aussi sur le bord du potard (pas seulement au centre)
+                const auto box = view.getLocalArea (&target->slider, target->slider.getLocalBounds());
+                check (view.modulatableKnobAt (box.getCentre()) == target && view.modulatableKnobAt (box.getTopRight() + juce::Point<int> (-3, 3)) == target
+                           && proc->getController().getAssignments().empty(),
+                       "apercu au survol : potard reconnu, rien n'est encore enregistre");
+            }
             hand.mouseUp (ev (knobView, {}));
             const auto& as = proc->getController().getAssignments();
             check (as.size() == 1 && as[0].paramID == "dly_feedback" && ! as[0].bipolar && as[0].amount > 0.5f,
@@ -189,6 +197,46 @@ int main (int argc, char** argv)
             check (as.size() == 2 && as[1].paramID == "tape_drive" && as[1].bipolar, "LFO 2 avec Maj : affectation bipolaire sur le Drive de la Tape");
             animate (20);
             save (*ed, dir.getChildFile ("ccb_rack_lfo_affecte.png"), 1.0f);
+            {
+                // Un anneau au-dessus de chaque potard module : molette = plage, double-clic = supprimer
+                const auto& rings = view.getModRings();
+                ccb::RackModRing* overDrive = nullptr;
+                for (auto& r : rings) if (r->getAssignment() == 1) overDrive = r.get();
+                const auto box = view.getLocalArea (&drive->slider, drive->slider.getLocalBounds());
+                check (rings.size() == 2 && overDrive != nullptr && overDrive->isVisible()
+                           && overDrive->getBottom() <= box.getY() + 6 && overDrive->getX() >= box.getX() && overDrive->getRight() <= box.getRight() + 6,
+                       "anneau d'affectation au-dessus du potard module (" + juce::String ((int) rings.size()) + " anneaux)");
+                if (overDrive != nullptr)
+                {
+                    const float before = proc->getController().getAssignments()[1].amount;
+                    const auto c = overDrive->getLocalBounds().getCentre().toFloat();
+                    juce::MouseEvent me (src, c, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, overDrive, overDrive, t0, c, t0, 1, false);
+                    juce::MouseWheelDetails wd {}; wd.deltaY = 1.0f;
+                    overDrive->mouseWheelMove (me, wd);
+                    overDrive->mouseDown (me);
+                    juce::MouseEvent up (src, c + juce::Point<float> (0.0f, -12.0f), {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, overDrive, overDrive, t0, c, t0, 1, true);
+                    overDrive->mouseDrag (up);
+                    overDrive->mouseUp (up);
+                    const float after = proc->getController().getAssignments()[1].amount;
+                    check (after > before + 0.1f, "anneau au-dessus du potard : molette et glisser vers le haut = plage plus grande ("
+                               + juce::String (before, 2) + " -> " + juce::String (after, 2) + ")");
+                    save (*ed, dir.getChildFile ("ccb_rack_lfo_anneaux.png"), 1.0f);
+                    juce::MouseEvent dc (src, c, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, overDrive, overDrive, t0, c, t0, 2, false);
+                    overDrive->mouseDoubleClick (dc);
+                    check (proc->getController().getAssignments().size() == 1, "double-clic sur l'anneau du potard : affectation supprimee");
+                    proc->getController().assign (1, "tape_drive", after, true);
+                    animate (3);
+                }
+            }
+            {
+                // Le de du LFO 3 : nouvelle forme sans ouvrir l'editeur
+                auto& s3 = view.getColumn().getLfoStrip (2);
+                const auto before = proc->getEngine().lfos[2]->getStore().editPattern();
+                s3.dice.onClick();
+                check (! (before == proc->getEngine().lfos[2]->getStore().editPattern()) && s3.dice.isVisible(),
+                       "de du LFO 3 : nouvelle forme tiree sans ouvrir l'editeur");
+                proc->getEngine().lfos[2]->getStore().undo();
+            }
             // Le double-clic sur le potard le remet a son defaut, l'affectation reste
             // (le double-clic sur le petit anneau du LFO, lui, supprime l'affectation)
             const auto ringsBefore = strip.rings().size();
@@ -206,6 +254,54 @@ int main (int argc, char** argv)
             save (*ed, dir.getChildFile ("ccb_rack_lfo_editeur.png"), 1.0f);
             check (view.findLayoutProblems().isEmpty(), "mise en page saine avec un LFO deplie");
             view.toggleLfoPanel (1);
+        }
+
+        // Un seul reglage de dosage par module, le meme dans la console et la vue detaillee
+        {
+            auto knobIDs = [] (juce::Component& root)
+            {
+                juce::StringArray ids;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                        {
+                            if (k->getParameter() != nullptr && ch->isVisible()) ids.add (k->getParameter()->getParameterID());
+                        }
+                        else walk (*ch);
+                    }
+                };
+                walk (root);
+                return ids;
+            };
+            const std::pair<ccb::RackSlot, const char*> expected[] = {
+                { ccb::RackSlot::filter, "rack_amtFilter" }, { ccb::RackSlot::tape, "rack_amtTape" },
+                { ccb::RackSlot::distortion, "dist_mix" }, { ccb::RackSlot::comp, "comp_mix" }, { ccb::RackSlot::crush, "crush_mix" },
+                { ccb::RackSlot::noise, "noise_mix" }, { ccb::RackSlot::delay, "dly_mix" }, { ccb::RackSlot::reverb, "rev_mix" } };
+            for (const auto& [slot, id] : expected)
+            {
+                const auto onStrip = knobIDs (*view.getStrip (slot));
+                view.openDetail (slot);
+                animate (2);
+                const auto inPanel = knobIDs (*view.getDetailPanel());
+                view.showOverview();
+                animate (1);
+                int dosage = 0;
+                for (auto* other : { "rack_amtFilter", "rack_amtTape", "filt_mix", "tape_mix", "dist_mix", "comp_mix", "crush_mix", "noise_mix", "dly_mix", "rev_mix" })
+                    if (juce::String (other) != id && (onStrip.contains (other) || inPanel.contains (other))) ++dosage;
+                check (onStrip.contains (id) && inPanel.contains (id) && dosage == 0,
+                       juce::String (ccb::rackSlotInfo (slot).name) + " : un seul dosage (" + id + ") dans la console et la vue detaillee");
+            }
+        }
+
+        // Compresseur : le point de ratio suit la souris (sortie voulue a 0 dB -> ratio)
+        {
+            auto* ratio = proc->getState().getParameter ("comp_ratio");
+            const float r = ccb::CompScreen::ratioForOutput (*ratio, 1, 0.0f, -10.0f, -20.0f, 0.0f, false);
+            const float out = ccb::CompScreen::staticOut (1, 0.0f, -20.0f, r, 0.0f, false);
+            check (std::abs (r - 2.0f) < 0.15f && std::abs (out + 10.0f) < 0.3f,
+                   "comp : point de ratio a -10 dB pour un seuil a -20 dB -> ratio " + juce::String (r, 2) + ":1");
         }
 
         // Amount du Filter a 30 % : la courbe s'aplatit

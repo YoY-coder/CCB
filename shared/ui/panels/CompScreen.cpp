@@ -31,9 +31,9 @@ CompScreen::CompScreen (juce::AudioProcessorValueTreeState& s, const CompProcess
     addAndMakeVisible (curve);
     history.setInterceptsMouseClicks (false, false);
     history.setAlpha (0.3f);   // en fond, discret : la courbe reste au premier plan
-    curve.setTooltip (fr ("Courbe entrée -> sortie. Attraper le point de seuil : gauche / droite = Threshold, "
-                          "haut / bas = Ratio (vers le bas = plus de compression, cranté en FET). "
-                          "Maj = réglage fin, double-clic sur le point = défaut. Le point lumineux suit le signal."));
+    curve.setTooltip (fr ("Courbe entrée -> sortie. Point du coude : gauche / droite = Threshold. "
+                          "Point au bout de la courbe : haut / bas = Ratio (vers le bas = plus de compression, cranté en FET). "
+                          "Maj = réglage fin, double-clic sur un point = défaut. Le point lumineux glisse sur la courbe au niveau du signal."));
 }
 
 float CompScreen::param (const char* id) const { return state.getRawParameterValue (id)->load(); }
@@ -52,6 +52,20 @@ float CompScreen::staticOut (int mode, float in, float thr, float ratio, float k
     return in - comp::kneeCurve (in - thr, slope, k);
 }
 
+float CompScreen::ratioForOutput (const juce::RangedAudioParameter& p, int mode, float inDb, float outDb,
+                                  float thr, float knee, bool abm)
+{
+    // La sortie baisse quand le ratio monte : on cherche la valeur la plus proche
+    float best = p.convertFrom0to1 (0.0f), bestErr = 1.0e9f;
+    for (int i = 0; i <= 400; ++i)
+    {
+        const float v = p.convertFrom0to1 ((float) i / 400.0f);
+        const float err = std::abs (staticOut (mode, inDb, thr, v, knee, abm) - outDb);
+        if (err < bestErr - 1.0e-4f) { bestErr = err; best = v; }
+    }
+    return best;
+}
+
 void CompScreen::resized()
 {
     auto r = getLocalBounds();
@@ -66,7 +80,7 @@ void CompScreen::resized()
 void CompScreen::advance (float)
 {
     // Le vu-metre et l'historique ont leur propre horloge (60 images/s)
-    levelDb = comp.getInputLevelDb();
+    levelDb = smoothLevel (levelDb, comp.getInputLevelDb());
     curve.repaint();
 }
 
@@ -79,11 +93,13 @@ void CompScreen::paint (juce::Graphics& g)
     g.drawRoundedRectangle (r.reduced (0.5f), metrics::corner, 1.0f);
 }
 
-void CompScreen::setRatioFromDrag (float norm)
+void CompScreen::setRatioForOutput (float outAtTop)
 {
     auto* p = state.getParameter (IDs::ratio);
-    float v = p->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, norm));
-    if (juce::roundToInt (param (IDs::mode)) == 2)
+    const int mode = juce::roundToInt (param (IDs::mode));
+    float v = ratioForOutput (*p, mode, Curve::topDb(), outAtTop, param (IDs::threshold), param (IDs::knee),
+                              mode == 2 && param (IDs::allButtons) > 0.5f);
+    if (mode == 2)
         v = comp::fetRatioStep (v);   // FET : crans 4 / 8 / 12 / 20
     p->setValueNotifyingHost (p->convertTo0to1 (v));
 }
@@ -101,11 +117,25 @@ float CompScreen::Curve::dbToY (float db) const
     return p.getBottom() - (juce::jlimit (minDb - 6.0f, maxDb, db) - minDb) / (maxDb - minDb) * p.getHeight();
 }
 
-CompScreen::Curve::Target CompScreen::Curve::hitTest (juce::Point<float> pt) const
+juce::Point<float> CompScreen::Curve::thresholdPoint() const
 {
     const float thr = owner.param (IDs::threshold);
-    const juce::Point<float> tp (dbToX (thr), dbToY (thr));
-    return pt.getDistanceFrom (tp) < 20.0f ? Target::handle : Target::none;
+    return { dbToX (thr), dbToY (thr) };
+}
+
+juce::Point<float> CompScreen::Curve::ratioPoint() const
+{
+    const int mode = juce::roundToInt (owner.param (IDs::mode));
+    const float out = staticOut (mode, topDb(), owner.param (IDs::threshold), owner.param (IDs::ratio), owner.param (IDs::knee),
+                                 mode == 2 && owner.param (IDs::allButtons) > 0.5f);
+    return { dbToX (topDb()), dbToY (out) };
+}
+
+CompScreen::Curve::Target CompScreen::Curve::hitTest (juce::Point<float> pt) const
+{
+    const float dt = pt.getDistanceFrom (thresholdPoint()), dr = pt.getDistanceFrom (ratioPoint());
+    if (juce::jmin (dt, dr) >= 20.0f) return Target::none;
+    return dt <= dr ? Target::threshold : Target::ratio;
 }
 
 void CompScreen::Curve::paint (juce::Graphics& g)
@@ -147,27 +177,33 @@ void CompScreen::Curve::paint (juce::Graphics& g)
     g.strokePath (c, juce::PathStrokeType (12.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     CCBLookAndFeel::strokeGlow (g, c, accent, hot ? 2.6f : 2.0f, hot ? 1.5f : 1.0f);
 
-    // point de seuil
-    const juce::Point<float> tp (dbToX (thr), dbToY (thr));
-    const bool thrHot = hover == Target::handle || dragging == Target::handle;
-    g.setColour (accent.withAlpha (thrHot ? 0.3f : 0.15f));
-    g.fillEllipse (juce::Rectangle<float> (30.0f, 30.0f).withCentre (tp));
-    g.setColour (juce::Colour (0xff06070a));
-    g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (tp));
-    g.setColour (accent);
-    g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (tp), thrHot ? 2.2f : 1.6f);
-
-    // niveau courant : point lumineux (entree, sortie reelle apres reduction)
+    // niveau courant : point lumineux qui glisse sur la courbe (entree lissee comme un vu-metre)
     const float in = owner.levelDb;
     if (in > minDb + 1.0f)
     {
-        const float gr = owner.comp.getGainReductionDb();
-        const juce::Point<float> lp (dbToX (juce::jmin (in, maxDb)), dbToY (in - gr));
+        const float x = juce::jmin (in, maxDb);
+        const juce::Point<float> lp (dbToX (x), dbToY (staticOut (mode, x, thr, ratio, knee, abm)));
         g.setColour (juce::Colours::white.withAlpha (0.25f));
         g.fillEllipse (juce::Rectangle<float> (18.0f, 18.0f).withCentre (lp));
         g.setColour (juce::Colours::white);
         g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (lp));
     }
+
+    // points de reglage : seuil (coude) et ratio (bout de la courbe)
+    auto drawPoint = [&] (juce::Point<float> pt, bool isHot)
+    {
+        g.setColour (accent.withAlpha (isHot ? 0.3f : 0.15f));
+        g.fillEllipse (juce::Rectangle<float> (30.0f, 30.0f).withCentre (pt));
+        g.setColour (juce::Colour (0xff06070a));
+        g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (pt));
+        g.setColour (accent);
+        g.drawEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (pt), isHot ? 2.2f : 1.6f);
+    };
+    const auto tp = thresholdPoint(), rp = ratioPoint();
+    const bool thrHot = hover == Target::threshold || dragging == Target::threshold;
+    const bool ratHot = hover == Target::ratio || dragging == Target::ratio;
+    drawPoint (tp, thrHot);
+    drawPoint (rp, ratHot);
 
     // valeurs pres de la courbe
     g.setFont (CCBLookAndFeel::monoFont (14.0f));
@@ -176,11 +212,8 @@ void CompScreen::Curve::paint (juce::Graphics& g)
                 juce::Justification::centredRight);
     const float shownRatio = mode == 0 ? comp::optoRatio (ratio) : (mode == 2 ? comp::fetRatioStep (ratio) : ratio);
     const juce::String rt = abm ? "ALL" : (mode == 0 ? fr ("≈") : juce::String()) + juce::String (shownRatio, shownRatio < 10.0f ? 1 : 0) + ":1";
-    g.setColour (thrHot ? accent : col::text);
-    const float rx = dbToX (juce::jmin (maxDb - 6.0f, thr + 0.6f * (maxDb - thr)));
-    g.drawText ("RATIO " + rt, juce::Rectangle<float> (rx - 60.0f, dbToY (staticOut (mode, juce::jmin (maxDb - 6.0f, thr + 0.6f * (maxDb - thr)),
-                                                                                      thr, ratio, knee, abm)) + 10.0f, 130.0f, 18.0f),
-                juce::Justification::centredLeft);
+    g.setColour (ratHot ? accent : col::text);
+    g.drawText ("RATIO " + rt, juce::Rectangle<float> (rp.x - 140.0f, rp.y + 10.0f, 130.0f, 18.0f), juce::Justification::centredRight);
 }
 
 void CompScreen::Curve::mouseMove (const juce::MouseEvent& e)
@@ -189,8 +222,9 @@ void CompScreen::Curve::mouseMove (const juce::MouseEvent& e)
     if (t != hover)
     {
         hover = t;
-        setMouseCursor (t == Target::handle ? juce::MouseCursor::UpDownLeftRightResizeCursor
-                                            : juce::MouseCursor::NormalCursor);
+        setMouseCursor (t == Target::threshold ? juce::MouseCursor::LeftRightResizeCursor
+                      : t == Target::ratio     ? juce::MouseCursor::UpDownResizeCursor
+                                               : juce::MouseCursor::NormalCursor);
         repaint();
     }
 }
@@ -199,59 +233,65 @@ void CompScreen::Curve::mouseDown (const juce::MouseEvent& e)
 {
     dragging = hitTest (e.position);
     last = e.position;
-    if (dragging == Target::handle)
+    if (dragging == Target::threshold)
     {
         auto* thr = owner.state.getParameter (IDs::threshold);
-        auto* rat = owner.state.getParameter (IDs::ratio);
         accumThr = thr->getValue();
-        accumRatio = rat->getValue();
         thr->beginChangeGesture();
-        rat->beginChangeGesture();
+    }
+    else if (dragging == Target::ratio)
+    {
+        const int mode = juce::roundToInt (owner.param (IDs::mode));
+        accumOut = staticOut (mode, topDb(), owner.param (IDs::threshold), owner.param (IDs::ratio), owner.param (IDs::knee),
+                              mode == 2 && owner.param (IDs::allButtons) > 0.5f);
+        owner.state.getParameter (IDs::ratio)->beginChangeGesture();
     }
 }
 
 void CompScreen::Curve::mouseDrag (const juce::MouseEvent& e)
 {
-    if (dragging != Target::handle)
+    if (dragging == Target::none)
         return;
     const float fine = e.mods.isShiftDown() ? 0.2f : 1.0f;
     const auto d = (e.position - last) * fine;
     last = e.position;
+    const auto p = plot();
 
-    // Gauche / droite = Threshold (le point suit la souris sur l'axe d'entree)
-    auto* thr = owner.state.getParameter (IDs::threshold);
-    const auto range = thr->getNormalisableRange();
-    const float dbPerPx = (maxDb - minDb) / juce::jmax (1.0f, plot().getWidth());
-    accumThr = juce::jlimit (0.0f, 1.0f, accumThr + d.x * dbPerPx / (range.end - range.start));
-    thr->setValueNotifyingHost (accumThr);
-
-    // Haut / bas = Ratio (vers le bas = plus de compression)
-    accumRatio = juce::jlimit (0.0f, 1.0f, accumRatio + d.y / 260.0f);
-    owner.setRatioFromDrag (accumRatio);
+    if (dragging == Target::threshold)
+    {
+        // Gauche / droite = Threshold : le coude suit la souris sur l'axe d'entree
+        auto* thr = owner.state.getParameter (IDs::threshold);
+        const auto range = thr->getNormalisableRange();
+        const float dbPerPx = (maxDb - minDb) / juce::jmax (1.0f, p.getWidth());
+        accumThr = juce::jlimit (0.0f, 1.0f, accumThr + d.x * dbPerPx / (range.end - range.start));
+        thr->setValueNotifyingHost (accumThr);
+    }
+    else
+    {
+        // Haut / bas = Ratio : le bout de la courbe suit la souris (vers le bas = plus de compression)
+        const float dbPerPx = (maxDb - minDb) / juce::jmax (1.0f, p.getHeight());
+        accumOut = juce::jlimit (minDb, topDb(), accumOut - d.y * dbPerPx);
+        owner.setRatioForOutput (accumOut);
+    }
     repaint();
 }
 
 void CompScreen::Curve::mouseUp (const juce::MouseEvent&)
 {
-    if (dragging == Target::handle)
-    {
-        owner.state.getParameter (IDs::threshold)->endChangeGesture();
-        owner.state.getParameter (IDs::ratio)->endChangeGesture();
-    }
+    if (dragging == Target::threshold) owner.state.getParameter (IDs::threshold)->endChangeGesture();
+    if (dragging == Target::ratio)     owner.state.getParameter (IDs::ratio)->endChangeGesture();
     dragging = Target::none;
     repaint();
 }
 
 void CompScreen::Curve::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (hitTest (e.position) == Target::none) return;
-    for (auto* id : { IDs::threshold, IDs::ratio })
-    {
-        auto* p = owner.state.getParameter (id);
-        p->beginChangeGesture();
-        p->setValueNotifyingHost (p->getDefaultValue());
-        p->endChangeGesture();
-    }
+    const auto t = hitTest (e.position);
+    if (t == Target::none) return;
+    auto* p = owner.state.getParameter (t == Target::threshold ? IDs::threshold : IDs::ratio);
+    p->beginChangeGesture();
+    p->setValueNotifyingHost (p->getDefaultValue());
+    p->endChangeGesture();
 }
 
 } // namespace ccb

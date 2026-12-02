@@ -8,6 +8,9 @@ namespace shaper
 
 class ShaperHost;
 
+/** Couleur de l'editeur d'un hote (rose de CCB Shaper par defaut). */
+juce::Colour hostAccent (const ShaperHost&);
+
 /** La grille de CCB Shaper : courbe de volume dessinee par points, pas par pas.
 
     Souris :

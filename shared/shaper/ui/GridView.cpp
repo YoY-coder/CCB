@@ -17,7 +17,6 @@ namespace
     juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
     bool nearInt (double v) { return std::abs (v - std::round (v)) < 1.0e-6; }
 
-    const juce::Colour accent = col::magenta;
     const juce::Colour head = col::cyan;
     constexpr float pointRadius = 4.0f, hitRadius = 8.0f;
 
@@ -40,6 +39,11 @@ namespace
         if (closed) g.fillRoundedRectangle (body, 1.5f);
         else        g.drawRoundedRectangle (body, 1.5f, 1.2f);
     }
+}
+
+juce::Colour hostAccent (const ShaperHost& h)
+{
+    return h.accent.isTransparent() ? col::magenta : h.accent;
 }
 
 GridView::GridView (ShaperHost& p) : proc (p)
@@ -780,9 +784,9 @@ void GridView::paint (juce::Graphics& g)
 
     if (! marquee.isEmpty())
     {
-        g.setColour (accent.withAlpha (0.08f));
+        g.setColour (hostAccent (proc).withAlpha (0.08f));
         g.fillRect (marquee);
-        g.setColour (accent.withAlpha (0.6f));
+        g.setColour (hostAccent (proc).withAlpha (0.6f));
         g.drawRect (marquee, 1.0f);
     }
 
@@ -852,7 +856,7 @@ void GridView::paintGrid (juce::Graphics& g, const Pattern& p, juce::Rectangle<f
     }
 
     // Subdivisions des ratchets
-    g.setColour (accent.withAlpha (0.12f));
+    g.setColour (hostAccent (proc).withAlpha (0.12f));
     for (int i = 0; i < n; ++i)
         for (int r = 1; r < p.steps[(size_t) i].ratchet; ++r)
         {
@@ -908,10 +912,10 @@ void GridView::paintCurve (juce::Graphics& g, const Pattern& p, juce::Rectangle<
     fill.lineTo (area.getRight(), area.getBottom());
     fill.lineTo (area.getX(), area.getBottom());
     fill.closeSubPath();
-    g.setGradientFill (juce::ColourGradient (accent.withAlpha (0.22f), 0.0f, area.getY(),
-                                             accent.withAlpha (0.02f), 0.0f, area.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (hostAccent (proc).withAlpha (0.22f), 0.0f, area.getY(),
+                                             hostAccent (proc).withAlpha (0.02f), 0.0f, area.getBottom(), false));
     g.fillPath (fill);
-    L::strokeGlow (g, curve, accent, 2.0f, 1.0f);
+    L::strokeGlow (g, curve, hostAccent (proc), 2.0f, 1.0f);
 }
 
 void GridView::paintHandles (juce::Graphics& g, const Pattern& p)
@@ -933,9 +937,9 @@ void GridView::paintHandles (juce::Graphics& g, const Pattern& p)
                 const auto& pt = st.points[(size_t) i];
                 const juce::Point<float> c (pointX (s, pt, rep), yFor (pt.y));
                 const float r = hov ? pointRadius + 2.0f : pointRadius;
-                g.setColour (sel ? accent : col::background);
+                g.setColour (sel ? hostAccent (proc) : col::background);
                 g.fillEllipse (c.x - r, c.y - r, 2.0f * r, 2.0f * r);
-                g.setColour (sel || hov ? col::text : accent);
+                g.setColour (sel || hov ? col::text : hostAccent (proc));
                 g.drawEllipse (c.x - r, c.y - r, 2.0f * r, 2.0f * r, 1.4f);
             }
         }
@@ -984,7 +988,7 @@ void GridView::paintStrip (juce::Graphics& g, const Pattern& p)
         const bool hov = hover.step == s;
 
         g.setFont (L::monoFont (compact ? 10.5f : 12.0f));
-        g.setColour (st.ratchet > 1 ? accent : col::dim.withAlpha (hov ? 0.8f : 0.35f));
+        g.setColour (st.ratchet > 1 ? hostAccent (proc) : col::dim.withAlpha (hov ? 0.8f : 0.35f));
         g.drawText ((compact ? juce::String() : juce::String::fromUTF8 ("×")) + juce::String (st.ratchet),
                     top, juce::Justification::centred);
         drawLock (g, bottom.reduced (2.0f), st.locked ? head : col::dim.withAlpha (hov ? 0.8f : 0.3f), st.locked);

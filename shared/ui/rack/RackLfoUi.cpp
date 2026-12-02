@@ -54,6 +54,121 @@ juce::Colour lfoColour (int lfo)
     }
 }
 
+void drawAssignRing (juce::Graphics& g, juce::Rectangle<float> rr, float amount, bool bipolar, juce::Colour colour, bool hot)
+{
+    const auto ctr = rr.getCentre();
+    const float rad = rr.getWidth() * 0.5f - 1.5f;
+    g.setColour (col::background.withAlpha (0.85f));
+    g.fillEllipse (rr.reduced (0.5f));
+    g.setColour (col::line);
+    g.drawEllipse (rr.reduced (1.5f), 1.2f);
+    // Arc : longueur = plage, sens = direction ; bipolaire = des deux cotes
+    const float span = juce::MathConstants<float>::twoPi * 0.85f * amount;
+    juce::Path arc;
+    if (bipolar) arc.addCentredArc (ctr.x, ctr.y, rad, rad, 0.0f, -span * 0.5f, span * 0.5f, true);
+    else         arc.addCentredArc (ctr.x, ctr.y, rad, rad, 0.0f, 0.0f, span, true);
+    g.setColour (colour.withAlpha (hot ? 1.0f : 0.85f));
+    g.strokePath (arc, juce::PathStrokeType (hot ? 2.6f : 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (ctr));
+}
+
+//==============================================================================
+RackModRing::RackModRing (RackUiContext& c) : ctx (c)
+{
+    setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+}
+
+void RackModRing::setAssignment (int i)
+{
+    if (i == index) return;
+    index = i;
+    updateTooltip();
+    repaint();
+}
+
+void RackModRing::updateTooltip()
+{
+    const auto& all = ctx.controller.getAssignments();
+    if (index < 0 || index >= (int) all.size()) return;
+    const auto& a = all[(size_t) index];
+    setTooltip ("LFO " + juce::String (a.lfo + 1) + " : " + (a.amount >= 0.0f ? "+" : "")
+                + juce::String (juce::roundToInt (a.amount * 100.0f)) + " %" + (a.bipolar ? fr (" (bipolaire)") : fr (" (unipolaire)"))
+                + fr (". Glisser haut / bas ou molette = plage et direction, double-clic = supprimer l'affectation."));
+}
+
+void RackModRing::paint (juce::Graphics& g)
+{
+    const auto& all = ctx.controller.getAssignments();
+    if (index < 0 || index >= (int) all.size()) return;
+    const auto& a = all[(size_t) index];
+    drawAssignRing (g, getLocalBounds().toFloat(), a.amount, a.bipolar, lfoColour (a.lfo), isMouseOver() || dragging);
+}
+
+void RackModRing::mouseDown (const juce::MouseEvent& e)
+{
+    const auto& all = ctx.controller.getAssignments();
+    if (index < 0 || index >= (int) all.size()) return;
+    dragging = true;
+    amount = all[(size_t) index].amount;
+    lastY = e.position.y;
+}
+
+void RackModRing::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! dragging) return;
+    const float sens = e.mods.isShiftDown() ? 600.0f : 120.0f;
+    amount = juce::jlimit (-1.0f, 1.0f, amount - (e.position.y - lastY) / sens);
+    lastY = e.position.y;
+    ctx.controller.setAssignmentAmount (index, amount);
+    updateTooltip();
+    repaint();
+}
+
+void RackModRing::mouseDoubleClick (const juce::MouseEvent&)
+{
+    dragging = false;
+    if (index >= 0 && index < (int) ctx.controller.getAssignments().size())
+        ctx.controller.removeAssignment (index);
+    index = -1;
+    setVisible (false);
+}
+
+void RackModRing::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const auto& all = ctx.controller.getAssignments();
+    if (index < 0 || index >= (int) all.size()) return;
+    const float d = (w.isReversed ? -1.0f : 1.0f) * w.deltaY * (e.mods.isShiftDown() ? 0.02f : 0.08f);
+    ctx.controller.setAssignmentAmount (index, all[(size_t) index].amount + d);
+    updateTooltip();
+    repaint();
+}
+
+//==============================================================================
+RackDiceButton::RackDiceButton (int l) : juce::Button ("dice"), lfo (l)
+{
+    setTooltip (fr ("Dé : une nouvelle forme au hasard pour ce LFO (surtout des pas : Gate, Pluck, Euclide). "
+                    "Annulable dans l'éditeur (Ctrl+Z)."));
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void RackDiceButton::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto c = lfoColour (lfo);
+    auto r = getLocalBounds().toFloat().reduced (2.5f);
+    r = r.withSizeKeepingCentre (juce::jmin (r.getWidth(), r.getHeight()), juce::jmin (r.getWidth(), r.getHeight()));
+    if (down) r = r.reduced (0.8f);
+    g.setColour (c.withAlpha (over ? 0.25f : 0.1f));
+    g.fillRoundedRectangle (r, r.getWidth() * 0.22f);
+    g.setColour (c.withAlpha (over ? 1.0f : 0.75f));
+    g.drawRoundedRectangle (r, r.getWidth() * 0.22f, 1.2f);
+    // Cinq points (face 5)
+    const float d = r.getWidth() * 0.17f;
+    const auto ctr = r.getCentre();
+    const float o = r.getWidth() * 0.25f;
+    for (auto p : { juce::Point<float> (0, 0), { -o, -o }, { o, -o }, { -o, o }, { o, o } })
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (ctr + p));
+}
+
 //==============================================================================
 RackLfoHand::RackLfoHand (int l) : lfo (l)
 {
@@ -103,9 +218,13 @@ void RackLfoHand::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 }
 
 //==============================================================================
-RackLfoStrip::RackLfoStrip (RackUiContext& c, int l) : hand (l), ctx (c), lfo (l), colour (lfoColour (l))
+RackLfoStrip::RackLfoStrip (RackUiContext& c, int l) : hand (l), dice (l), ctx (c), lfo (l), colour (lfoColour (l))
 {
+    // L'editeur du LFO prend sa couleur (au lieu du rose de CCB Shaper)
+    c.engine.lfos[(size_t) l]->accent = colour;
     addAndMakeVisible (hand);
+    addAndMakeVisible (dice);
+    dice.onClick = [this] { ctx.engine.lfos[(size_t) lfo]->randomShape(); repaint(); };
     setTooltip (fr ("LFO ") + juce::String (l + 1) + fr (" (CCB Shaper) : clic sur la forme = éditeur complet. "
                                                        "La main se glisse sur n'importe quel potard du rack."));
 }
@@ -113,6 +232,7 @@ RackLfoStrip::RackLfoStrip (RackUiContext& c, int l) : hand (l), ctx (c), lfo (l
 void RackLfoStrip::resized()
 {
     hand.setBounds (getWidth() - 26, 1, 24, 20);
+    dice.setBounds (getWidth() - 50, 1, 22, 20);
 }
 
 juce::Rectangle<float> RackLfoStrip::curveArea() const
@@ -172,7 +292,7 @@ void RackLfoStrip::paint (juce::Graphics& g)
     g.setFont (CCBLookAndFeel::monoFont (10.0f));
     g.setColour (col::dim);
     g.drawText (shaper::rateName (pat.rate) + " x" + juce::String (pat.numSteps),
-                juce::Rectangle<float> (48.0f, 3.0f, (float) getWidth() - 78.0f, 16.0f), juce::Justification::centredLeft);
+                juce::Rectangle<float> (48.0f, 3.0f, (float) getWidth() - 100.0f, 16.0f), juce::Justification::centredLeft);
 
     // La forme, en petit, et la tete de lecture
     const auto c = curveArea();
@@ -218,19 +338,7 @@ void RackLfoStrip::paint (juce::Graphics& g)
     for (const auto& [i, rr] : list)
     {
         const auto& a = all[(size_t) i];
-        const bool hot = i == hoverRing || i == dragRing;
-        const auto ctr = rr.getCentre();
-        const float rad = rr.getWidth() * 0.5f - 1.5f;
-        g.setColour (col::line);
-        g.drawEllipse (rr.reduced (1.5f), 1.2f);
-        // Arc : longueur = plage, sens = direction ; bipolaire = des deux cotes
-        const float span = juce::MathConstants<float>::twoPi * 0.85f * a.amount;
-        juce::Path arc;
-        if (a.bipolar) arc.addCentredArc (ctr.x, ctr.y, rad, rad, 0.0f, -span * 0.5f, span * 0.5f, true);
-        else           arc.addCentredArc (ctr.x, ctr.y, rad, rad, 0.0f, 0.0f, span, true);
-        g.setColour (colour.withAlpha (hot ? 1.0f : 0.85f));
-        g.strokePath (arc, juce::PathStrokeType (hot ? 2.6f : 2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.fillEllipse (juce::Rectangle<float> (3.0f, 3.0f).withCentre (ctr));
+        drawAssignRing (g, rr, a.amount, a.bipolar, colour, i == hoverRing || i == dragRing);
     }
 }
 
@@ -315,6 +423,7 @@ RackLfoPanel::RackLfoPanel (RackUiContext& c, int l)
     : ctx (c), lfo (l),
       slots (*c.engine.lfos[(size_t) l]),
       screen (*c.engine.lfos[(size_t) l], c.state),
+      dice (l),
       smooth  (c.state, c.engine.lfos[(size_t) l]->getIDs().smooth, "Smooth",
                fr ("Lissage du LFO : petit = marches nettes, grand = mouvement moelleux."), lfoColour (l)),
       swing   (c.state, c.engine.lfos[(size_t) l]->getIDs().swing, "Swing",
@@ -324,10 +433,16 @@ RackLfoPanel::RackLfoPanel (RackUiContext& c, int l)
       density (c.state, c.engine.lfos[(size_t) l]->getIDs().density, "Density",
                fr ("Générateur : pattern aéré à haché."), col::cyan)
 {
-    for (auto* comp : std::initializer_list<juce::Component*> { &slots, &screen, &generate, &close, &smooth, &swing, &chaos, &density })
+    for (auto* comp : std::initializer_list<juce::Component*> { &slots, &screen, &generate, &close, &dice, &smooth, &swing, &chaos, &density })
         addAndMakeVisible (comp);
     generate.setButtonText (fr ("GÉNÉRER"));
-    generate.setColour (juce::TextButton::buttonOnColourId, col::magenta);
+    generate.setColour (juce::TextButton::buttonOnColourId, lfoColour (l));
+    dice.onClick = [this]
+    {
+        ctx.engine.lfos[(size_t) lfo]->randomShape();
+        screen.grid.clearSelection();
+        screen.refresh();
+    };
     generate.setTooltip (fr ("Génère un pattern musical dans la zone d'édition, selon le style, Chaos, Densité et les verrous "
                              "(annulable avec Ctrl+Z)."));
     generate.onClick = [this]
@@ -349,6 +464,7 @@ void RackLfoPanel::tick()
 void RackLfoPanel::resized()
 {
     close.setBounds (getWidth() - 40, 10, 28, 22);
+    dice.setBounds (getWidth() - 74, 9, 26, 24);
     auto r = getLocalBounds().reduced (16).withTrimmedTop (32);
     auto top = r.removeFromTop (34);
     slots.setBounds (top.removeFromRight (juce::jmin (top.getWidth(), shaper::SlotBar::preferredWidth)));

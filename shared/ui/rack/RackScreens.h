@@ -23,8 +23,8 @@ private:
     RackSpectrum spectrum;
 };
 
-/** Comp : courbe entree -> sortie, une poignee (gauche / droite = Threshold,
-    haut / bas = Ratio), barre de reduction de gain. */
+/** Comp : courbe entree -> sortie, point du coude (gauche / droite = Threshold), point au
+    bout de la courbe (haut / bas = Ratio), niveau qui glisse sur la courbe, barre de reduction. */
 class CompMiniScreen : public RackScreen
 {
 public:
@@ -34,12 +34,12 @@ protected:
     juce::Rectangle<float> plotArea() const override;
     void paintContent (juce::Graphics&, juce::Rectangle<float>) override;
     void paintHandles (juce::Graphics&, juce::Rectangle<float>) override;
-    /** La poignee est posee sur le coude de la courbe (seuil, seuil). */
+    /** Poignees posees sur la courbe : coude (seuil, seuil) et bout (0 dB, sortie). */
     juce::Point<float> handlePosition (int, juce::Rectangle<float>) const override;
 private:
     juce::AudioProcessorValueTreeState& state;
     const CompProcessor& comp;
-    float grShown = 0.0f;
+    float grShown = 0.0f, levelShown = -100.0f;
 };
 
 /** Crush : pad Rate (gauche / droite) / Bits (haut / bas), marches d'escalier. */
