@@ -42,4 +42,8 @@ void CCBGranularEditor::timerCallback()
     const float dt = (float) juce::jlimit (0.0, 0.1, (now - lastTick) * 0.001);
     lastTick = now;
     panel.tick (dt);
+    // 60 images/s pendant le repli des lanes (fluide), 30 le reste du temps
+    const int wanted = panel.isAnimating() ? 60 : 30;
+    if (getTimerInterval() != 1000 / wanted)
+        startTimerHz (wanted);
 }

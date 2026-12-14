@@ -228,15 +228,29 @@ int main (int argc, char** argv)
 
     // Lane 3 repliee : les deux autres prennent la place
     setValue (st, ids::lane (2, ids::fold), 1.0f);
-    editor->step (1.0f / 30.0f);
+    for (int k = 0; k < 30; ++k) editor->step (1.0f / 30.0f);
     const auto problems3 = panel.findLayoutProblems();
     for (auto& p : problems3)
         std::printf ("    %s\n", p.toRawUTF8());
     check (problems3.isEmpty() && panel.lanes[2]->getHeight() < 60 && panel.lanes[0]->getHeight() > 350,
            "Lane repliee : en-tete seul, les autres s'agrandissent (" + juce::String (panel.lanes[0]->getHeight()) + " px)");
     check (save (*editor, dir.getChildFile ("ccb_granular_repliee.png"), 1.0f), "Capture lane repliee");
+    // Une seule lane ouverte : elle passe en grand (deux rangees de gros potards, Tonal en grand)
+    setValue (st, ids::lane (1, ids::fold), 1.0f);
+    for (int k = 0; k < 3; ++k) editor->step (1.0f / 60.0f);
+    const int midAnim = panel.lanes[0]->getHeight();
+    for (int k = 0; k < 30; ++k) editor->step (1.0f / 30.0f);
+    const auto problems4 = panel.findLayoutProblems();
+    for (auto& p : problems4)
+        std::printf ("    %s\n", p.toRawUTF8());
+    check (problems4.isEmpty() && panel.lanes[0]->isLarge() && ! panel.isAnimating()
+               && midAnim > 423 && midAnim < panel.lanes[0]->getHeight(),
+           "Une seule lane : animation (" + juce::String (midAnim) + " px a mi-chemin), puis lane en grand ("
+               + juce::String (panel.lanes[0]->getHeight()) + " px)");
+    check (save (*editor, dir.getChildFile ("ccb_granular_une_lane.png"), 1.0f), "Capture une seule lane");
+    setValue (st, ids::lane (1, ids::fold), 0.0f);
     setValue (st, ids::lane (2, ids::fold), 0.0f);
-    editor->step (1.0f / 30.0f);
+    for (int k = 0; k < 30; ++k) editor->step (1.0f / 30.0f);
 
     // Presets : sauver, changer un reglage, recharger
     {

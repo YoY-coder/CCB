@@ -100,6 +100,22 @@ GranularPanel::GranularPanel (CCBGranularProcessor& p)
 
 void GranularPanel::tick (float seconds)
 {
+    // Animation de repli / depli : ~120 ms, sans saut
+    if (animating)
+    {
+        const float k = 1.0f - std::exp (-juce::jmax (0.001f, seconds) / 0.06f);
+        bool moving = false;
+        for (int i = 0; i < numLanes; ++i)
+        {
+            auto& h = laneHeight[(size_t) i];
+            h += (laneTarget[(size_t) i] - h) * k;
+            if (std::abs (laneTarget[(size_t) i] - h) <= 0.5f) h = laneTarget[(size_t) i];
+            else moving = true;
+        }
+        animating = moving;
+        layoutLanes();
+    }
+
     auto& engine = proc.getEngine();
     const int n = engine.popGrainEvents (eventBuffer.data(), (int) eventBuffer.size());
     for (int i = 0; i < n; ++i)
@@ -272,17 +288,41 @@ void GranularPanel::resized()
         }
     }
 
-    // --- Lanes : une lane repliee ne garde que son en-tete, les autres se partagent la place
+    // --- Lanes : une lane repliee ne garde que son en-tete, les autres se partagent la place.
+    // Les hauteurs glissent vers leur cible (animation dans tick).
+    lanesArea = area;
     int open = 0;
     for (auto& l : lanes) open += l->isFolded() ? 0 : 1;
-    const int foldedH = LaneView::headerH + 4;
-    const int openH = open > 0 ? (area.getHeight() - (numLanes - open) * foldedH) / open : 0;
+    const float foldedH = (float) (LaneView::headerH + 4);
+    const float openH = open > 0 ? ((float) area.getHeight() - (float) (numLanes - open) * foldedH) / (float) open : 0.0f;
+    float total = 0.0f;
     for (int i = 0; i < numLanes; ++i)
     {
-        auto& l = lanes[(size_t) i];
-        const bool last = i == numLanes - 1;
-        const int h = l->isFolded() ? foldedH : openH;
-        l->setBounds (last && ! l->isFolded() ? area : area.removeFromTop (h));
+        laneTarget[(size_t) i] = lanes[(size_t) i]->isFolded() ? foldedH : openH;
+        total += laneTarget[(size_t) i];
+    }
+    if (open == 0)   // tout replie : la derniere lane garde le reste
+        laneTarget[numLanes - 1] += (float) area.getHeight() - total;
+    if (! laneInit)
+    {
+        laneHeight = laneTarget;
+        laneInit = true;
+    }
+    animating = false;
+    for (int i = 0; i < numLanes; ++i)
+        animating |= std::abs (laneHeight[(size_t) i] - laneTarget[(size_t) i]) > 0.5f;
+    layoutLanes();
+}
+
+void GranularPanel::layoutLanes()
+{
+    float y = (float) lanesArea.getY();
+    for (int i = 0; i < numLanes; ++i)
+    {
+        const int top = juce::roundToInt (y);
+        y += laneHeight[(size_t) i];
+        const int bottom = i == numLanes - 1 ? lanesArea.getBottom() : juce::roundToInt (y);
+        lanes[(size_t) i]->setBounds (lanesArea.getX(), top, lanesArea.getWidth(), juce::jmax (0, bottom - top));
     }
 }
 

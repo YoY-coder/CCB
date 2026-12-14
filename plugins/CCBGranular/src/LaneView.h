@@ -89,6 +89,9 @@ public:
     /** Lane repliee : seul l'en-tete reste (les autres lanes prennent la place). */
     bool isFolded() const;
     static constexpr int headerH = 40;
+    /** Hauteur a partir de laquelle la lane passe en grand (deux rangees de gros potards). */
+    static constexpr int largeLayoutMinHeight = 560, largeRowH = 136, largeRowGap = 12;
+    bool isLarge() const noexcept { return large; }
     std::function<void()> onFoldChanged;
     LaneScreen screen;
 
@@ -102,7 +105,7 @@ private:
     juce::Colour colour;
     std::unique_ptr<juce::FileChooser> chooser;
     int shownVersion = -1;
-    bool shownSync = false, shownWarp = false, shownFold = false;
+    bool shownSync = false, shownWarp = false, shownFold = false, large = false;
 
     juce::TextButton fileButton, clearButton { juce::CharPointer_UTF8 ("\xc3\x97") };
     ParamNumber tuneSt, tuneCt;

@@ -29,6 +29,9 @@ public:
     /** Appele ~30 fois par seconde : grains, ecrans, voix actives. */
     void tick (float seconds);
 
+    /** Vrai pendant l'animation de repli / depli des lanes. */
+    bool isAnimating() const noexcept { return animating; }
+
     /** Liste les chevauchements entre elements (vide = mise en page saine). */
     juce::StringArray findLayoutProblems() const;
 
@@ -74,6 +77,12 @@ private:
 
     juce::Rectangle<int> envArea, filterArea, mbArea, ledArea;
     juce::String shownPreset;
+
+    // Hauteurs des lanes : actuelles (animees) et cibles
+    void layoutLanes();
+    juce::Rectangle<int> lanesArea;
+    std::array<float, ccb::granular::numLanes> laneHeight {}, laneTarget {};
+    bool animating = false, laneInit = false;
     std::vector<ccb::granular::GranularEngine::GrainEvent> eventBuffer;
     int shownVoices = -1;
 };

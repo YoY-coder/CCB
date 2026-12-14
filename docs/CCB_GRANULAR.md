@@ -303,3 +303,10 @@ La barre du haut passe sur deux lignes (presets et Master en haut, Jeu et Gamme 
 - **Trim** (par lane, petit potard sous la forme d'onde, à côté de Freeze) : −12 à +24 dB sur le volume du sample ;
   la forme d'onde grossit d'autant.
 - Plus tard si besoin : éviter que les grains démarrent sur une attaque.
+
+## 12. Interface adaptative
+
+- Quand une lane est seule ouverte (les autres repliées), elle passe **en grand** : forme d'onde haute, potards plus
+  gros sur deux rangées (Lecture + Grain, puis Hauteur + Espace + Grains colorés), **Tonal en grand** à droite.
+  Seuil : 560 px de hauteur de lane (à deux lanes ouvertes, on reste en mise en page compacte, écrans agrandis).
+- Repli / dépli **animé** (~120 ms, glissement des hauteurs) ; l'interface passe à 60 images/s pendant l'animation.

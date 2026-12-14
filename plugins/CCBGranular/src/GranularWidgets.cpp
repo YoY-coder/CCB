@@ -49,20 +49,22 @@ void ParamKnob::paint (juce::Graphics& g)
 {
     auto area = getLocalBounds().toFloat();
     const bool active = slider.isMouseOverOrDragging();
-    g.setFont (CCBLookAndFeel::monoFont (13.5f));
+    const bool big = getHeight() >= 100;   // lane seule, en grand
+    const float textH = big ? 42.0f : 34.0f;
+    g.setFont (CCBLookAndFeel::monoFont (big ? 16.5f : 13.5f));
     g.setColour (active ? accent : colours::text);
     const auto custom = textOverride ? textOverride() : juce::String();
-    g.drawFittedText (custom.isNotEmpty() ? custom : paramText (param), area.removeFromBottom (34.0f).removeFromTop (17.0f).toNearestInt(),
+    g.drawFittedText (custom.isNotEmpty() ? custom : paramText (param), area.removeFromBottom (textH).removeFromTop (textH * 0.5f).toNearestInt(),
                       juce::Justification::centred, 1, 0.75f);
-    g.setFont (CCBLookAndFeel::titleFont (11.5f));
+    g.setFont (CCBLookAndFeel::titleFont (big ? 13.5f : 11.5f));
     g.setColour (colours::dim);
-    g.drawText (CCBLookAndFeel::upper (label), getLocalBounds().toFloat().removeFromBottom (16.0f), juce::Justification::centred);
+    g.drawText (CCBLookAndFeel::upper (label), getLocalBounds().toFloat().removeFromBottom (textH * 0.48f), juce::Justification::centred);
 }
 
 void ParamKnob::resized()
 {
     auto area = getLocalBounds();
-    area.removeFromBottom (34);
+    area.removeFromBottom (getHeight() >= 100 ? 42 : 34);
     const int size = juce::jmin (area.getWidth(), area.getHeight());
     slider.setBounds (area.withSizeKeepingCentre (size, size));
 }
@@ -268,7 +270,7 @@ TonalKnob::TonalKnob (juce::AudioProcessorValueTreeState& state, const juce::Str
 
 void TonalKnob::resized()
 {
-    auto r = getLocalBounds().withTrimmedBottom (34);
+    auto r = getLocalBounds().withTrimmedBottom (getHeight() >= 160 ? 46 : 34).reduced (getHeight() >= 160 ? 14 : 0, 0);
     const int size = juce::jmin (r.getWidth(), r.getHeight());
     slider.setBounds (r.withSizeKeepingCentre (size, size));
 }
@@ -327,8 +329,9 @@ void TonalKnob::paint (juce::Graphics& g)
     needle.lineTo (c.getPointOnCircumference (kr * 0.92f, ang));
     CCBLookAndFeel::strokeGlow (g, needle, hot ? valueColour : colours::frost, 2.2f, 0.8f);
 
+    const bool big = getHeight() >= 160;
     // Extremites
-    g.setFont (CCBLookAndFeel::titleFont (9.5f));
+    g.setFont (CCBLookAndFeel::titleFont (big ? 11.5f : 9.5f));
     g.setColour (warm.withAlpha (0.8f));
     const auto pl = c.getPointOnCircumference (r + 2.0f, a0);
     g.drawText ("ATT", juce::Rectangle<float> (pl.x - 22.0f, pl.y - 2.0f, 24.0f, 11.0f), juce::Justification::centredRight);
@@ -337,13 +340,13 @@ void TonalKnob::paint (juce::Graphics& g)
     g.drawText ("TON", juce::Rectangle<float> (pr.x - 2.0f, pr.y - 2.0f, 24.0f, 11.0f), juce::Justification::centredLeft);
 
     // Valeur puis libelle
-    auto text = getLocalBounds().toFloat().removeFromBottom (34.0f);
+    auto text = getLocalBounds().toFloat().removeFromBottom (big ? 46.0f : 34.0f);
     const bool busy = isBusy && isBusy();
-    g.setFont (CCBLookAndFeel::monoFont (13.5f));
+    g.setFont (CCBLookAndFeel::monoFont (big ? 18.0f : 13.5f));
     g.setColour (busy ? colours::frost.withAlpha (0.6f) : (std::abs (v) > 0.01f ? valueColour : colours::text));
     g.drawFittedText (busy ? juce::String (juce::CharPointer_UTF8 ("calcul\xe2\x80\xa6")) : param->getCurrentValueAsText(),
-                      text.removeFromTop (17.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
-    g.setFont (CCBLookAndFeel::titleFont (11.5f));
+                      text.removeFromTop (big ? 24.0f : 17.0f).toNearestInt(), juce::Justification::centred, 1, 0.75f);
+    g.setFont (CCBLookAndFeel::titleFont (big ? 14.0f : 11.5f));
     g.setColour (colours::dim);
     g.drawText ("TONAL", text, juce::Justification::centred);
 }

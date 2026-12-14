@@ -740,7 +740,7 @@ void LaneView::paint (juce::Graphics& g)
     g.setColour (colour);
     g.drawText ("LANE " + juce::String (lane + 1), juce::Rectangle<int> (46, 6, 80, 28), juce::Justification::centredLeft);
 
-    g.setFont (CCBLookAndFeel::titleFont (11.5f));
+    g.setFont (CCBLookAndFeel::titleFont (large ? 13.5f : 11.5f));
     g.setColour (colours::dim);
     for (size_t i = 0; i < groups.size() && i < groupLabels.size(); ++i)
         g.drawText (CCBLookAndFeel::upper (groups[i].name), groupLabels[i], juce::Justification::centredLeft);
@@ -785,9 +785,14 @@ void LaneView::resized()
         return;
     }
 
+    // Mise en page adaptative : une lane haute (les autres repliees) passe en grand,
+    // potards plus gros sur deux rangees et Tonal en grand a droite.
+    large = getHeight() >= largeLayoutMinHeight;
+    const int knobBlockH = large ? 2 * largeRowH + largeRowGap : 108;
+
     // Potards en bas, ecran au milieu
-    auto knobs = area.removeFromBottom (108);
-    area.removeFromBottom (4);
+    auto knobs = area.removeFromBottom (knobBlockH);
+    area.removeFromBottom (large ? 10 : 4);
     screen.setBounds (area);
 
     // Pied de l'ecran : boutons a gauche et a droite, etat au milieu
@@ -817,42 +822,72 @@ void LaneView::resized()
     foot.removeFromRight (8);
     screen.setStateTextArea (foot.translated (-screen.getX(), -screen.getY()));
 
-    // Rangee de potards
+    // Potards
     groupLabels.clear();
-    auto row = knobs.withTrimmedTop (2);
-    constexpr int knobW = 58, gap = 14, qW = 28, togglesW = 108, tonalW = 96;
-    for (auto& gr : groups)
+    struct Metrics { int knobW, gap, qW, togglesW, toggleW, toggleH, labelH; };
+    const Metrics m = large ? Metrics { 92, 30, 38, 150, 72, 34, 22 } : Metrics { 58, 14, 28, 108, 52, 27, 18 };
+
+    auto placeGroup = [&] (juce::Rectangle<int>& row, const Group& gr)
     {
         int w = 0;
         for (auto* c : gr.items)
-            w += c == &quant ? qW : (c == &colorTape ? togglesW : (c == &tonalKnob ? tonalW : knobW));
+            w += c == &quant ? m.qW : (c == &colorTape ? m.togglesW : (c == &tonalKnob ? 96 : m.knobW));
         auto block = row.removeFromLeft (w);
-        row.removeFromLeft (gap);
-        groupLabels.push_back (block.removeFromTop (18));
+        row.removeFromLeft (m.gap);
+        groupLabels.push_back (block.removeFromTop (m.labelH));
         for (auto* c : gr.items)
         {
             if (c == &quant)
-                c->setBounds (block.removeFromLeft (qW).withSizeKeepingCentre (26, 24).translated (0, -14));
+                c->setBounds (block.removeFromLeft (m.qW).withSizeKeepingCentre (m.qW - 2, large ? 30 : 24)
+                                  .translated (0, large ? -18 : -14));
             else if (c == &tonalKnob)
-                tonalKnob.setBounds (block.removeFromLeft (tonalW).withTrimmedTop (-16));
+                tonalKnob.setBounds (block.removeFromLeft (96).withTrimmedTop (-16));
             else if (c == &colorTape)
             {
-                auto t = block.removeFromLeft (togglesW).withTrimmedTop (6).withHeight (58);
-                auto r1 = t.removeFromTop (27), r2 = t.withTrimmedTop (4);
-                colorTape.setBounds (r1.removeFromLeft (52));
+                auto t = block.removeFromLeft (m.togglesW).withTrimmedTop (6).withHeight (2 * m.toggleH + 4);
+                auto r1 = t.removeFromTop (m.toggleH), r2 = t.withTrimmedTop (4);
+                colorTape.setBounds (r1.removeFromLeft (m.toggleW));
                 colorCrush.setBounds (r1.withTrimmedLeft (4));
-                colorDrive.setBounds (r2.removeFromLeft (52));
+                colorDrive.setBounds (r2.removeFromLeft (m.toggleW));
                 colorFilter.setBounds (r2.withTrimmedLeft (4));
             }
             else
             {
-                const auto b = block.removeFromLeft (knobW);
+                const auto b = block.removeFromLeft (m.knobW);
                 c->setBounds (b);
                 if (c == &size) sizeDiv.setBounds (b);
                 if (c == &density) densDiv.setBounds (b);
             }
         }
+    };
+
+    if (! large)
+    {
+        auto row = knobs.withTrimmedTop (2);
+        for (auto& gr : groups)
+            placeGroup (row, gr);
+        return;
     }
+
+    // Grand : Tonal en grand a droite, deux rangees de potards a gauche
+    auto tonalArea = knobs.removeFromRight (200);
+    groupLabels.push_back ({});   // pas de libelle de groupe pour Tonal (il a le sien)
+    tonalKnob.setBounds (tonalArea.withSizeKeepingCentre (juce::jmin (190, tonalArea.getWidth()), knobBlockH));
+    knobs.removeFromRight (20);
+    auto row1 = knobs.removeFromTop (largeRowH);
+    knobs.removeFromTop (largeRowGap);
+    auto row2 = knobs;
+    // groups : 0 Lecture, 1 Grain, 2 Hauteur, 3 Espace, 4 Grains colores, 5 Tonal
+    std::vector<juce::Rectangle<int>> labels;
+    auto keepLabels = [&] { labels.push_back (groupLabels.back()); };
+    groupLabels.clear();
+    placeGroup (row1, groups[0]); keepLabels();
+    placeGroup (row1, groups[1]); keepLabels();
+    placeGroup (row2, groups[2]); keepLabels();
+    placeGroup (row2, groups[3]); keepLabels();
+    placeGroup (row2, groups[4]); keepLabels();
+    labels.push_back ({});
+    groupLabels = labels;
 }
 
 } // namespace ccbgran
