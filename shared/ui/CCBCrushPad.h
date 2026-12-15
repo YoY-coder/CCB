@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "CCBLookAndFeel.h"
+#include "CCBModPoints.h"
 #include <array>
 #include <functional>
 #include <vector>
@@ -26,6 +27,7 @@ namespace ccb
     atomiques cote processeur), donc aucun verrou avec le fil audio. */
 class CCBCrushPad : public juce::Component,
                     public juce::SettableTooltipClient,
+                    public ModPointSource,
                     private juce::Timer
 {
 public:
@@ -52,6 +54,13 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void visibilityChanged() override;
+
+    // Le point peut voyager sous un LFO (CCB Rack) : Rate en X, Bits en Y
+    int getNumModPoints() const override { return 1; }
+    juce::RangedAudioParameter* modPointParam (int, int axis) const override { return axis == 0 ? rateParam : bitsParam; }
+    juce::Point<float> modPointPosition (int, float normX, float normY) const override;
+    juce::Point<float> modPointValues (int, juce::Point<float> pos) const override;
+    juce::String modPointName (int) const override { return "Bits / Rate"; }
 
     /** Rate maximal affiche (frequence de l'hote, 48 kHz par defaut). */
     float maxRate() const;

@@ -124,16 +124,16 @@ void RackEngine::attach (APVTS& state)
     for (size_t i = 0; i < modParams.size(); ++i)
         relay[i].store (baseValues[i] != nullptr ? baseValues[i]->load() : 0.0f);
     normScratch.assign (modParams.size(), 0.0f);
-    // Filter et Tape : pas de Mix dans le rack (phasing), leur Amount le remplace. La
-    // brique reste a 100 % de traite quoi que contienne son parametre Mix.
+    // Reglages figes : Filter et Tape sans Mix (phasing, leur Amount le remplace), Tape sans
+    // souffle. La brique les lit a cette valeur quoi que contienne leur parametre.
     pinned.clear();
-    for (const char* id : pinnedMixIDs())
+    for (const auto& pin : pinnedParams())
     {
-        auto it = paramIndex.find (id);
+        auto it = paramIndex.find (pin.id);
         if (it != paramIndex.end())
         {
-            pinned.push_back ({ it->second, 100.0f });
-            relay[(size_t) it->second].store (100.0f);
+            pinned.push_back ({ it->second, pin.value });
+            relay[(size_t) it->second].store (pin.value);
         }
     }
 
@@ -175,14 +175,21 @@ bool RackEngine::isModulatable (const juce::String& id) const
     if (it == paramIndex.end()) return false;
     if (dynamic_cast<juce::AudioParameterFloat*> (modParams[(size_t) it->second]) == nullptr) return false;
     // Pas les reglages de travail ni les LFO eux-memes
-    for (const char* p : pinnedMixIDs())
-        if (id == p) return false;
+    if (isPinned (id)) return false;
     return ! (id.startsWith ("lfo") || id == IDs::rndAmount || id == IDs::moduleRndAmount);
 }
 
-std::array<const char*, 2> RackEngine::pinnedMixIDs() noexcept
+std::array<RackEngine::Pinned, 3> RackEngine::pinnedParams() noexcept
 {
-    return { FilterProcessor::IDs::mix, TapeProcessor::IDs::mix };
+    return { Pinned { FilterProcessor::IDs::mix, 100.0f }, Pinned { TapeProcessor::IDs::mix, 100.0f },
+             Pinned { TapeProcessor::IDs::hiss, 0.0f } };
+}
+
+bool RackEngine::isPinned (const juce::String& id) noexcept
+{
+    for (const auto& p : pinnedParams())
+        if (id == p.id) return true;
+    return false;
 }
 
 void RackEngine::setAssignments (const std::vector<LfoAssignment>& list)
@@ -233,7 +240,7 @@ void RackEngine::addModuleRandomRanges (RackSlot s, Randomizer& r)
     {
         case RackSlot::filter:     FilterProcessor::addRandomRanges (r); r.remove (FilterProcessor::IDs::mix); break;
         case RackSlot::distortion: DistortionProcessor::addRandomRanges (r); break;
-        case RackSlot::tape:       TapeProcessor::addRandomRanges (r); r.remove (TapeProcessor::IDs::mix); break;
+        case RackSlot::tape:       TapeProcessor::addRandomRanges (r); r.remove (TapeProcessor::IDs::mix); r.remove (TapeProcessor::IDs::hiss); break;
         case RackSlot::comp:       CompProcessor::addRandomRanges (r); break;
         case RackSlot::crush:      CrushProcessor::addRandomRanges (r); break;
         case RackSlot::noise:      NoiseProcessor::addRandomRanges (r); break;

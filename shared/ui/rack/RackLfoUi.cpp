@@ -135,6 +135,7 @@ void RackModRing::mouseDoubleClick (const juce::MouseEvent&)
 
 void RackModRing::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     const auto& all = ctx.controller.getAssignments();
     if (index < 0 || index >= (int) all.size()) return;
     const float d = (w.isReversed ? -1.0f : 1.0f) * w.deltaY * (e.mods.isShiftDown() ? 0.02f : 0.08f);
@@ -212,7 +213,8 @@ void RackLfoHand::mouseUp (const juce::MouseEvent& e)
 
 void RackLfoHand::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    // Pendant un glisser, la molette arrive ici (la main garde la souris) : plage et direction
+    // Pendant un glisser, la vue a pose WheelCapture : la molette regle plage et direction
+    if (WheelCapture::take (e, w)) return;
     if (dragging && onWheel)
         onWheel (lfo, (w.isReversed ? -1.0f : 1.0f) * w.deltaY * (e.mods.isShiftDown() ? 0.25f : 1.0f));
 }
@@ -411,6 +413,7 @@ void RackLfoStrip::mouseDoubleClick (const juce::MouseEvent& e)
 
 void RackLfoStrip::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     const int r = ringAt (e.position);
     if (r < 0) { juce::Component::mouseWheelMove (e, w); return; }
     const float d = (w.isReversed ? -1.0f : 1.0f) * w.deltaY * (e.mods.isShiftDown() ? 0.02f : 0.08f);

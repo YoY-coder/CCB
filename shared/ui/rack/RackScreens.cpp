@@ -17,7 +17,7 @@ namespace
     juce::RangedAudioParameter* prm (juce::AudioProcessorValueTreeState& s, const juce::String& id) { return s.getParameter (id); }
 
     constexpr float fLo = 20.0f, fHi = 20000.0f;
-    constexpr float filtLo = 10.0f, filtHi = 22000.0f;    // axe du Filter : le coupe-bas descend a 10 Hz
+    constexpr float filtLo = 16.0f, filtHi = 22000.0f;    // axe du Filter : coupures bornees a 20 Hz, un peu de marge a gauche
     float freqUnit (float hz) { return std::log (juce::jmax (1.0f, hz) / fLo) / std::log (fHi / fLo); }
     float unitFreq (float u)  { return fLo * std::pow (fHi / fLo, u); }
 

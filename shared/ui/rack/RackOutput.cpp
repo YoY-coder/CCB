@@ -1,4 +1,5 @@
 #include "RackOutput.h"
+#include "../CCBComponents.h"
 
 namespace ccb
 {
@@ -265,7 +266,7 @@ void RackTiltPad::paint (juce::Graphics& g)
     g.setColour (frost.withAlpha (0.35f));
     g.drawText ("TILT", r.reduced (5.0f, 3.0f), juce::Justification::topLeft);
     g.setColour (std::abs (v) < 0.05f ? frost.withAlpha (0.35f) : cool.interpolatedWith (warm, 0.5f));
-    g.drawText (param->getCurrentValueAsText(), r.reduced (5.0f, 3.0f), juce::Justification::bottomRight);
+    g.drawText (paramValueText (*param), r.reduced (5.0f, 3.0f), juce::Justification::bottomRight);
 }
 
 void RackTiltPad::mouseDown (const juce::MouseEvent& e)
@@ -300,6 +301,7 @@ void RackTiltPad::mouseDoubleClick (const juce::MouseEvent&)
 
 void RackTiltPad::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     const float d = (w.isReversed ? -1.0f : 1.0f) * w.deltaY * (e.mods.isShiftDown() ? 0.02f : 0.08f);
     param->beginChangeGesture();
     param->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, param->getValue() + d));

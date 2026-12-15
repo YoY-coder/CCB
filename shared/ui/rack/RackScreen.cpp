@@ -1,4 +1,5 @@
 #include "RackScreen.h"
+#include "../CCBComponents.h"
 
 namespace ccb
 {
@@ -100,6 +101,63 @@ juce::Point<float> RackScreen::handlePosition (int i, juce::Rectangle<float> plo
     const float ux = h.x.param != nullptr ? unitOf (h.x) : 0.5f;
     const float uy = h.y.param != nullptr ? unitOf (h.y) : h.fixedY;
     return { plot.getX() + ux * plot.getWidth(), plot.getBottom() - uy * plot.getHeight() };
+}
+
+juce::RangedAudioParameter* RackScreen::modPointParam (int i, int axis) const
+{
+    if (i < 0 || i >= (int) handles.size()) return nullptr;
+    const auto& a = axis == 0 ? handles[(size_t) i].x : handles[(size_t) i].y;
+    return a.toUnit && a.fromUnit ? a.param : nullptr;
+}
+
+juce::Point<float> RackScreen::modPointPosition (int i, float nx, float ny) const
+{
+    const auto plot = plotArea();
+    auto* px = modPointParam (i, 0);
+    auto* py = modPointParam (i, 1);
+    // Valeurs actuelles : la position exacte de la poignee (certaines sont posees sur une courbe)
+    if ((px == nullptr || std::abs (nx - px->getValue()) < 1.0e-5f) && (py == nullptr || std::abs (ny - py->getValue()) < 1.0e-5f))
+        return handlePosition (i, plot);
+    const auto& h = handles[(size_t) i];
+    const float ux = px != nullptr ? juce::jlimit (0.0f, 1.0f, h.x.toUnit (px->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, nx)))) : unitOf (h.x);
+    const float uy = py != nullptr ? juce::jlimit (0.0f, 1.0f, h.y.toUnit (py->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, ny))))
+                                   : (h.y.param != nullptr ? unitOf (h.y) : h.fixedY);
+    auto p = juce::Point<float> (plot.getX() + ux * plot.getWidth(), plot.getBottom() - uy * plot.getHeight());
+    // Poignee posee sur une courbe : on garde son decalage sur l'axe sans parametre
+    const auto base = handlePosition (i, plot);
+    const auto lin = juce::Point<float> (plot.getX() + (px != nullptr ? juce::jlimit (0.0f, 1.0f, unitOf (h.x)) : unitOf (h.x)) * plot.getWidth(),
+                                         plot.getBottom() - (py != nullptr ? unitOf (h.y) : (h.y.param != nullptr ? unitOf (h.y) : h.fixedY)) * plot.getHeight());
+    if (px == nullptr) p.x += base.x - lin.x;
+    if (py == nullptr) p.y += base.y - lin.y;
+    return p;
+}
+
+juce::Point<float> RackScreen::modPointValues (int i, juce::Point<float> pos) const
+{
+    const auto plot = plotArea();
+    juce::Point<float> out { modPointBase (i, 0), modPointBase (i, 1) };
+    const auto& h = handles[(size_t) i];
+    if (auto* px = modPointParam (i, 0))
+        out.x = px->convertTo0to1 (h.x.fromUnit (juce::jlimit (0.0f, 1.0f, (pos.x - plot.getX()) / juce::jmax (1.0f, plot.getWidth()))));
+    if (auto* py = modPointParam (i, 1))
+        out.y = py->convertTo0to1 (h.y.fromUnit (juce::jlimit (0.0f, 1.0f, (plot.getBottom() - pos.y) / juce::jmax (1.0f, plot.getHeight()))));
+    return out;
+}
+
+bool RackScreen::modPointEnabled (int i) const
+{
+    return i >= 0 && i < (int) handles.size() && (! handles[(size_t) i].enabled || handles[(size_t) i].enabled());
+}
+
+juce::String RackScreen::modPointName (int i) const
+{
+    if (i < 0 || i >= (int) handles.size()) return {};
+    const auto& h = handles[(size_t) i];
+    if (h.label.isNotEmpty()) return h.label;
+    juce::StringArray n;
+    for (const auto* a : { &h.x, &h.y })
+        if (a->param != nullptr && a->name.isNotEmpty()) n.add (a->name);
+    return n.joinIntoString (" / ");
 }
 
 int RackScreen::hitTest (juce::Point<float> p) const
@@ -223,6 +281,7 @@ void RackScreen::mouseDoubleClick (const juce::MouseEvent& e)
 
 void RackScreen::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     const int i = hitTest (e.position);
     if (i < 0 || handles[(size_t) i].wheel.param == nullptr)
     {
@@ -275,7 +334,7 @@ void RackScreen::paint (juce::Graphics& g)
         juce::StringArray lines;
         for (const auto* a : { &h.x, &h.y, &h.wheel })
             if (a->param != nullptr)
-                lines.add ((a->name.isNotEmpty() ? a->name + " " : juce::String()) + a->param->getCurrentValueAsText());
+                lines.add ((a->name.isNotEmpty() ? a->name + " " : juce::String()) + paramValueText (*a->param));
         g.setFont (CCBLookAndFeel::monoFont (12.0f * textScale));
         const float lh = 14.0f * textScale;
         auto box = r.reduced (5.0f).removeFromTop (lh * (float) lines.size() + 4.0f);

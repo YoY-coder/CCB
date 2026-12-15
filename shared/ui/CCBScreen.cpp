@@ -43,9 +43,7 @@ void CCBScreen::setDragAxes (Axis h, Axis v, Axis alt)
 juce::String CCBScreen::valueText (juce::RangedAudioParameter* p)
 {
     if (p == nullptr) return {};
-    const auto unit = p->getLabel();
-    const auto t = p->getCurrentValueAsText();
-    return unit.isEmpty() ? t : t + " " + unit;
+    return paramValueText (*p);
 }
 
 void CCBScreen::mouseDown (const juce::MouseEvent& e)

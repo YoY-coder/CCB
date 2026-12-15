@@ -77,6 +77,9 @@ public:
         on la voit bouger) sans etre enregistree. Renvoie l'index a lire dans
         RackEngine::getModulatedValue, -1 si impossible. */
     int setPreview (int lfo, const juce::String& paramID, float amount, bool bipolar);
+    /** Apercu de plusieurs affectations a la fois (trajectoire d'un point : X et Y).
+        Renvoie l'index de chacune (-1 si impossible). */
+    std::vector<int> setPreview (const std::vector<Assignment>& entries);
     void clearPreview();
     /** Etat complet des LFO (patterns + affectations), pour la sauvegarde et les presets. */
     juce::ValueTree modulationToTree() const;

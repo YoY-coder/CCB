@@ -41,6 +41,16 @@ namespace
         return nullptr;
     }
 
+    void collectPointSources (juce::Component& c, std::vector<juce::Component*>& out)
+    {
+        for (auto* child : c.getChildren())
+        {
+            if (! child->isVisible()) continue;
+            if (dynamic_cast<ModPointSource*> (child) != nullptr) out.push_back (child);
+            collectPointSources (*child, out);
+        }
+    }
+
     void collectKnobs (juce::Component& c, std::vector<CCBKnob*>& out)
     {
         for (auto* child : c.getChildren())
@@ -257,6 +267,7 @@ RackView::RackView (RackUiContext& c)
 RackView::~RackView()
 {
     stopTimer();
+    if (draggingLfo >= 0) WheelCapture::hook = nullptr;
     ctx.controller.clearPreview();
     ctx.controller.onChange = nullptr;
     cancelPendingUpdate();
@@ -409,7 +420,7 @@ void RackView::paint (juce::Graphics& g)
 
 //==============================================================================
 // LFO : glisser la main sur un potard, apercu, molette, Maj = bipolaire
-bool RackView::isKnobHidden (CCBKnob* k, juce::Rectangle<float> box) const
+bool RackView::isKnobHidden (juce::Component* k, juce::Rectangle<float> box) const
 {
     // Un potard cache sous un panneau deplie (EQ, Multiband, LFO) ne compte pas
     for (juce::Component* over : { (juce::Component*) popup.get(), (juce::Component*) lfoPanel.get() })
@@ -442,11 +453,90 @@ CCBKnob* RackView::modulatableKnobAt (juce::Point<int> viewPos)
     return best;
 }
 
+bool RackView::findModPoint (juce::Point<int> viewPos, PointTarget& out)
+{
+    std::vector<juce::Component*> sources;
+    collectPointSources (*this, sources);
+    float bestD = 14.0f;
+    bool found = false;
+    for (auto* c : sources)
+    {
+        auto* src = dynamic_cast<ModPointSource*> (c);
+        const auto area = getLocalArea (c, c->getLocalBounds()).toFloat();
+        if (! area.expanded (8.0f).contains (viewPos.toFloat()) || isKnobHidden (c, area.reduced (2.0f))) continue;
+        for (int i = 0; i < src->getNumModPoints(); ++i)
+        {
+            if (! src->modPointEnabled (i)) continue;
+            bool modulatable = false;
+            for (int axis = 0; axis < 2; ++axis)
+                if (auto* p = src->modPointParam (i, axis))
+                    modulatable = modulatable || ctx.engine.isModulatable (p->getParameterID());
+            if (! modulatable) continue;
+            const float d = getLocalPoint (c, src->modPointBasePosition (i)).getDistanceFrom (viewPos.toFloat());
+            if (d < bestD)
+            {
+                bestD = d;
+                out.comp = c;
+                out.index = i;
+                found = true;
+            }
+        }
+    }
+    return found;
+}
+
+void RackView::updatePointPreview()
+{
+    pointAmounts = { 0.0f, 0.0f };
+    pointPreview = { -1, -1 };
+    auto* src = pointTarget.source();
+    if (src == nullptr || draggingLfo < 0)
+    {
+        ctx.controller.clearPreview();
+        return;
+    }
+    // Le bout de la baguette : ou le point doit aller (valeurs X / Y), la plage = l'ecart
+    const auto local = pointTarget.comp->getLocalPoint (this, pointEnd.toFloat());
+    const auto target = src->modPointValues (pointTarget.index, local);
+    std::vector<RackController::Assignment> entries;
+    std::vector<int> axes;
+    for (int axis = 0; axis < 2; ++axis)
+    {
+        auto* p = src->modPointParam (pointTarget.index, axis);
+        if (p == nullptr || ! ctx.engine.isModulatable (p->getParameterID())) continue;
+        const float amount = juce::jlimit (-1.0f, 1.0f, (axis == 0 ? target.x : target.y) - p->getValue());
+        pointAmounts[(size_t) axis] = amount;
+        if (std::abs (amount) < 0.005f) continue;
+        entries.push_back ({ draggingLfo, p->getParameterID(), amount, previewBipolar });
+        axes.push_back (axis);
+    }
+    if (entries.empty())
+    {
+        ctx.controller.clearPreview();
+        return;
+    }
+    const auto idx = ctx.controller.setPreview (entries);
+    for (size_t k = 0; k < axes.size(); ++k)
+        pointPreview[(size_t) axes[k]] = idx[k];
+}
+
+void RackView::cancelPointTrace()
+{
+    if (pointTarget.comp == nullptr && pointTarget.index < 0) return;
+    pointTarget = {};
+    pointAmounts = { 0.0f, 0.0f };
+    pointPreview = { -1, -1 };
+    ctx.controller.clearPreview();
+}
+
 void RackView::lfoDragStart (int lfo, const juce::MouseEvent& e)
 {
+    pointTarget = {};
     draggingLfo = lfo;
     hoverKnob = nullptr;
     previewIndex = -1;
+    // La molette regle la plage et la direction, quel que soit l'element survole
+    WheelCapture::hook = [this] (float d, bool fine) { lfoDragWheel (d * (fine ? 0.25f : 1.0f)); };
     lfoDragMove (lfo, e);
 }
 
@@ -469,13 +559,46 @@ void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
     const auto pos = e.getEventRelativeTo (this).getPosition();
     lfoDragPos = pos;
     const bool bipolar = e.mods.isShiftDown();
+
+    // Trajectoire : la main est passee sur un point d'ecran, la baguette suit la souris
+    // tant qu'on reste sur l'ecran ; le point parcourra ce chemin
+    if (auto* c = pointTarget.comp.getComponent())
+    {
+        if (getLocalArea (c, c->getLocalBounds()).expanded (30).contains (pos))
+        {
+            pointEnd = pos;
+            previewBipolar = bipolar;
+            updatePointPreview();
+            repaint();
+            return;
+        }
+        cancelPointTrace();
+    }
+    else if (pointTarget.index >= 0)
+        cancelPointTrace();
+    {
+        PointTarget t;
+        if (findModPoint (pos, t))
+        {
+            pointTarget = t;
+            hoverKnob = nullptr;
+            previewIndex = -1;
+            pointEnd = pos;
+            previewBipolar = bipolar;
+            updatePointPreview();
+            repaint();
+            return;
+        }
+    }
+
     auto* k = modulatableKnobAt (pos);
     const bool changed = k != hoverKnob.getComponent() || bipolar != previewBipolar;
     previewBipolar = bipolar;
     if (k != hoverKnob.getComponent())
     {
         hoverKnob = k;
-        // Un potard deja module par ce LFO : l'apercu part de sa plage actuelle
+        // Un potard deja module par ce LFO : l'apercu part de sa plage actuelle ; sinon +50 %
+        previewAmount = 0.5f;
         if (k != nullptr)
             for (const auto& a : ctx.controller.getAssignments())
                 if (a.lfo == lfo && a.paramID == k->getParameter()->getParameterID())
@@ -487,8 +610,9 @@ void RackView::lfoDragMove (int lfo, const juce::MouseEvent& e)
 
 void RackView::lfoDragWheel (float delta)
 {
-    if (draggingLfo < 0) return;
-    previewAmount = juce::jlimit (-1.0f, 1.0f, previewAmount + delta * 0.1f);
+    if (draggingLfo < 0 || isTracingPoint()) return;   // trajectoire : la souris donne plage et sens
+    // ~10 % par cran de molette (un cran vaut ~0.5 sous Windows / macOS)
+    previewAmount = juce::jlimit (-1.0f, 1.0f, previewAmount + delta * 0.2f);
     updatePreview();
     repaint();
 }
@@ -496,11 +620,21 @@ void RackView::lfoDragWheel (float delta)
 void RackView::lfoDragEnd (int lfo, const juce::MouseEvent& e)
 {
     if (lfo != draggingLfo) return;
+    WheelCapture::hook = nullptr;
     lfoDragMove (lfo, e);
     ctx.controller.clearPreview();
     previewIndex = -1;
-    if (auto* k = hoverKnob.getComponent())
+    if (auto* src = pointTarget.source())
+    {
+        // Trajectoire : X et Y ensemble, sur le meme LFO
+        for (int axis = 0; axis < 2; ++axis)
+            if (auto* p = src->modPointParam (pointTarget.index, axis); p != nullptr && std::abs (pointAmounts[(size_t) axis]) >= 0.005f)
+                ctx.controller.assign (lfo, p->getParameterID(), pointAmounts[(size_t) axis], e.mods.isShiftDown());
+    }
+    else if (auto* k = hoverKnob.getComponent(); k != nullptr && std::abs (previewAmount) >= 0.005f)
         ctx.controller.assign (lfo, k->getParameter()->getParameterID(), previewAmount, e.mods.isShiftDown());
+    pointTarget = {};
+    pointPreview = { -1, -1 };
     draggingLfo = -1;
     hoverKnob = nullptr;
     updateModRings();
@@ -609,8 +743,121 @@ static void drawModRing (juce::Graphics& g, juce::Rectangle<float> sliderBox, bo
     }
 }
 
+void RackView::paintTrajectory (juce::Graphics& g, juce::Component& comp, ModPointSource& src, int point,
+                                juce::Point<float> amounts, bool bipolar, juce::Point<float> current,
+                                juce::Colour c, bool preview)
+{
+    // Chemin que le point parcourt : de sa place a sa place + plage (des deux cotes en bipolaire)
+    const float bx = src.modPointBase (point, 0), by = src.modPointBase (point, 1);
+    juce::Path path;
+    constexpr int steps = 32;
+    const float t0 = bipolar ? -1.0f : 0.0f;
+    for (int k = 0; k <= steps; ++k)
+    {
+        const float t = t0 + (1.0f - t0) * (float) k / (float) steps;
+        const auto p = getLocalPoint (&comp, src.modPointPosition (point, bx + amounts.x * t, by + amounts.y * t));
+        if (k == 0) path.startNewSubPath (p); else path.lineTo (p);
+    }
+    const auto clip = getLocalArea (&comp, comp.getLocalBounds());
+    juce::Graphics::ScopedSaveState save (g);
+    g.reduceClipRegion (clip.expanded (preview ? 40 : 0));
+    g.setColour (c.withAlpha (preview ? 0.3f : 0.2f));
+    g.strokePath (path, juce::PathStrokeType (preview ? 7.0f : 5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (c.withAlpha (preview ? 1.0f : 0.85f));
+    g.strokePath (path, juce::PathStrokeType (preview ? 2.4f : 1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    // Bouts de course
+    for (const float t : { t0, 1.0f })
+    {
+        const auto p = getLocalPoint (&comp, src.modPointPosition (point, bx + amounts.x * t, by + amounts.y * t));
+        g.setColour (c);
+        g.drawEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre (p), 1.4f);
+    }
+    // Point qui voyage (valeur modulee du moment)
+    if (current.x >= 0.0f)
+    {
+        const auto p = getLocalPoint (&comp, src.modPointPosition (point, current.x, current.y));
+        g.setColour (c.withAlpha (0.35f));
+        g.fillEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (p));
+        g.setColour (juce::Colours::white);
+        g.fillEllipse (juce::Rectangle<float> (6.0f, 6.0f).withCentre (p));
+    }
+}
+
 void RackView::paintModulation (juce::Graphics& g)
 {
+    // Trajectoires des points d'ecran modules (filtre, pad Crush, ecrans des tranches)
+    {
+        std::vector<juce::Component*> sources;
+        collectPointSources (*this, sources);
+        const auto& all = ctx.controller.getAssignments();
+        auto find = [&all] (int lfo, juce::RangedAudioParameter* p)
+        {
+            if (p != nullptr)
+                for (int i = 0; i < (int) all.size(); ++i)
+                    if (all[(size_t) i].lfo == lfo && all[(size_t) i].paramID == p->getParameterID())
+                        return i;
+            return -1;
+        };
+        for (auto* c : sources)
+        {
+            auto* src = dynamic_cast<ModPointSource*> (c);
+            if (isKnobHidden (c, getLocalArea (c, c->getLocalBounds()).toFloat().reduced (2.0f))) continue;
+            for (int pt = 0; pt < src->getNumModPoints(); ++pt)
+                for (int l = 0; l < RackLfo::numLfos; ++l)
+                {
+                    if (draggingLfo == l && pointTarget.comp == c && pointTarget.index == pt) continue;   // l'apercu le remplace
+                    const int ix = find (l, src->modPointParam (pt, 0)), iy = find (l, src->modPointParam (pt, 1));
+                    if (ix < 0 && iy < 0) continue;
+                    const juce::Point<float> amt (ix >= 0 ? all[(size_t) ix].amount : 0.0f, iy >= 0 ? all[(size_t) iy].amount : 0.0f);
+                    const bool bip = ix >= 0 ? all[(size_t) ix].bipolar : all[(size_t) iy].bipolar;
+                    const juce::Point<float> cur (ix >= 0 ? ctx.engine.getModulatedValue (ix) : src->modPointBase (pt, 0),
+                                                  iy >= 0 ? ctx.engine.getModulatedValue (iy) : src->modPointBase (pt, 1));
+                    paintTrajectory (g, *c, *src, pt, amt, bip, cur, lfoColour (l), false);
+                }
+        }
+    }
+    // Trajectoire en cours de trace : baguette du point a la souris
+    if (draggingLfo >= 0)
+        if (auto* src = pointTarget.source())
+        {
+            auto& comp = *pointTarget.comp.getComponent();
+            const auto c = lfoColour (draggingLfo);
+            const auto anchor = getLocalPoint (&comp, src->modPointBasePosition (pointTarget.index));
+            juce::Path stick;
+            stick.startNewSubPath (anchor);
+            stick.lineTo (pointEnd.toFloat());
+            const float dash[] = { 4.0f, 4.0f };
+            juce::Path dashed;
+            juce::PathStrokeType (1.2f).createDashedStroke (dashed, stick, dash, 2);
+            g.setColour (c.withAlpha (0.7f));
+            g.fillPath (dashed);
+            const juce::Point<float> cur (pointPreview[0] >= 0 ? ctx.engine.getModulatedValue (pointPreview[0]) : src->modPointBase (pointTarget.index, 0),
+                                          pointPreview[1] >= 0 ? ctx.engine.getModulatedValue (pointPreview[1]) : src->modPointBase (pointTarget.index, 1));
+            paintTrajectory (g, comp, *src, pointTarget.index, { pointAmounts[0], pointAmounts[1] }, previewBipolar,
+                             pointPreview[0] >= 0 || pointPreview[1] >= 0 ? cur : juce::Point<float> (-1.0f, -1.0f), c, true);
+            g.setColour (c.withAlpha (0.25f));
+            g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (anchor));
+
+            auto pct = [] (float a) { return (a >= 0.0f ? "+" : "") + juce::String (juce::roundToInt (a * 100.0f)) + " %"; };
+            juce::String txt = "LFO " + juce::String (draggingLfo + 1);
+            if (src->modPointName (pointTarget.index).isNotEmpty()) txt << "  " << src->modPointName (pointTarget.index);
+            juce::StringArray parts;
+            if (src->modPointParam (pointTarget.index, 0) != nullptr) parts.add ("X " + pct (pointAmounts[0]));
+            if (src->modPointParam (pointTarget.index, 1) != nullptr) parts.add ("Y " + pct (pointAmounts[1]));
+            txt << "  " << parts.joinIntoString ("  ") << (previewBipolar ? "  BIPOLAIRE" : "");
+            g.setFont (CCBLookAndFeel::monoFont (12.0f));
+            const float w = juce::jmax (150.0f, (float) txt.length() * 7.4f + 16.0f);
+            // Etiquette au-dessus de l'ecran : elle ne cache pas le chemin
+            const auto screen = getLocalArea (&comp, comp.getLocalBounds()).toFloat();
+            auto label = juce::Rectangle<float> (screen.getCentreX() - w * 0.5f, screen.getY() - 24.0f, w, 20.0f)
+                             .constrainedWithin (getLocalBounds().toFloat().reduced (4.0f));
+            g.setColour (colours::background.withAlpha (0.92f));
+            g.fillRoundedRectangle (label, 4.0f);
+            g.setColour (c);
+            g.drawRoundedRectangle (label, 4.0f, 1.0f);
+            g.drawText (txt, label, juce::Justification::centred);
+        }
+
     std::vector<CCBKnob*> knobs;
     collectKnobs (*this, knobs);
     auto* hk = hoverKnob.getComponent();
@@ -815,6 +1062,8 @@ std::unique_ptr<CCBModuleLayout> RackView::createPanel (RackSlot s)
         pc.mixTooltip = fr ("Intensité du module : 0 = neutre, 100 % = les réglages tels quels. "
                             "Pas de mélange sec / traité, donc pas de phasing.");
     }
+    for (const auto& pin : RackEngine::pinnedParams())
+        pc.hiddenParams.add (pin.id);
     auto& en = ctx.engine;
     auto tempo = [&en] { return en.hasHostTempo(); };
     switch (s)
@@ -868,15 +1117,48 @@ void RackView::showOverview()
     layoutConsole (false);
 }
 
+juce::Rectangle<int> RackView::getDetailNavButton (RackSlot s) const
+{
+    for (const auto& [slot, r] : nav.buttons())
+        if (slot == s) return r;
+    return {};
+}
+
 std::vector<std::pair<RackSlot, juce::Rectangle<int>>> RackView::DetailNav::buttons() const
 {
     std::vector<std::pair<RackSlot, juce::Rectangle<int>>> list;
     auto r = getLocalBounds().withTrimmedLeft (backButton().getWidth() + 12);
     const int w = r.getWidth() / numRackModules;
-    for (auto s : view.ctx.controller.getOrder())
+    // Pendant un glisser : les autres boutons se rangent deja a leur future place
+    const auto order = dragging != RackSlot::count ? orderForDrop (dragging, dragX) : view.ctx.controller.getOrder();
+    for (auto s : order)
         if (isModule (s))
             list.push_back ({ s, r.removeFromLeft (w).reduced (3, 4) });
     return list;
+}
+
+RackOrder RackView::DetailNav::orderForDrop (RackSlot s, int x) const
+{
+    auto& ctl = view.ctx.controller;
+    const auto current = ctl.getOrder();
+    // Place voulue parmi les modules (le bouton glisse compte par son centre)
+    const auto area = getLocalBounds().withTrimmedLeft (backButton().getWidth() + 12);
+    const int w = juce::jmax (1, area.getWidth() / numRackModules);
+    const int wanted = juce::jlimit (0, numRackModules - 1, (x - grabOffset + w / 2 - area.getX()) / w);
+    // Le controleur range dans l'ordre complet (avec les EQ et le Multiband) : on prend
+    // l'index qui met le module a la place voulue, ou au plus pres (cadenas)
+    RackOrder best = current;
+    int bestErr = 1 << 20;
+    for (int i = 0; i < numRackSlots; ++i)
+    {
+        const auto o = ctl.previewMove (s, i);
+        int pos = 0, k = 0;
+        for (auto m : o)
+            if (isModule (m)) { if (m == s) pos = k; ++k; }
+        const int err = std::abs (pos - wanted);
+        if (err < bestErr) { bestErr = err; best = o; }
+    }
+    return best;
 }
 
 void RackView::DetailNav::paint (juce::Graphics& g)
@@ -889,29 +1171,107 @@ void RackView::DetailNav::paint (juce::Graphics& g)
     g.setFont (CCBLookAndFeel::titleFont (14.0f));
     g.drawText (fr ("◀  OVERVIEW"), back, juce::Justification::centred);
 
-    for (const auto& [s, r] : buttons())
+    auto drawButton = [&] (RackSlot s, juce::Rectangle<float> rf, bool lifted)
     {
         const bool current = s == view.detailSlot;
         const auto a = rackAccent (s);
         const bool on = view.ctx.controller.isSlotOn (s);
-        auto rf = r.toFloat();
-        g.setColour (current ? a.withAlpha (0.22f) : (rf.contains (mouse.toFloat()) ? col::text.withAlpha (0.08f) : col::panel.withAlpha (0.7f)));
+        if (lifted)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillRoundedRectangle (rf.translated (2.0f, 3.0f), 4.0f);
+        }
+        g.setColour (current || lifted ? a.withAlpha (lifted ? 0.3f : 0.22f)
+                                       : (rf.contains (mouse.toFloat()) ? col::text.withAlpha (0.08f) : col::panel.withAlpha (0.7f)));
         g.fillRoundedRectangle (rf, 4.0f);
-        g.setColour (current ? a : col::panelEdge);
-        g.drawRoundedRectangle (rf.reduced (0.5f), 4.0f, current ? 1.4f : 1.0f);
+        g.setColour (current || lifted ? a : col::panelEdge);
+        g.drawRoundedRectangle (rf.reduced (0.5f), 4.0f, current || lifted ? 1.4f : 1.0f);
         g.setColour (on ? a : col::dim);
         g.setFont (CCBLookAndFeel::titleFont (12.5f));
         g.drawText (rackSlotInfo (s).name, rf, juce::Justification::centred);
+        if (view.ctx.controller.isLocked (s))
+        {
+            g.setColour (col::dim);
+            g.fillRoundedRectangle (rf.getRight() - 10.0f, rf.getY() + 4.0f, 5.0f, 4.0f, 1.0f);
+        }
+    };
+    juce::Rectangle<float> liftedBox;
+    for (const auto& [s, r] : buttons())
+    {
+        if (s == dragging)
+        {
+            // Sa place est marquee, le bouton suit la souris
+            g.setColour (rackAccent (s).withAlpha (0.5f));
+            g.drawRoundedRectangle (r.toFloat().reduced (1.0f), 4.0f, 1.0f);
+            liftedBox = r.toFloat().withX ((float) (dragX - grabOffset));
+            continue;
+        }
+        drawButton (s, r.toFloat(), false);
     }
+    if (dragging != RackSlot::count)
+        drawButton (dragging, liftedBox, true);
+}
+
+void RackView::DetailNav::mouseDown (const juce::MouseEvent& e)
+{
+    pressed = RackSlot::count;
+    dragging = RackSlot::count;
+    for (const auto& [s, r] : buttons())
+        if (r.contains (e.getPosition()))
+        {
+            pressed = s;
+            grabOffset = e.x - r.getX();
+        }
+}
+
+void RackView::DetailNav::mouseDrag (const juce::MouseEvent& e)
+{
+    if (pressed == RackSlot::count) return;
+    if (dragging == RackSlot::count)
+    {
+        // Un module verrouille ne se deplace pas
+        if (e.getDistanceFromDragStart() < 5 || view.ctx.controller.isLocked (pressed)) return;
+        dragging = pressed;
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    }
+    dragX = e.x;
+    repaint();
 }
 
 void RackView::DetailNav::mouseUp (const juce::MouseEvent& e)
 {
+    if (dragging != RackSlot::count)
+    {
+        const auto order = orderForDrop (dragging, e.x);
+        dragging = RackSlot::count;
+        pressed = RackSlot::count;
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+        if (order != view.ctx.controller.getOrder())
+            view.ctx.controller.setOrder (order);
+        repaint();
+        return;
+    }
+    pressed = RackSlot::count;
+    if (! e.mouseWasClicked()) return;
     if (backButton().contains (e.getPosition())) { view.showOverview(); return; }
     for (const auto& [s, r] : buttons())
         if (r.contains (e.getPosition()))
         {
-            view.openDetail (s);
+            // Clic sur le module deja ouvert : rien (le double-clic ramene a l'overview)
+            if (s != view.detailSlot)
+                view.openDetail (s);
+            return;
+        }
+}
+
+void RackView::DetailNav::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // Double-clic sur le module ouvert : retour a la console
+    for (const auto& [s, r] : buttons())
+        if (r.contains (e.getPosition()) && s == view.detailSlot)
+        {
+            // (JUCE envoie le double-clic apres le mouseUp : rien ne suit)
+            view.showOverview();
             return;
         }
 }

@@ -1,9 +1,21 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <juce_audio_processors/juce_audio_processors.h>
 
 namespace ccb
 {
+
+/** Valeur d'un parametre avec son unite, sans la doubler : beaucoup de parametres ecrivent
+    deja l'unite dans leur texte ("30 %", "-6.0 dB"), d'autres un mot ("OFF", "ALL"). */
+inline juce::String paramValueText (const juce::RangedAudioParameter& p)
+{
+    const auto t = p.getCurrentValueAsText().trim();
+    const auto unit = p.getLabel().trim();
+    if (unit.isEmpty() || t.endsWithIgnoreCase (unit) || ! t.containsAnyOf ("0123456789"))
+        return t;
+    return t + " " + unit;
+}
 
 /** Palette CCB : nuit, ecran fatigue, deux neons utilises avec parcimonie.
     Aucune couleur ne s'ecrit en dur ailleurs que dans ce fichier. */

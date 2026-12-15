@@ -3,6 +3,7 @@
 // Un parametre absent garde la valeur de la base Init.
 
 #include "RackController.h"
+#include <algorithm>
 
 namespace ccb
 {
@@ -27,6 +28,8 @@ namespace
             for (const auto& [mixID, slot] : map)
                 if (id == mixID)
                     id = ccb::RackEngine::moduleAmountID (slot);
+        // Pas de souffle de bande dans le rack
+        values.erase (std::remove_if (values.begin(), values.end(), [] (const auto& v) { return v.first == "tape_hiss"; }), values.end());
         return values;
     }
 
@@ -52,7 +55,7 @@ const RackPreset& RackController::initPreset()
     static const RackPreset init = make ("", "Init", {
         // Base du rack : Filter et Tape ecrits en "Mix", convertis en Amount
         // Filter : on ouvre a peine les deux bouts, un souffle de drive et de derive
-        { "filt_hpFreq", 15.0f }, { "filt_lpFreq", 16000.0f }, { "filt_drive", 10.0f }, { "filt_drift", 10.0f },
+        { "filt_hpFreq", 20.0f }, { "filt_lpFreq", 16000.0f }, { "filt_drive", 10.0f }, { "filt_drift", 10.0f },
         // Distortion : tube discret en parallele
         { "dist_mode", 1.0f }, { "dist_drive", 15.0f }, { "dist_mix", 30.0f },
         // Tape : un peu de bande, un peu de mouvement

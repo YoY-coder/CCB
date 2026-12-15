@@ -283,27 +283,42 @@ bool RackController::assign (int lfo, const juce::String& paramID, float amount,
 
 int RackController::setPreview (int lfo, const juce::String& paramID, float amount, bool bipolar)
 {
-    if (lfo < 0 || lfo >= RackLfo::numLfos || ! engine.isModulatable (paramID))
+    return setPreview (std::vector<Assignment> { { lfo, paramID, amount, bipolar } })[0];
+}
+
+std::vector<int> RackController::setPreview (const std::vector<Assignment>& entries)
+{
+    std::vector<int> result (entries.size(), -1);
+    auto list = assignments;
+    bool any = false;
+    for (size_t e = 0; e < entries.size(); ++e)
+    {
+        const auto& in = entries[e];
+        if (in.lfo < 0 || in.lfo >= RackLfo::numLfos || ! engine.isModulatable (in.paramID))
+            continue;
+        int index = -1;
+        for (int i = 0; i < (int) list.size(); ++i)
+            if (list[(size_t) i].lfo == in.lfo && list[(size_t) i].paramID == in.paramID)
+                index = i;
+        if (index < 0)
+        {
+            if ((int) list.size() >= RackEngine::maxAssignments) continue;
+            list.push_back ({ in.lfo, in.paramID, 0.0f, false });
+            index = (int) list.size() - 1;
+        }
+        list[(size_t) index].amount = juce::jlimit (-1.0f, 1.0f, in.amount);
+        list[(size_t) index].bipolar = in.bipolar;
+        result[e] = index;
+        any = true;
+    }
+    if (! any)
     {
         clearPreview();
-        return -1;
+        return result;
     }
-    auto list = assignments;
-    int index = -1;
-    for (int i = 0; i < (int) list.size(); ++i)
-        if (list[(size_t) i].lfo == lfo && list[(size_t) i].paramID == paramID)
-            index = i;
-    if (index < 0)
-    {
-        if ((int) list.size() >= RackEngine::maxAssignments) { clearPreview(); return -1; }
-        list.push_back ({ lfo, paramID, 0.0f, false });
-        index = (int) list.size() - 1;
-    }
-    list[(size_t) index].amount = juce::jlimit (-1.0f, 1.0f, amount);
-    list[(size_t) index].bipolar = bipolar;
     engine.setAssignments (list);
     previewing = true;
-    return index;
+    return result;
 }
 
 void RackController::clearPreview()

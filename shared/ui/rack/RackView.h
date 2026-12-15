@@ -2,6 +2,7 @@
 
 #include "RackUtilities.h"
 #include "ui/CCBModuleLayout.h"
+#include "ui/CCBModPoints.h"
 
 namespace ccb
 {
@@ -66,6 +67,9 @@ public:
     juce::StringArray findLayoutProblems() const;
     RackStrip* getStrip (RackSlot s) const;
     juce::Component& getConsole() noexcept { return console; }
+    /** Barre des noms de modules de la vue detaillee, et le bouton d'un module (tests). */
+    juce::Component& getDetailNav() noexcept { return nav; }
+    juce::Rectangle<int> getDetailNavButton (RackSlot) const;
     RackXyColumn& getColumn() noexcept { return xyColumn; }
 
     //==========================================================================
@@ -77,6 +81,18 @@ public:
     void lfoDragEnd (int lfo, const juce::MouseEvent&);
     void lfoDragWheel (float delta);
     CCBKnob* modulatableKnobAt (juce::Point<int> viewPos);
+    /** Point d'ecran (filtre, pad Crush, ecrans des tranches) qu'un LFO peut faire voyager. */
+    struct PointTarget
+    {
+        juce::Component::SafePointer<juce::Component> comp;
+        int index = -1;
+        ModPointSource* source() const { return dynamic_cast<ModPointSource*> (comp.getComponent()); }
+    };
+    bool findModPoint (juce::Point<int> viewPos, PointTarget& out);
+    /** Trajectoire en cours (glisser d'une main de LFO depuis un point d'ecran). */
+    bool isTracingPoint() const { return draggingLfo >= 0 && pointTarget.source() != nullptr; }
+    /** Plages (X, Y) de la trajectoire en cours, normalisees (-1..1). */
+    std::array<float, 2> getTraceAmounts() const noexcept { return pointAmounts; }
     /** Anneaux d'affectation poses au-dessus des potards modules (tests). */
     const std::vector<std::unique_ptr<RackModRing>>& getModRings() const noexcept { return modRings; }
 
@@ -121,12 +137,20 @@ private:
     {
         explicit DetailNav (RackView& v) : view (v) {}
         void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseMove (const juce::MouseEvent&) override { repaint(); }
         void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        /** Boutons des modules, dans l'ordre de la chaine (ou dans l'ordre d'apercu pendant un glisser). */
         std::vector<std::pair<RackSlot, juce::Rectangle<int>>> buttons() const;
         juce::Rectangle<int> backButton() const { return { 0, 0, 150, getHeight() }; }
+        /** Ordre de la chaine si le module glisse etait lache a cet x (cadenas respectes). */
+        RackOrder orderForDrop (RackSlot, int x) const;
         RackView& view;
+        RackSlot pressed = RackSlot::count, dragging = RackSlot::count;
+        int grabOffset = 0, dragX = 0;
     } nav { *this };
     juce::Component detailHolder;
     std::unique_ptr<CCBModuleLayout> detailPanel;
@@ -137,9 +161,17 @@ private:
 
     // LFO
     void paintModulation (juce::Graphics&);
-    bool isKnobHidden (CCBKnob*, juce::Rectangle<float> box) const;
+    bool isKnobHidden (juce::Component*, juce::Rectangle<float> box) const;
     void updatePreview();
     void updateModRings();
+    void updatePointPreview();
+    void cancelPointTrace();
+    void paintTrajectory (juce::Graphics&, juce::Component&, ModPointSource&, int point, juce::Point<float> amounts,
+                          bool bipolar, juce::Point<float> current, juce::Colour, bool preview);
+    PointTarget pointTarget;
+    juce::Point<int> pointEnd;
+    std::array<float, 2> pointAmounts {};
+    std::array<int, 2> pointPreview { -1, -1 };
     std::unique_ptr<RackLfoPanel> lfoPanel;
     std::vector<std::unique_ptr<RackModRing>> modRings;
     int previewIndex = -1;

@@ -8,6 +8,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "ui/panels/CompScreen.h"
+#include "ui/CCBCrushPad.h"
+#include "ui/CCBModPoints.h"
 #include <cstdio>
 
 namespace
@@ -302,6 +304,253 @@ int main (int argc, char** argv)
             const float out = ccb::CompScreen::staticOut (1, 0.0f, -20.0f, r, 0.0f, false);
             check (std::abs (r - 2.0f) < 0.15f && std::abs (out + 10.0f) < 0.3f,
                    "comp : point de ratio a -10 dB pour un seuil a -20 dB -> ratio " + juce::String (r, 2) + ":1");
+        }
+
+        // Trajectoires : la main d'un LFO glissee sur un point d'ecran, la baguette suit la souris
+        {
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto t0 = juce::Time::getCurrentTime();
+            const auto handDown = juce::Point<float> (10.0f, 10.0f);
+            auto findPoint = [] (juce::Component& root, const juce::String& xID, juce::Component*& comp, int& index)
+            {
+                comp = nullptr; index = -1;
+                std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+                {
+                    for (auto* ch : c.getChildren())
+                    {
+                        if (! ch->isVisible()) continue;
+                        if (auto* ms = dynamic_cast<ccb::ModPointSource*> (ch))
+                            for (int i = 0; i < ms->getNumModPoints(); ++i)
+                                if (auto* p = ms->modPointParam (i, 0); p != nullptr && p->getParameterID() == xID && comp == nullptr)
+                                { comp = ch; index = i; }
+                        walk (*ch);
+                    }
+                };
+                walk (root);
+            };
+            auto trace = [&] (int lfo, juce::Component& comp, int index, juce::Point<float> offset, juce::ModifierKeys mods, const juce::String& shot)
+            {
+                auto& hand = view.getColumn().getLfoStrip (lfo).hand;
+                auto ev = [&] (juce::Point<float> viewPos)
+                {
+                    return juce::MouseEvent (src, hand.getLocalPoint (&view, viewPos), mods, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &hand, &hand, t0, handDown, t0, 1, true);
+                };
+                auto* ms = dynamic_cast<ccb::ModPointSource*> (&comp);
+                const auto start = view.getLocalPoint (&hand, handDown);
+                const auto anchor = view.getLocalPoint (&comp, ms->modPointBasePosition (index));
+                hand.mouseDown (ev (start));
+                for (int k = 1; k <= 20; ++k) hand.mouseDrag (ev (start + (anchor - start) * ((float) k / 20.0f)));
+                const bool latched = view.isTracingPoint();
+                for (int k = 1; k <= 10; ++k) hand.mouseDrag (ev (anchor + offset * ((float) k / 10.0f)));
+                juce::MouseWheelDetails w {}; w.deltaY = 0.5f;
+                const auto before = view.getTraceAmounts();
+                hand.mouseWheelMove (ev (anchor + offset), w);   // la molette ne casse pas la trajectoire
+                const auto amounts = view.getTraceAmounts();
+                animate (8);
+                save (*ed, dir.getChildFile (shot), 1.0f);
+                const bool nothingSaved = std::none_of (proc->getController().getAssignments().begin(), proc->getController().getAssignments().end(),
+                                                        [lfo] (const auto& a) { return a.lfo == lfo; });
+                hand.mouseUp (ev (anchor + offset));
+                return latched && nothingSaved && before == amounts ? amounts : std::array<float, 2> { 9.0f, 9.0f };
+            };
+            auto findAssign = [&] (int lfo, const juce::String& id) -> const ccb::RackController::Assignment*
+            {
+                for (const auto& a : proc->getController().getAssignments())
+                    if (a.lfo == lfo && a.paramID == id) return &a;
+                return nullptr;
+            };
+
+            // 1. Vue d'ensemble : point LP du Filter, vers la gauche et le haut (LFO 3)
+            juce::Component* comp = nullptr; int idx = -1;
+            findPoint (*view.getStrip (ccb::RackSlot::filter), "filt_lpFreq", comp, idx);
+            check (comp != nullptr, "point LP de l'ecran du Filter trouve (vue d'ensemble)");
+            if (comp != nullptr)
+            {
+                const auto am = trace (2, *comp, idx, { -45.0f, -25.0f }, {}, "ccb_rack_lfo_trajectoire.png");
+                check (am[0] < -0.05f && am[0] > -1.0f && am[1] > 0.05f && am[1] < 1.0f,
+                       "trajectoire en cours : baguette du point LP a la souris, rien d'enregistre avant le lacher (X "
+                           + juce::String (am[0], 2) + ", Y " + juce::String (am[1], 2) + ")");
+                const auto* f = findAssign (2, "filt_lpFreq");
+                const auto* r = findAssign (2, "filt_lpRes");
+                check (f != nullptr && r != nullptr && f->amount < 0.0f && r->amount > 0.0f && ! f->bipolar,
+                       "trajectoire lachee : frequence et resonance du LP affectees ensemble au LFO 3");
+                animate (20);
+                save (*ed, dir.getChildFile ("ccb_rack_lfo_trajectoire_affectee.png"), 1.0f);
+            }
+
+            // 2. Vue detaillee du Crush : le point du pad, avec Maj = bipolaire (LFO 1)
+            view.openDetail (ccb::RackSlot::crush);
+            animate (6);
+            findPoint (*view.getDetailPanel(), "crush_rate", comp, idx);
+            check (dynamic_cast<ccb::CCBCrushPad*> (comp) != nullptr, "pad du Crush trouve dans la vue detaillee");
+            if (comp != nullptr)
+            {
+                const auto am = trace (0, *comp, idx, { 70.0f, 50.0f }, juce::ModifierKeys::shiftModifier, "ccb_rack_lfo_trajectoire_crush.png");
+                const auto* rt = findAssign (0, "crush_rate");
+                const auto* bt = findAssign (0, "crush_bits");
+                check (am[0] > 0.0f && am[1] < 0.0f && rt != nullptr && bt != nullptr && rt->bipolar && bt->bipolar,
+                       "pad du Crush : Rate et Bits affectes, bipolaires avec Maj");
+                animate (20);
+                save (*ed, dir.getChildFile ("ccb_rack_lfo_trajectoire_crush_affectee.png"), 1.0f);
+            }
+            // 3. Vue detaillee du Filter : le noeud HP (grand ecran)
+            view.openDetail (ccb::RackSlot::filter);
+            animate (6);
+            findPoint (*view.getDetailPanel(), "filt_hpFreq", comp, idx);
+            check (comp != nullptr, "noeud HP du grand ecran du Filter trouve");
+            if (comp != nullptr)
+            {
+                trace (1, *comp, idx, { 80.0f, 0.0f }, {}, "ccb_rack_lfo_trajectoire_filtre_detail.png");
+                const auto* f = findAssign (1, "filt_hpFreq");
+                check (f != nullptr && f->amount > 0.0f, "noeud HP : la frequence monte avec le LFO 2");
+            }
+            view.showOverview();
+            animate (2);
+            proc->getController().clearAssignments();
+        }
+
+        // Unites : jamais "% %" ni "dB dB" (parametres et potards affiches)
+        {
+            juce::StringArray bad;
+            auto isBad = [] (const juce::String& t)
+            {
+                for (auto* u : { "%", "dB", "Hz", "ms" })
+                {
+                    const juce::String unit (u);
+                    if (t.contains (unit + " " + unit) || t.contains (unit + unit)) return true;
+                }
+                return false;
+            };
+            for (auto* p : proc->getParameters())
+                if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                    if (isBad (ccb::paramValueText (*rp))) bad.add (rp->getParameterID() + " = " + ccb::paramValueText (*rp));
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                    {
+                        if (isBad (k->valueText())) bad.add ("potard " + k->valueText());
+                    }
+                    else walk (*ch);
+                }
+            };
+            walk (view);
+            for (int i = 0; i < ccb::numRackModules; ++i)
+            {
+                view.openDetail ((ccb::RackSlot) i);
+                animate (1);
+                walk (*view.getDetailPanel());
+            }
+            view.showOverview();
+            animate (1);
+            for (const auto& b : bad) std::printf ("    - %s\n", b.toRawUTF8());
+            check (bad.isEmpty(), "unites : aucun \"% %\" ni \"dB dB\" (tous les parametres et potards)");
+        }
+
+        // Tape : pas de souffle dans le rack (potard absent, console et vue detaillee)
+        {
+            bool found = false;
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                        found = found || (ch->isVisible() && k->getParameter() != nullptr && k->getParameter()->getParameterID() == "tape_hiss");
+                    else if (ch->isVisible()) walk (*ch);
+                }
+            };
+            walk (view);
+            view.openDetail (ccb::RackSlot::tape);
+            animate (3);
+            walk (*view.getDetailPanel());
+            save (*ed, dir.getChildFile ("ccb_rack_detail_tape_sans_souffle.png"), 1.0f);
+            check (! found, "Tape : pas de potard Hiss dans le rack");
+        }
+
+        // Vue detaillee : glisser un nom dans la barre = deplacer le module ; double-clic = retour
+        {
+            auto& nav = view.getDetailNav();
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto t0 = juce::Time::getCurrentTime();
+            auto ev = [&] (juce::Point<int> p, juce::Point<int> down, int clicks)
+            {
+                return juce::MouseEvent (src, p.toFloat(), {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &nav, &nav, t0, down.toFloat(), t0, clicks, true);
+            };
+            proc->getController().setOrder (ccb::RackEngine::defaultOrder());
+            view.openDetail (ccb::RackSlot::reverb);
+            animate (3);
+            const auto from = view.getDetailNavButton (ccb::RackSlot::reverb).getCentre();
+            const auto to = view.getDetailNavButton (ccb::RackSlot::filter).getCentre() - juce::Point<int> (20, 0);
+            nav.mouseDown (ev (from, from, 1));
+            for (int k = 1; k <= 12; ++k) nav.mouseDrag (ev (from + (to - from) * k / 12, from, 1));
+            animate (1);
+            save (*ed, dir.getChildFile ("ccb_rack_detail_nav_glisser.png"), 1.0f);
+            nav.mouseUp (ev (to, from, 1));
+            ccb::RackSlot firstModule = ccb::RackSlot::count;
+            for (auto m : proc->getController().getOrder())
+                if (ccb::isModule (m)) { firstModule = m; break; }
+            check (firstModule == ccb::RackSlot::reverb && view.isDetailOpen(),
+                   "barre de la vue detaillee : Reverb glissee en tete de chaine, la vue reste ouverte");
+            // Clic simple sur le module ouvert : rien ; double-clic : retour a la console
+            const auto cur = view.getDetailNavButton (ccb::RackSlot::reverb).getCentre();
+            nav.mouseDown (ev (cur, cur, 1));
+            nav.mouseUp (ev (cur, cur, 1));
+            const bool stillOpen = view.isDetailOpen();
+            nav.mouseDown (ev (cur, cur, 2));
+            nav.mouseUp (ev (cur, cur, 2));
+            nav.mouseDoubleClick (ev (cur, cur, 2));
+            check (stillOpen && ! view.isDetailOpen(), "clic sur le module ouvert : rien ; double-clic : retour a l'overview");
+            proc->getController().setOrder (ccb::RackEngine::defaultOrder());
+            animate (2);
+        }
+
+        // Molette pendant le glisser d'une main de LFO : elle regle la plage, pas le potard survole
+        {
+            ccb::CCBKnob* target = nullptr;
+            std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (auto* k = dynamic_cast<ccb::CCBKnob*> (ch))
+                        if (k->getParameter() != nullptr && k->getParameter()->getParameterID() == "dly_feedback") target = k;
+                    find (*ch);
+                }
+            };
+            find (view);
+            auto& hand = view.getColumn().getLfoStrip (0).hand;
+            auto src = juce::Desktop::getInstance().getMainMouseSource();
+            const auto t0 = juce::Time::getCurrentTime();
+            const auto handDown = juce::Point<float> (10.0f, 10.0f);
+            auto ev = [&] (juce::Point<float> viewPos)
+            {
+                return juce::MouseEvent (src, hand.getLocalPoint (&view, viewPos), {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &hand, &hand, t0, handDown, t0, 1, true);
+            };
+            const auto start = view.getLocalPoint (&hand, handDown);
+            const auto knob = view.getLocalArea (&target->slider, target->slider.getLocalBounds()).getCentre().toFloat();
+            const float knobBefore = target->getParameter()->getValue();
+            hand.mouseDown (ev (start));
+            for (int k = 1; k <= 10; ++k) hand.mouseDrag (ev (start + (knob - start) * ((float) k / 10.0f)));
+            // L'hote envoie la molette au potard survole (ou a la main) : les deux reglent la plage
+            juce::MouseWheelDetails w {}; w.deltaY = -0.5f;
+            const auto onKnob = juce::MouseEvent (src, { 10.0f, 10.0f }, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &target->slider, &target->slider, t0, { 10.0f, 10.0f }, t0, 1, false);
+            for (int k = 0; k < 4; ++k) target->slider.mouseWheelMove (onKnob, w);   // 0.5 - 4 x 10 % = 10 %
+            hand.mouseWheelMove (ev (knob), w);                                        // et encore -10 % = 0 % ... puis negatif
+            hand.mouseWheelMove (ev (knob), w);
+            hand.mouseUp (ev (knob));
+            for (const auto& x : proc->getController().getAssignments())
+                std::printf ("    affectation LFO %d %s %.2f\n", x.lfo + 1, x.paramID.toRawUTF8(), x.amount);
+            const auto* a = [&]() -> const ccb::RackController::Assignment*
+            {
+                for (const auto& x : proc->getController().getAssignments())
+                    if (x.lfo == 0 && x.paramID == "dly_feedback") return &x;
+                return nullptr;
+            }();
+            check (a != nullptr && a->amount < -0.05f && juce::exactlyEqual (knobBefore, target->getParameter()->getValue()),
+                   "molette pendant l'affectation : plage et sens changes (" + juce::String (a != nullptr ? a->amount : 0.0f, 2)
+                       + "), le potard ne bouge pas");
+            proc->getController().clearAssignments();
+            animate (1);
         }
 
         // Amount du Filter a 30 % : la courbe s'aplatit

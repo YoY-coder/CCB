@@ -55,6 +55,12 @@ TapePanel::TapePanel (const Context& ctx, const TapeProcessor& tape, ScopeTap&, 
         addAndMakeVisible (c);
 
     TapeProcessor::addRandomRanges (randomizer);
+    // CCB Rack : pas de souffle de bande (ni potard, ni tirage)
+    if (ctx.hiddenParams.contains (IDs::hiss))
+    {
+        hiss.setVisible (false);
+        randomizer.remove (IDs::hiss);
+    }
     rnd.setColour (juce::TextButton::buttonOnColourId, col::magenta);
     rnd.setTooltip (fr ("Tire de nouveaux réglages dans des plages musicales. Output, Bypass, Auto Gain "
                         "et Oversampling ne bougent jamais."));
@@ -135,8 +141,9 @@ void TapePanel::resized()
     {
         auto a = inner (outPanel);
         auto row = a.removeFromTop (112);
-        const int w = row.getWidth() / 3;
-        hiss.setBounds (row.removeFromLeft (w).reduced (4, 0));
+        const bool withHiss = hiss.isVisible();
+        const int w = row.getWidth() / (withHiss ? 3 : 2);
+        if (withHiss) hiss.setBounds (row.removeFromLeft (w).reduced (4, 0));
         mix.setBounds (row.removeFromLeft (w).reduced (4, 0));
         output.setBounds (row.reduced (4, 0));
         a.removeFromTop (8);

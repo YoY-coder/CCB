@@ -1,4 +1,5 @@
 #include "FilterScreen.h"
+#include "../CCBComponents.h"
 #include "dsp/FilterProcessor.h"
 
 namespace ccb
@@ -99,6 +100,34 @@ double FilterScreen::yToDb (float y) const noexcept
 juce::Point<float> FilterScreen::nodePosition (const Node& n) const
 {
     return { freqToX (value (n.freq)), dbToY (-3.0 + resDbSpan * value (n.res) * 0.01) };
+}
+
+juce::RangedAudioParameter* FilterScreen::modPointParam (int i, int axis) const
+{
+    if (i < 0 || i > 1) return nullptr;
+    return axis == 0 ? nodes[(size_t) i].freq : nodes[(size_t) i].res;
+}
+
+juce::Point<float> FilterScreen::modPointPosition (int i, float nx, float ny) const
+{
+    const auto& n = nodes[(size_t) juce::jlimit (0, 1, i)];
+    return { freqToX (n.freq->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, nx))),
+             dbToY (-3.0 + resDbSpan * n.res->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, ny)) * 0.01) };
+}
+
+juce::Point<float> FilterScreen::modPointValues (int i, juce::Point<float> pos) const
+{
+    const auto& n = nodes[(size_t) juce::jlimit (0, 1, i)];
+    const auto fr = n.freq->getNormalisableRange();
+    const auto rr = n.res->getNormalisableRange();
+    const float f = juce::jlimit (fr.start, fr.end, (float) xToFreq (pos.x));
+    const float r = juce::jlimit (rr.start, rr.end, (float) ((yToDb (pos.y) + 3.0) / resDbSpan * 100.0));
+    return { n.freq->convertTo0to1 (f), n.res->convertTo0to1 (r) };
+}
+
+bool FilterScreen::modPointEnabled (int i) const
+{
+    return i >= 0 && i <= 1 && value (nodes[(size_t) i].on) > 0.5f;
 }
 
 int FilterScreen::hitNode (juce::Point<float> p) const
@@ -252,7 +281,7 @@ void FilterScreen::drawNodeInfo (juce::Graphics& g, const Node& n)
 {
     using namespace colours;
     const auto pos = nodePosition (n);
-    juce::String line1 = juce::String (n.name) + "  " + n.freq->getCurrentValueAsText();
+    juce::String line1 = juce::String (n.name) + "  " + paramValueText (*n.freq);
     juce::String line2 = juce::String (value (n.slope), 1) + " dB/oct  " + juce::String::fromUTF8 ("·")
                        + "  res " + juce::String (juce::roundToInt (value (n.res))) + " %";
     if (value (n.on) < 0.5f) line2 = "OFF  (clic droit)";
@@ -451,6 +480,7 @@ void FilterScreen::mouseDoubleClick (const juce::MouseEvent& e)
 
 void FilterScreen::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     int h = hitNode (e.position);
     if (h < 0)
     {

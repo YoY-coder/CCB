@@ -95,6 +95,20 @@ float CCBCrushPad::yToBits (float y) const
     return juce::jlimit (minBits, maxBits, minBits + (p.getBottom() - y) / p.getHeight() * (maxBits - minBits));
 }
 
+juce::Point<float> CCBCrushPad::modPointPosition (int, float nx, float ny) const
+{
+    return { rateToX (juce::jmin (rateParam->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, nx)), maxRate())),
+             bitsToY (bitsParam->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, ny))) };
+}
+
+juce::Point<float> CCBCrushPad::modPointValues (int, juce::Point<float> pos) const
+{
+    const auto rr = rateParam->getNormalisableRange();
+    const auto br = bitsParam->getNormalisableRange();
+    return { rateParam->convertTo0to1 (juce::jlimit (rr.start, rr.end, xToRate (pos.x))),
+             bitsParam->convertTo0to1 (juce::jlimit (br.start, br.end, yToBits (pos.y))) };
+}
+
 //==============================================================================
 void CCBCrushPad::timerCallback()
 {

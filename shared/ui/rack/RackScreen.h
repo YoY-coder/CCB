@@ -4,6 +4,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "ui/CCBLookAndFeel.h"
 #include "rack/RackEngine.h"
+#include "ui/CCBModPoints.h"
 #include <functional>
 #include <vector>
 
@@ -19,7 +20,7 @@ juce::Colour rackAccent (RackSlot s);
     en Y. La poignee suit la souris (Maj = reglage fin), double-clic = valeurs par
     defaut. Les axes peuvent etre lineaires ou logarithmiques (frequences).
     L'interieur est dessine par la classe derivee (paintContent). */
-class RackScreen : public juce::Component, public juce::SettableTooltipClient
+class RackScreen : public juce::Component, public juce::SettableTooltipClient, public ModPointSource
 {
 public:
     /** Correspondance valeur reelle <-> position 0..1 (0 = gauche / bas). */
@@ -62,6 +63,14 @@ public:
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    // Points qu'un LFO peut faire voyager (trajectoires)
+    int getNumModPoints() const override { return (int) handles.size(); }
+    juce::RangedAudioParameter* modPointParam (int point, int axis) const override;
+    juce::Point<float> modPointPosition (int point, float normX, float normY) const override;
+    juce::Point<float> modPointValues (int point, juce::Point<float> pos) const override;
+    bool modPointEnabled (int point) const override;
+    juce::String modPointName (int point) const override;
 
     juce::Colour accent;
     /** Taille des textes (les grands ecrans montent un peu). */

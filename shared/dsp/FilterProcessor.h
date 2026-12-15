@@ -99,7 +99,7 @@ public:
     enum class Oversampling { x1 = 0, x2 = 1, x4 = 2 };
 
     // Plages des frequences (Hz)
-    static constexpr float hpMinHz = 10.0f, hpMaxHz = 20000.0f;
+    static constexpr float hpMinHz = 20.0f, hpMaxHz = 20000.0f;   // sous 20 Hz : inutile, et le point sortait de l ecran
     static constexpr float lpMinHz = 20.0f, lpMaxHz = 22000.0f;
 
     /** Reglages "en clair" (tests, ou remplis depuis l'hote). */

@@ -6,6 +6,7 @@
 #include <functional>
 #include "ui/CCBScreen.h"
 #include "ui/CCBValueReadout.h"
+#include "ui/CCBModPoints.h"
 
 namespace ccb
 {
@@ -20,7 +21,7 @@ namespace ccb
 
     Ne connait le DSP que par des fonctions (lectures atomiques / FIFO sans
     verrou cote processeur) : aucun verrou avec le fil audio. */
-class FilterScreen : public CCBScreen
+class FilterScreen : public CCBScreen, public ModPointSource
 {
 public:
     struct Source
@@ -51,6 +52,14 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    // Points qu'un LFO peut faire voyager (CCB Rack) : HP et LP, frequence en X, resonance en Y
+    int getNumModPoints() const override { return 2; }
+    juce::RangedAudioParameter* modPointParam (int point, int axis) const override;
+    juce::Point<float> modPointPosition (int point, float normX, float normY) const override;
+    juce::Point<float> modPointValues (int point, juce::Point<float> pos) const override;
+    bool modPointEnabled (int point) const override;
+    juce::String modPointName (int point) const override { return point == 0 ? "HP" : "LP"; }
 
     // Echelles (publiques : utiles aux tests et aux captures)
     static constexpr float minHz = 20.0f, maxHz = 20000.0f;

@@ -63,6 +63,8 @@ public:
         /** CCB Rack : remplace le Mix du module par un autre reglage (Amount du Filter et de
             la Tape, qui n'ont pas de melange sec / traite dans le rack). Vide = Mix normal. */
         juce::String mixID, mixName, mixTooltip;
+        /** CCB Rack : reglages absents du rack, caches dans le panneau (Hiss de la Tape). */
+        juce::StringArray hiddenParams;
     };
 
     CCBModuleLayout (const Info&, const Context&, const juce::String& amountTooltip, const juce::String& rndTooltip);

@@ -10,9 +10,27 @@ namespace ccb
 
 /** Curseur JUCE avec reglage fin : Maj + glisser = 5 fois plus precis
     (le changement se fait en cours de geste, sans saut). */
+/** Capture de la molette pendant un geste (CCB Rack : glisser une main de LFO). Tant que le
+    crochet est pose, la molette regle ce geste au lieu du potard ou de l'ecran survole. */
+struct WheelCapture
+{
+    static inline std::function<void (float delta, bool fine)> hook;
+    /** A appeler au debut de chaque mouseWheelMove : true = molette prise par le geste. */
+    static bool take (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+    {
+        if (! hook) return false;
+        hook ((w.isReversed ? -1.0f : 1.0f) * (std::abs (w.deltaY) > std::abs (w.deltaX) ? w.deltaY : -w.deltaX), e.mods.isShiftDown());
+        return true;
+    }
+};
+
 class CCBFineSlider : public juce::Slider
 {
 public:
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
+    {
+        if (! WheelCapture::take (e, w)) juce::Slider::mouseWheelMove (e, w);
+    }
     static constexpr int normalSensitivity = 220, fineSensitivity = 1100;
     void mouseDown (const juce::MouseEvent& e) override { applyFine (e); juce::Slider::mouseDown (e); }
     void mouseDrag (const juce::MouseEvent& e) override { applyFine (e); juce::Slider::mouseDrag (e); }
@@ -51,9 +69,10 @@ public:
     bool isRotary() const noexcept { return style == Style::rotary; }
     /** Taille du libelle et de la valeur (potards serres cote a cote). */
     void setTextSizes (float labelSize, float valueSize) { labelFont = labelSize; valueFont = valueSize; repaint(); }
+    /** Texte de la valeur affichee sous le potard (unite une seule fois). */
+    juce::String valueText() const;
 
 private:
-    juce::String valueText() const;
 
     juce::RangedAudioParameter* param = nullptr;
     juce::String label;

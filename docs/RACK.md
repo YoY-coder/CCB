@@ -28,6 +28,11 @@ disponibles a cote. Inspirations d'ergonomie : console Lifeline, RC-20, Ozone.
 - **Tranches etroites** (potards + afficheur) : Distortion, Tape, Noise.
 - Reorganisation par glisser-deposer : tous les modules sont deplacables.
 - Clic sur le nom d'une tranche = vue detaillee.
+- Vue detaillee : la barre des noms en haut se reorganise aussi par glisser-deposer (modules
+  seulement, cadenas respectes) ; clic sur un autre nom = ce module ; clic sur le module ouvert =
+  rien ; double-clic sur le module ouvert = retour a la console.
+- Tape : pas de souffle (Hiss) dans le rack. Potard cache, valeur figee a 0, ni RND ni LFO ni presets.
+- Filter : frequences HP et LP bornees a 20 Hz minimum.
 
 ### Utilitaires (pas des modules)
 
@@ -85,6 +90,14 @@ disponibles a cote. Inspirations d'ergonomie : console Lifeline, RC-20, Ozone.
   vue detaillee). Pendant le survol, l'affectation joue deja (on l'entend, le point bouge sur
   l'anneau), sans etre enregistree ; molette = plage et direction. Lacher = unipolaire, Maj en
   lachant = bipolaire. Un LFO peut viser plusieurs potards.
+- La molette pendant le glisser regle la plage et la direction (~10 % par cran), quel que soit
+  l'element que l'hote croit survole ; le potard survole ne bouge pas. Plage de depart : +50 %.
+- **Trajectoires** : glisser la main sur un point d'ecran (points HP / LP du Filter, pad Bits / Rate
+  du Crush, poignees des ecrans des tranches, dans la console ou la vue detaillee). Une baguette
+  part du point jusqu'a la souris : c'est le chemin que le point parcourra. Au lacher, les deux
+  parametres du point (X et Y) sont affectes ensemble au LFO ; Maj = bipolaire (chemin des deux
+  cotes du point). Sortir de l'ecran annule. Le chemin et le point qui voyage restent dessines.
+  Interface commune : `ui/CCBModPoints.h` (`ModPointSource`).
 - Le potard vise montre un anneau de la couleur du LFO (plage + valeur du moment).
 - Un petit anneau par affectation, au-dessus du potard module et sous le LFO : glisser haut / bas
   ou molette = plage et direction (Maj = fin), double-clic = supprimer. Double-clic sur le potard

@@ -373,8 +373,8 @@ void ReverbScreen::drawInfo (juce::Graphics& g)
 
     g.setFont (CCBLookAndFeel::monoFont (14.0f));
     g.setColour (col::text.withAlpha (0.8f));
-    g.drawText ("DECAY " + decay->getCurrentValueAsText() + "  //  SIZE " + size->getCurrentValueAsText()
-                    + " %  //  PRE " + pre + "  //  MIX " + mix->getCurrentValueAsText() + " %",
+    g.drawText ("DECAY " + paramValueText (*decay) + "  //  SIZE " + paramValueText (*size)
+                    + "  //  PRE " + pre + "  //  MIX " + paramValueText (*mix),
                 top, juce::Justification::centredLeft);
 
     // A droite : caractere et gel

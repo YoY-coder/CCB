@@ -894,6 +894,36 @@ int measureDelay()
     return 0;
 }
 
+void testV6()
+{
+    std::printf ("\nRetours v6 : souffle de la Tape, filtre borne a 20 Hz\n");
+    ccbtest::RackHost h;
+    auto* hiss = h.state.getParameter ("tape_hiss");
+    rcheck (hiss != nullptr && ! h.engine.isModulatable ("tape_hiss"), "Tape : le souffle n'est pas modulable dans le rack");
+    hiss->setValueNotifyingHost (0.0f);
+    const float before = hiss->getValue();
+    juce::Random rng (7);
+    for (int i = 0; i < 20; ++i) h.controller.randomize (1.0f, rng);
+    rcheck (juce::exactlyEqual (hiss->getValue(), before), "RND global x20 : le souffle de la Tape ne bouge pas");
+    const auto& pins = RackEngine::pinnedParams();
+    bool pinnedHiss = false;
+    for (const auto& pp : pins) pinnedHiss = pinnedHiss || (juce::String (pp.id) == "tape_hiss" && pp.value == 0.0f);
+    rcheck (pinnedHiss, "Tape : souffle epingle a 0 dans le rack");
+    // Aucun preset d'usine ne regle le souffle
+    {
+        bool has = false;
+        for (const auto& p : ccb::RackController::factoryPresets())
+            for (const auto& v : p.values) has = has || v.first == "tape_hiss";
+        rcheck (! has, "presets d'usine : aucun reglage de souffle");
+    }
+    for (auto* id : { "filt_hpFreq", "filt_lpFreq" })
+    {
+        auto* f = h.state.getParameter (id);
+        rcheck (f != nullptr && f->getNormalisableRange().start >= 20.0f,
+                juce::String (id) + " : minimum " + juce::String (f != nullptr ? f->getNormalisableRange().start : 0.0f, 1) + " Hz (>= 20 Hz)");
+    }
+}
+
 int runRackEngineTests()
 {
     rackFailures = 0;
@@ -903,6 +933,7 @@ int runRackEngineTests()
     testPresets();
     testEngine();
     testLfo();
+    testV6();
     std::printf ("[Rack moteur] %d echec%s\n", rackFailures, rackFailures > 1 ? "s" : "");
     return rackFailures;
 }

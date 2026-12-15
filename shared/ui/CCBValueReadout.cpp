@@ -17,9 +17,7 @@ juce::String CCBValueReadout::getText() const
 {
     if (format)
         return format (value);
-    const auto unit = param->getLabel();
-    const auto t = param->getCurrentValueAsText();
-    return unit.isEmpty() ? t : t + " " + unit;
+    return paramValueText (*param);
 }
 
 void CCBValueReadout::paint (juce::Graphics& g)

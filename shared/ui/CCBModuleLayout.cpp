@@ -306,6 +306,8 @@ void CCBModuleLayout::randomize()
 {
     auto* p = context.state.getRawParameterValue (context.rndAmountID);
     const float a = p != nullptr ? p->load() * 0.01f : 0.5f;
+    for (const auto& id : context.hiddenParams)   // CCB Rack : reglages absents du rack
+        randomizer.remove (id);
     randomizer.randomize (context.state, a, rng);
 }
 

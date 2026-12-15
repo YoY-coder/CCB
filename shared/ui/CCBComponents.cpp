@@ -34,9 +34,7 @@ CCBKnob::CCBKnob (juce::AudioProcessorValueTreeState& state, const juce::String&
 
 juce::String CCBKnob::valueText() const
 {
-    auto t = param->getCurrentValueAsText();
-    const auto unit = param->getLabel();
-    return unit.isEmpty() ? t : t + " " + unit;
+    return paramValueText (*param);
 }
 
 void CCBKnob::paint (juce::Graphics& g)
@@ -226,8 +224,9 @@ void CCBSelector::mouseDown (const juce::MouseEvent& e)
                         [safe] (int r) { if (safe != nullptr && r > 0) safe->choose (r - 1); });
 }
 
-void CCBSelector::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+void CCBSelector::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
+    if (WheelCapture::take (e, w)) return;
     if (std::abs (w.deltaY) > 0.0f)
         step (w.deltaY > 0.0f ? -1 : 1);
 }

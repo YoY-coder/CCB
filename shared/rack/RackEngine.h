@@ -83,8 +83,11 @@ public:
         wow phaseraient) : dose son intensite, sans melange sec / traite. Il remplace leur Mix
         partout dans le rack. nullptr pour les autres (qui gardent leur Mix). */
     static const char* moduleAmountID (RackSlot) noexcept;
-    /** Mix du Filter et de la Tape : figes a 100 % dans le rack (ni affiches, ni tires, ni modules). */
-    static std::array<const char*, 2> pinnedMixIDs() noexcept;
+    /** Reglages figes dans le rack (ni affiches, ni tires, ni modules) : Mix du Filter et de
+        la Tape a 100 % (leur Amount les remplace), Hiss de la Tape a 0 (pas de souffle). */
+    struct Pinned { const char* id; float value; };
+    static std::array<Pinned, 3> pinnedParams() noexcept;
+    static bool isPinned (const juce::String& id) noexcept;
 
     RackEngine();
 
